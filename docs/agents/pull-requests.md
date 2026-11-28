@@ -56,6 +56,9 @@ boundary and ask for direction.
   `Issue #123 remains open`, or `This pull request leaves the issue state unchanged`.
 - Reference related issues that remain intentionally deferred, and say what the pull request does not implement.
 - Keep the pull request summary, compatibility breaks, and test evidence current as commits are added.
+- Do not rewrite the PR body for transient CI snapshots. Report meaningful CI changes in one consolidated follow-up
+  comment and the Hive callback, with exact head/run links and pending or failed conditions. Update the body when the
+  implementation or durable validation evidence changes, batching related corrections into one edit.
 
 ## Quality checks
 

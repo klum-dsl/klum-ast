@@ -66,7 +66,11 @@ stale base tooling selects full, including the initial implementation PR. Full a
 tested run SHA to the pinned merge and re-read head/base/merge before success. This protects the validation interval;
 post-validation movement is handled by the maintainer/Hive pre-merge rule above, not automatic enforcement.
 
-`opened`, `synchronize`, `reopened` and `edited` all recompute the full change set. Base retargets, merge groups, forks,
+`opened`, `synchronize` and `reopened` recompute the full change set. A separate base-tooling event gate omits only
+positively identified title/body-only `edited` events; they create no new qualification. Every other `edited` event,
+including retargets and missing/malformed/ambiguous changes, runs full. See the
+[metadata-event contract and evidence](issue-1127-metadata-qualification.md) for check naming, concurrency and fallback.
+Merge groups, forks,
 non-master targets and unsupported inputs run full. There are no PR branch/path filters or skipped full jobs presented
 as product success. A classifier infrastructure failure runs actual full work or qualification fails.
 
@@ -131,10 +135,13 @@ PR verification reuses the existing release helper's bounded, complete GitHub pa
 verifier's unique-record selection cannot handle the new repeat policy and is left unchanged, preserving release behavior.
 The small PR-specific selector admits only exact-head App 12526 plus exact quality-gate name, selecting newest `started_at`
 **before** considering success. Queued/undated evidence blocks old success; a tied newest timestamp passes only when all
-possible newest records succeeded. The selected start must be at/after the current Actions attempt's `run_started_at`.
+possible newest records succeeded. For PRs, the selected start must be at/after the current attempt's successful `Build with Gradle`
+step start, read from its per-attempt jobs endpoint with exact job/run/attempt/head identity checks. This excludes analyses
+produced while the qualification job waited for concurrency; workflow start alone cannot establish that boundary.
+Merge groups retain their existing run-level start boundary and never share a PR concurrency group.
 The run ID/attempt/path/event/head are checked. Missing, stale, malformed, incomplete, pending or failed evidence cannot
 qualify. A bounded wait of 40 reads at 15-second intervals permits the genuine asynchronous gate to finish. No second
-scanner upload or general check orchestrator is added. Another analysis of the same head during this attempt's interval
+scanner upload or general check orchestrator is added. Another analysis of the same head during the current build/verification interval
 is an accepted residual risk; this is not a Sonar analysis-to-run identity join.
 The [Checks API](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference) documents all/latest filtering
 and endpoint limits; completed-at order alone must not hide a newer pending result.
