@@ -19,6 +19,20 @@ If any condition is uncertain or unmet, stop at `(ready:PR)` and ask the maintai
 This authorization covers pushing the dedicated branch and creating a draft pull request only. It does not authorize
 marking the pull request ready for review, merging it, or expanding the assigned scope.
 
+## Overlap and proportionate qualification proposal
+
+Before PR creation, record exact base/head, complete changed paths, affected concepts/generated/runtime/test seams,
+consumers and known active-PR interaction using the [S1 assessment](../implementation/issue-1127-s1-manual-admission.md).
+Refresh after relevant neighboring changes. Disjoint paths alone do not establish independence; composable overlap needs
+Hive coordination, actual conflicts need resolution, and uncertain shared contracts go to Hive before publication.
+Without demonstrated overlap, retain independent commits despite master movement. Preserve reviewed history.
+
+Workers propose validation; they cannot lower the independent minimum. Existing automated selection remains binding.
+Every executable PR retains normal complete fresh G3 baseline/coverage and hosted full-source Sonar; S1 narrows no lanes.
+ADR 0035 D1 exact-tree proof admission uses the independent reviewer and Hive/maintainer checklist in the S1 runbook.
+It retires only an isolated policy hold/cancellation, keeps all actual results truthful and cannot waive required contexts.
+Every master push remains full; release qualification remains unconditional exact-head full CI.
+
 ## Delivery authorization audit
 
 Before a remote delivery action, verify authorization for each channel that will perform it. A connected GitHub App
@@ -75,8 +89,10 @@ boundary and ask for direction.
 The maintainer-approved [D1 prose policy](../implementation/issue-1127-docs-qualification.md) allows a successful prose
 qualification to replace product checks only for its complete positive-admission change set. Maintainers/Hive retain
 merge authority. Immediately before accepting a prose-qualified PR, verify the final head, live base tip and merge
-identity against its qualification evidence. After a base/head change, update/rebase the PR and obtain fresh
-qualification. An old green check is not sufficient. Inspect all separately required GitHub checks; prose cannot
+identity against its qualification evidence. After a base/head change, reassess the pinned integration and obtain fresh
+qualification unless the separate [S1 D1 checklist](../implementation/issue-1127-s1-manual-admission.md#d1-manual-admission-record)
+is independently satisfied and Hive/maintainer attests admission. Movement alone does not require rewriting independent
+commits. Existing automated freshness checks remain unchanged; an old green check alone is not sufficient. Inspect all separately required GitHub checks; prose cannot
 satisfy a required build, JUnit or Sonar check.
 
 GitHub settings enforce only their configured merge rules. This policy does not add enforcement or change settings.

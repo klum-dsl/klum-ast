@@ -1,9 +1,9 @@
 # #1127 — PR qualification implementation plan
 
 Date: 2026-11-28. Governing decision: [ADR 0035](../adr/0035-proportionate-pr-qualification.md), **accepted D1–D6 and O1**.
-Implementation status: **Not started; separately authorized slices required.**
-Related: [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). This documentation-only delivery records the settled
-policy and a reviewable implementation sequence. It changes no workflow, settings, protections, CI behavior, precheck,
+Implementation status: **S1 guidance/offline fixtures implemented in the [S1 runbook](issue-1127-s1-manual-admission.md); S2–S6 not started.**
+Related: [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). The original documentation-only delivery recorded the settled
+policy and a reviewable implementation sequence; S1 now adds operative guidance and explicit offline/manual fixtures. It changes no workflow, settings, protections, CI behavior, precheck,
 Vortex integration or production code. The filename is retained so existing evidence/handoff locators remain valid.
 
 ## Observed baseline and failure path
@@ -42,8 +42,8 @@ observed interrupted duplicate cost 3m27s. These are opportunity observations, n
 
 No public/generated API, Model/Builder lifecycle, ownership, serialization, metadata protocol, dependencies or Groovy
 compatibility surface changes in this design. Preserve the single production artifact and independently compiled lanes.
-User pages, migration navigation and CHANGES need no update for inert policy documents; future user-visible behavior
-would require its owning documentation. No DSL/client usage example or new executable test applies here.
+User pages, migration navigation and CHANGES need no update for repository policy and offline fixtures; future user-visible
+behavior would require its owning documentation. No DSL/client usage example applies; S1 offline tests are linked above.
 
 ## Selection and evidence design
 
@@ -139,6 +139,6 @@ D1–D6 and O1 are settled; no further policy interview is required for this des
 admission and ordering, the trusted producer/protection mechanism, one demonstrably bounded topology and its concrete
 coverage wiring, and capstone exception/enforcement mechanics. The future omission/queue/Vortex work remains separate.
 
-This PR is `Related: #1127`, not an issue-closure candidate. It establishes design documentation only: no enforcement,
-hosted savings, new analyzer/precheck, workflow/settings mutation or implementation slice. Preserve historical evidence
+The design and S1 deliveries are `Related: #1127`, not issue-closure candidates. S1 adds guidance and offline/manual
+fixtures only: no automated enforcement, hosted savings, analyzer/precheck or workflow/settings mutation. Preserve historical evidence
 and process/audit disclosures; report current head, real PR/CI state and external conditions to Hive for reconciliation.

@@ -1,0 +1,425 @@
+[
+  {
+    "id": "conflicting-concepts",
+    "input": {
+      "paths": [
+        "same Builder method"
+      ],
+      "interaction": "incompatible ownership semantics"
+    },
+    "result": {
+      "disposition": "resolve-conflict",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {}
+    },
+    "reason": "Resolve the actual semantic conflict and qualify the resulting integration; a clean textual merge is insufficient."
+  },
+  {
+    "id": "composable-file-overlap",
+    "input": {
+      "paths": [
+        "same test class"
+      ],
+      "interaction": "independent new cases with shared setup reviewed"
+    },
+    "result": {
+      "disposition": "coordinate-integration",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {}
+    },
+    "reason": "Hive coordinates stack/integration timing and consumer validation; preserve reviewed commits."
+  },
+  {
+    "id": "disjoint-path-shared-contract",
+    "input": {
+      "paths": [
+        "compiler generator",
+        "runtime helper"
+      ],
+      "interaction": "generated linkage contract"
+    },
+    "result": {
+      "disposition": "fresh-or-hive",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {}
+    },
+    "reason": "Disjoint paths share a generated contract; route uncertainty to Hive before PR creation."
+  },
+  {
+    "id": "disjoint-concepts",
+    "input": {
+      "paths": [
+        "RawData design",
+        "qualification policy"
+      ],
+      "interaction": "reviewed no shared consumer",
+      "masterMoved": true
+    },
+    "result": {
+      "disposition": "retain-independent",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {}
+    },
+    "reason": "Master movement alone requires no rebase; record exact base and integration evidence, refresh interactions."
+  },
+  {
+    "id": "stale-event-actual-checkout",
+    "input": {
+      "eventHead": "head-H",
+      "attempts": [
+        {
+          "id": "run-1/attempt-1",
+          "checkout": "synthetic-S",
+          "tree": "tree-T",
+          "product": "complete-success",
+          "sonar": "authentic-success",
+          "conclusion": "failure",
+          "hold": "freshness-policy-only"
+        }
+      ],
+      "recomputedIntegrationTree": "tree-T",
+      "checkoutEvidence": "checkout step plus Git objects",
+      "context": "independently reviewed unchanged",
+      "laterDeltas": [],
+      "newerAttempts": "complete enumeration: none",
+      "reviewer": "independent reviewer",
+      "attestor": "Hive",
+      "requiredContexts": "genuinely satisfied"
+    },
+    "result": {
+      "disposition": "candidate-for-attestation",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {
+        "run-1/attempt-1": "failure"
+      }
+    },
+    "reason": "Actual checkout, not event head, identifies proof. Only the policy hold may be retired; the run remains failed. Recheck before and after merge."
+  },
+  {
+    "id": "event-only",
+    "input": {
+      "eventHead": "head-H",
+      "checkoutEvidence": "missing"
+    },
+    "result": {
+      "disposition": "refuse-reuse",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {}
+    },
+    "reason": "Event head alone cannot identify the tested tree."
+  },
+  {
+    "id": "equal-patches-unequal-trees",
+    "input": {
+      "patchComparison": "equal full-index binary patches",
+      "testedTree": "tree-A",
+      "integrationTree": "tree-B"
+    },
+    "result": {
+      "disposition": "refuse-reuse",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {}
+    },
+    "reason": "Patch equality does not establish whole-tree equality, including modes, binaries, fixtures and configuration."
+  },
+  {
+    "id": "equal-tree-changed-context",
+    "input": {
+      "testedTree": "tree-T",
+      "integrationTree": "tree-T",
+      "context": "changed commit-derived version and dependency resolution unknown"
+    },
+    "result": {
+      "disposition": "fresh-or-hive",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {}
+    },
+    "reason": "Tree equality is not binary reproducibility; material or unknown context requires fresh verification."
+  },
+  {
+    "id": "later-prose-qualified",
+    "input": {
+      "attempts": [
+        {
+          "id": "run-1/attempt-1",
+          "checkout": "synthetic-S",
+          "tree": "tree-T",
+          "product": "complete-success",
+          "sonar": "authentic-success",
+          "conclusion": "failure",
+          "hold": "freshness-policy-only"
+        }
+      ],
+      "testedTree": "tree-T",
+      "integrationBeforeDelta": "tree-T",
+      "finalTree": "tree-U",
+      "laterDelta": {
+        "paths": [
+          "docs/implementation/evidence/report.md"
+        ],
+        "qualification": "complete delta documentation checks passed",
+        "productInputs": "reviewed preserved"
+      },
+      "context": "reviewed unchanged"
+    },
+    "result": {
+      "disposition": "candidate-for-attestation",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {
+        "run-1/attempt-1": "failure"
+      }
+    },
+    "reason": "Admit the earlier exact-tree proof separately and qualify the complete later delta separately; the whole code PR stays executable."
+  },
+  {
+    "id": "later-prose-unqualified",
+    "input": {
+      "attempts": [
+        {
+          "id": "run-1/attempt-1",
+          "checkout": "synthetic-S",
+          "tree": "tree-T",
+          "product": "complete-success",
+          "sonar": "authentic-success",
+          "conclusion": "failure",
+          "hold": "freshness-policy-only"
+        }
+      ],
+      "laterDelta": {
+        "qualification": "missing"
+      }
+    },
+    "result": {
+      "disposition": "refuse-reuse",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {
+        "run-1/attempt-1": "failure"
+      }
+    },
+    "reason": "A later prose commit cannot erase earlier code or supply missing delta evidence."
+  },
+  {
+    "id": "product-failure",
+    "input": {
+      "attempts": [
+        {
+          "id": "run-1/attempt-1",
+          "checkout": "synthetic-S",
+          "tree": "tree-T",
+          "product": "failure",
+          "sonar": "authentic-success",
+          "conclusion": "failure",
+          "hold": "not isolated"
+        }
+      ]
+    },
+    "result": {
+      "disposition": "refuse-reuse",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {
+        "run-1/attempt-1": "failure"
+      }
+    },
+    "reason": "An actual product failure cannot be retired as a policy-only hold."
+  },
+  {
+    "id": "newer-product-failure",
+    "input": {
+      "attempts": [
+        {
+          "id": "run-1/attempt-1",
+          "checkout": "synthetic-S",
+          "tree": "tree-T",
+          "product": "complete-success",
+          "sonar": "authentic-success",
+          "conclusion": "failure",
+          "hold": "freshness-policy-only"
+        },
+        {
+          "id": "run-2/attempt-1",
+          "checkout": "synthetic-S",
+          "tree": "tree-T",
+          "product": "failure",
+          "sonar": "authentic-success",
+          "conclusion": "failure",
+          "hold": "none"
+        }
+      ]
+    },
+    "result": {
+      "disposition": "refuse-reuse",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {
+        "run-1/attempt-1": "failure",
+        "run-2/attempt-1": "failure"
+      }
+    },
+    "reason": "Enumerating newer attempts exposes a product failure; earlier success cannot override it."
+  },
+  {
+    "id": "interrupted-policy-duplicate",
+    "input": {
+      "attempts": [
+        {
+          "id": "run-1/attempt-1",
+          "checkout": "synthetic-S",
+          "tree": "tree-T",
+          "product": "complete-success",
+          "sonar": "authentic-success",
+          "conclusion": "failure",
+          "hold": "freshness-policy-only"
+        },
+        {
+          "id": "run-2/attempt-1",
+          "checkout": "synthetic-S",
+          "tree": "tree-T",
+          "product": "incomplete",
+          "sonar": "missing",
+          "conclusion": "cancelled",
+          "hold": "independently isolated obsolete policy duplicate"
+        }
+      ],
+      "isolation": "reviewer/Hive established no product failure; earlier complete proof remains separate"
+    },
+    "result": {
+      "disposition": "candidate-for-attestation",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {
+        "run-1/attempt-1": "failure",
+        "run-2/attempt-1": "cancelled"
+      }
+    },
+    "reason": "The duplicate remains cancelled and unfinished. Only an independently isolated obsolete policy cancellation can be retired, using the earlier proof as its own record."
+  },
+  {
+    "id": "ambiguous-newer-cancellation",
+    "input": {
+      "attempts": [
+        {
+          "id": "run-1/attempt-1",
+          "checkout": "synthetic-S",
+          "tree": "tree-T",
+          "product": "complete-success",
+          "sonar": "authentic-success",
+          "conclusion": "failure",
+          "hold": "freshness-policy-only"
+        },
+        {
+          "id": "run-2/attempt-1",
+          "product": "unknown",
+          "conclusion": "cancelled",
+          "hold": "unknown"
+        }
+      ]
+    },
+    "result": {
+      "disposition": "refuse-reuse",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {
+        "run-1/attempt-1": "failure",
+        "run-2/attempt-1": "cancelled"
+      }
+    },
+    "reason": "Cancellation is not success; unknown isolation blocks by default, as do pending, timed-out or missing evidence."
+  },
+  {
+    "id": "attempt-mixing",
+    "input": {
+      "attempts": [
+        {
+          "id": "run-1/attempt-1",
+          "product": "success",
+          "sonar": "missing",
+          "conclusion": "failure"
+        },
+        {
+          "id": "run-1/attempt-2",
+          "product": "incomplete",
+          "sonar": "authentic-success",
+          "conclusion": "cancelled"
+        }
+      ]
+    },
+    "result": {
+      "disposition": "refuse-reuse",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {
+        "run-1/attempt-1": "failure",
+        "run-1/attempt-2": "cancelled"
+      }
+    },
+    "reason": "No single complete successful product/report/Sonar record exists. Combining steps across attempts would manufacture proof."
+  },
+  {
+    "id": "required-context-blocks",
+    "input": {
+      "attempts": [
+        {
+          "id": "run-1/attempt-1",
+          "checkout": "synthetic-S",
+          "tree": "tree-T",
+          "product": "complete-success",
+          "sonar": "authentic-success",
+          "conclusion": "failure",
+          "hold": "freshness-policy-only"
+        }
+      ],
+      "requiredContexts": "required build context failed; proposed synthetic success"
+    },
+    "result": {
+      "disposition": "refuse-reuse",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {
+        "run-1/attempt-1": "failure"
+      }
+    },
+    "reason": "Obtain genuine required checks or stop; manual admission cannot overwrite, waive or fabricate contexts."
+  },
+  {
+    "id": "worker-proposes-less",
+    "input": {
+      "workerManifest": "skip G3 coverage and Sonar",
+      "independentMinimum": "normal fresh full G3 baseline/coverage and hosted Sonar; current full route"
+    },
+    "result": {
+      "disposition": "fresh-or-hive",
+      "githubWrites": false,
+      "productSuccessCreated": false,
+      "requiredContextsWaived": false,
+      "retainedConclusions": {}
+    },
+    "reason": "A worker proposal cannot reduce the independent minimum. S1 adds no selector or additional-check narrowing."
+  }
+]

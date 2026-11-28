@@ -37,6 +37,15 @@ change; retain earlier results only where their inputs and assumptions remain va
 all other PRs require the complete build and authentic SonarCloud result. Inspect the selected qualification and all
 required checks on that revision. Local evidence never substitutes for pending or failed CI.
 
+Under [ADR 0035 O1/D1/D2](../adr/0035-proportionate-pr-qualification.md), workers record overlap and propose validation
+using the [S1 runbook](../implementation/issue-1127-s1-manual-admission.md). No worker task list or label can reduce the
+independent minimum. Every executable PR retains the complete fresh G3 baseline, normal coverage and hosted full-source
+Sonar; S1 introduces no lane narrowing. A separately attested D1 exact-tree proof may retire only an isolated policy
+hold/cancellation, without overriding product failures, combining attempts or fabricating required checks. Review
+actual checkout, whole integration tree, context and later deltas; unknown inputs require fresh verification or Hive
+resolution. Master pushes remain full and releases retain unconditional exact-head full CI. Existing automated
+freshness/selection behavior is unchanged; the manual checklist supplies no new successful check.
+
 For architecture-only documentation, use the standard exact-revision command after committing the candidate snapshot:
 
 ```shell
