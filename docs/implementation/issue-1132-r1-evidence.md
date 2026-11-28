@@ -89,8 +89,45 @@ active-Builder, inheritance/override, Template/copy and rejection corpus. R3 own
 qualification. Minimal direct/transitive markers and mixed-artifact fail-closed proof are present here as required by R1.
 
 Overlap assessment: live master remained the exact assignment base at review. Open PR #1142 at
-`70545557a9c6828ed24e96c3d5537afef0a35349` changes only ADR 0032 and its keyed-producer plan. R1 changes no ADR or keyed
+`f80922e587aadaaed15766611d3e9d5b7c0d38fd` changes only ADR 0032 and its keyed-producer plan. R1 changes no ADR or keyed
 producer contract; there is no shared production/test edit or generated-contract uncertainty. Retain independent commits.
+A final refresh also found qualification-policy PR #1143 at `eaf369ed4167ccc552102f5c0e909ecdc53865d0`:
+workflow/classifier/policy changes and ReleaseCiWorkflowTest, with no R1 production/test or generated-contract overlap.
+It is unmerged; this branch uses the base's existing full qualification. Retain independent commits.
 The validation proposal is the full cross-module tier, with no D1 reuse or reduced qualification.
 
-Full root qualification, final commit-history review and remote delivery are recorded in the final handoff below.
+## Full qualification and handoff
+
+`./gradlew check --max-workers=2 --console=plain` **passed in 21m 8s** at committed snapshot
+`e96e3a4efff47167214a637abf163f03511ab7c9` (141 tasks; 77 executed, 64 up-to-date). This includes affected module
+suites, all Groovy compatibility lanes, plugin/TestKit, existing binary/JPMS consumer and descriptor checks, lane isolation,
+licenses, documentation-renderer checks and coverage aggregation. Core totals: Groovy 3 **3580 / 0 failures / 16 skipped**;
+Groovy 4 **3584 / 0 / 15**; Groovy 5 **3584 / 0 / 15**. All **40 new RawData cases pass without skips in each lane**.
+The plugin suite reports **721 tests, no failures or skips**. Existing skipped tests retain their existing reasons;
+this slice adds no suppression. No applicable R1 risk-tier check was omitted. The new broader R2/R3 corpus remains deferred
+as stated above; existing root JPMS regressions do not establish R3's new RawData packaging/adopter qualification.
+
+An earlier full run was invalidated and cancelled: self-review edits overlapped a nested TestKit publication build, which
+rewrote open annotation/runtime/compiler JARs. That produced ZIP/missing-class failures in existing consumer tests. It is
+not qualification evidence. The successful run above kept the committed source fixed throughout and has no such failure.
+The complete stable-run log is `/private/tmp/klum-1132-final-check.log`.
+
+The mixed-artifact fixtures were rebuilt and all 12 combinations replayed successfully against that committed snapshot;
+`/private/tmp/klum-1132-final-mismatch.log` records the result. The matched projector SHA-256 is
+`e3a43c6beec6266512e1f8b64b9223defd9bd95a71d8adc1bb1e2d456a3a9fd5`.
+The independent 3-schema / 9-positive / 24-negative oracle also passed again on the full-run outputs.
+
+The maintained CommonMark parser/renderer and link checker passed the changed planning/evidence/feature pages and
+added/incoming links (`/private/tmp/r1-docs.py`, `/private/tmp/klum-1132-docs.log`). The established multi-release CHANGES
+heading structure and historical extensionless Migration link are outside that architecture checker's whole-file rules;
+those pages were rendered and their added links checked without reformatting unrelated history. `git diff --check` passes.
+
+The final evidence-only follow-up changes no production or executable test input, so only documentation/diff checks are
+repeated for it. The history remains implementation/behavioral tests, user documentation, then observed qualification;
+no history rewrite is needed. Standards and Specification self-reviews have no remaining finding.
+
+Delivery authorization: CLI draft-PR channel **authorized**; connected GitHub App channel unused. Branch-push outcome,
+draft PR identity and live CI/Sonar status are reported in the worker's final handoff. Local qualification is not hosted
+CI or release proof. Tracker relationship is Related #1132, with no curation/release-gate change. The explicitly prohibited
+issue traceability mutation remains with Hive. Maintainer review/merge and Hive delivery/archive reconciliation remain
+external; this worker neither merges nor archives.
