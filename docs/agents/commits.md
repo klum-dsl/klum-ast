@@ -9,6 +9,12 @@ Use these rules when implementing an issue.
 - Once on that new issue branch, create and amend commits without asking until the branch is published for review. After review begins, preserve the reviewed commits as described below. On an existing, shared, or unrelated branch, obtain permission before committing.
 - Preserve unrelated worktree changes and keep them out of the issue history.
 
+## Integration after neighboring work
+
+Preserve independent commits when no relevant overlap is demonstrated; master movement alone is not a rebase order.
+Use the [S1 overlap procedure](../implementation/issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal)
+for integration coordination. Reviewed-history rules below still apply.
+
 ## Tell the reasoning in small commits
 
 - Make each commit one self-contained reasoning step: a reviewer should be able to understand why the step exists and how it advances the issue without depending on unrelated later work.

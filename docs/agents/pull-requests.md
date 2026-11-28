@@ -19,6 +19,13 @@ If any condition is uncertain or unmet, stop at `(ready:PR)` and ask the maintai
 This authorization covers pushing the dedicated branch and creating a draft pull request only. It does not authorize
 marking the pull request ready for review, merging it, or expanding the assigned scope.
 
+## Overlap and proportionate qualification proposal
+
+Before PR creation, include a proportionate [S1 overlap assessment](../implementation/issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal)
+in the review brief; a compact paragraph suffices for straightforward independent changes. Coordinate composable overlap
+and shared-contract uncertainty with Hive before publication. Exceptional evidence reuse requires the separate mandatory
+[S1 D1 checklist](../implementation/issue-1127-s1-manual-admission.md#d1-manual-admission-record); workers cannot self-certify it.
+
 ## Delivery authorization audit
 
 Before a remote delivery action, verify authorization for each channel that will perform it. A connected GitHub App
@@ -75,9 +82,9 @@ boundary and ask for direction.
 The maintainer-approved [D1 prose policy](../implementation/issue-1127-docs-qualification.md) allows a successful prose
 qualification to replace product checks only for its complete positive-admission change set. Maintainers/Hive retain
 merge authority. Immediately before accepting a prose-qualified PR, verify the final head, live base tip and merge
-identity against its qualification evidence. After a base/head change, update/rebase the PR and obtain fresh
-qualification. An old green check is not sufficient. Inspect all separately required GitHub checks; prose cannot
-satisfy a required build, JUnit or Sonar check.
+identity against its qualification evidence. On movement, reassess under the [prose runbook](../implementation/issue-1127-docs-qualification.md#accepted-trust-and-qualification-policy);
+an old green check alone is insufficient. Existing required contexts remain binding; prose cannot satisfy required
+build, JUnit or Sonar checks.
 
 GitHub settings enforce only their configured merge rules. This policy does not add enforcement or change settings.
 A PR-controlled workflow requires maintainer review; an Actions App-bound check does not attest to a particular trusted

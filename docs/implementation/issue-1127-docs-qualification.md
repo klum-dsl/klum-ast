@@ -17,8 +17,10 @@ D1 proposal's strict-protection activation prerequisite. No settings change or n
 
 GitHub-enforced merge authorization, repository qualification policy and correct classification are separate facts.
 Immediately before accepting a prose-qualified PR, the maintainer/Hive must compare its final head, live base tip and
-merge identity with the qualification evidence. After either branch moves, update/rebase the PR and obtain fresh
-qualification; an old green check does not authorize merging. Existing separately required GitHub checks still apply.
+merge identity with the qualification evidence. After either branch moves, reassess and obtain fresh qualification unless
+independent review and Hive/maintainer attestation satisfy the mandatory [S1 D1 procedure](issue-1127-s1-manual-admission.md#d1-manual-admission-record)
+under [ADR 0035](../adr/0035-proportionate-pr-qualification.md). Movement alone does not require rewriting independent
+commits. Automated freshness checks and existing required contexts remain unchanged; an old green check alone is insufficient.
 Prose cannot satisfy required build/JUnit/Sonar contexts. No code changes branch protection or bypasses GitHub rules.
 
 The classifier and checker use committed base tooling, limiting accidental coupling to PR tool changes. The invoking

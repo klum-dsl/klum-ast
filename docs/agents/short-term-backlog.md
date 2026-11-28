@@ -91,6 +91,9 @@ reviewed head commit, and the comparison base or range; implementation handoffs 
 branch, and final commit. Apply the generic skill's explicit, non-forced cleanup rules, while retaining worktrees when
 their delivery condition or investigation value remains active.
 
+Parallel-worker publication follows the [S1 overlap procedure](../implementation/issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal).
+It does not extend AFK publication authority.
+
 ## AFK-ADV-DEC local overlay
 
 The Hive is KlumAST's only dispatcher and authoritative record during an AFK burst. It may admit one non-renewing,

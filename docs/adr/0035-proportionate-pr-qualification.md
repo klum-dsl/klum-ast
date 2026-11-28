@@ -3,7 +3,9 @@
 Date: 2026-11-28
 
 Status: **Accepted policy: D1–D6 and O1.**
-Implementation status: **Design only; no workflow, settings, protection, precheck, Vortex or CI behavior changes.**
+Implementation status: **S1 operative guidance, manual decision table and Git regression are recorded in the
+[S1 runbook](../implementation/issue-1127-s1-manual-admission.md). No automated admission or CI behavior change.**
+S2–S6 remain unimplemented; workflow, settings, protection, precheck and Vortex behavior is unchanged.
 
 Authority: maintainer decisions relayed through KlumAST Hive on 2026-11-28. Related:
 [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). The
@@ -21,8 +23,8 @@ substantial repeated verification cost, without establishing realized savings fo
 This ADR selects a bounded policy response. It qualifies the blanket freshness/rebase requirements in the
 [D1 prose runbook](../implementation/issue-1127-docs-qualification.md), [testing policy](../agents/testing.md),
 [PR policy](../agents/pull-requests.md), and [orchestrator overlay](../../.agents/skills/work-orchestrator/SKILL.md).
-Their operational documents and executable enforcement are not changed by this design delivery; implementation must
-reconcile them before activating new routes. Existing required GitHub contexts remain binding throughout.
+S1 reconciles their operative guidance through the linked runbook; executable enforcement remains unchanged.
+Implementation must qualify enforcement before activating new automated routes. Existing required GitHub contexts remain binding throughout.
 
 [ADR 0030](0030-exact-sha-ci-proof-reuse.md) remains the release authority: exact source-SHA push proof, approved workflow,
 latest eligible run/attempt, successful full producers and authentic Sonar, plus protected/publication/consumer gates.
