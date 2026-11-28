@@ -177,10 +177,14 @@ class RawDataTest extends AbstractDSLSpec {
         def service = schema()
         def map = [:]
         def list = []
-        if (kind == 'map') map.self = map
+        if (kind == 'map') {
+            map.self = map
+        }
         if (kind == 'mutual') { map.list = list; list << map }
         def body = [mark: 'before', settings: map]
-        if (kind == 'enclosing') map.outer = body
+        if (kind == 'enclosing') {
+            map.outer = body
+        }
 
         when:
         service.Create.FromStruct(body)
@@ -241,10 +245,14 @@ class RawDataTest extends AbstractDSLSpec {
                 new MethodVisitor(Opcodes.ASM9, super.visitMethod(access, name, descriptor, signature, exceptions)) {
                     @Override AnnotationVisitor visitAnnotation(String annotation, boolean visible) {
                         def delegate = super.visitAnnotation(annotation, visible)
-                        if (name != targetMethod || !annotation.contains('GeneratedInput$')) return delegate
+                        if (name != targetMethod || !annotation.contains('GeneratedInput$')) {
+                            return delegate
+                        }
                         new AnnotationVisitor(Opcodes.ASM9, delegate) {
                             @Override void visit(String member, Object value) {
-                                if (member == damagedMember) return
+                                if (member == damagedMember) {
+                                    return
+                                }
                                 super.visit(member, value)
                             }
                         }

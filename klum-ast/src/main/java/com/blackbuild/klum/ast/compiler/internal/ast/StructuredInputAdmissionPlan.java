@@ -750,9 +750,7 @@ final class StructuredInputAdmissionPlan {
         }
         Parameter[] parameters = method.getParameters();
         boolean rawData = StructuredInputConstraintMetadata.rawData(method);
-        if (rawData && (parameters.length != 1 || !exactRawData(parameters[0].getOriginType()) || lifecycleCommand(method))) {
-            throw new IllegalArgumentException("@Struct.RawData requires an eligible one-payload @Builder.Method with exact Map<String, Object>: " + source);
-        }
+        validateRawDataOperation(method, rawData);
         if (parameters.length == 0 && lifecycleCommand(method)) {
             rejections.add(new Rejection(source, "lifecycle methods are not structured commands"));
             return;
@@ -795,6 +793,14 @@ final class StructuredInputAdmissionPlan {
         validateEnumNames(parameters[0].getOriginType(), payload, method);
         entries.add(new Entry(name.value(), Role.OPERATION, source, operation, payload, name.origin(), null, null, null,
                 annotation(method, Struct.Operation.class.getName()) != null));
+    }
+
+    private static void validateRawDataOperation(MethodNode method, boolean rawData) {
+        if (!rawData) return;
+        Parameter[] parameters = method.getParameters();
+        if (parameters.length != 1 || !exactRawData(parameters[0].getOriginType()) || lifecycleCommand(method)) {
+            throw new IllegalArgumentException("@Struct.RawData requires an eligible one-payload @Builder.Method with exact Map<String, Object>: " + source(method));
+        }
     }
 
     private static String operationRole(MethodNode method) {

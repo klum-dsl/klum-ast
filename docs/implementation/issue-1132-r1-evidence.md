@@ -131,3 +131,29 @@ draft PR identity and live CI/Sonar status are reported in the worker's final ha
 CI or release proof. Tracker relationship is Related #1132, with no curation/release-gate change. The explicitly prohibited
 issue traceability mutation remains with Hive. Maintainer review/merge and Hive delivery/archive reconciliation remain
 external; this worker neither merges nor archives.
+
+## SonarCloud follow-up — 2026-11-29
+
+The first hosted analysis failed only the new-code reliability gate (C rather than A). Coverage was 89.9%, duplication
+0.0%, and security/maintainability/hotspot gate conditions passed. Its 13 open findings are addressed in one additive
+follow-up; the reviewed commits remain unchanged.
+
+- **S2111:** retain `new BigDecimal(double)` with a method-local suppression and the exact-binary-value invariant.
+  `BigDecimal.valueOf` would use the shortest decimal spelling instead of the represented binary value and violate #1132.
+  `RawDataTest#'canonicalizes only exact supported finite numeric representations'` already checks 0.1d/0.1f against their
+  exact binary values, as well as endpoints and signed zero. No numeric behavior or accepted contract is changed.
+- **Three S3776 findings:** extract typed RawData capability reading, compiler operation eligibility and runtime operation
+  payload selection into cohesive helpers. Preserve duplicate/type checks, rejection precedence, exact signatures and
+  legacy CharSequence admission.
+- **S107:** derive the field name from the already validated field literal, removing a redundant eighth helper parameter.
+- **Three S1192 findings:** name the stable JSON Schema array, items and boolean vocabulary once.
+- **Five S8306 findings:** add the requested Groovy braces in the schema fixture and RawData tests.
+
+Focused validation passed with runtime module tests, RawData/compiler-admission/reader/operation-selection/scalar-family
+regressions and all three source-free RawData schema-generation cases. `git diff --check` passes. No new tests are needed
+for literal naming, helper extraction or braces; the existing contract tests exercise the affected behavior. No new
+suppression besides the one intentional numeric-constructor rule is added.
+
+Full local and genuine hosted follow-up results, the final head and finding disposition are recorded in the consolidated
+PR follow-up comment. The new CI/Sonar result must be checked separately; the original failed quality gate is not reused
+as success. No merge, issue change, or R2/R3 expansion is authorized by this maintenance follow-up.

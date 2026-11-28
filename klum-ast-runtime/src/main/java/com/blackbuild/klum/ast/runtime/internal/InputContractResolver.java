@@ -512,7 +512,7 @@ final class InputContractResolver {
         }
         Role role = fieldRole(metadata, literal, accessor, methods, fieldType, source);
         if (!literal.names().ignored() && (literal.fieldRawData() || role == Role.RAW_DATA_PROPERTY)) {
-            collectRawDataField(context, field, accessor, methods, literal, role, fieldType, entries);
+            collectRawDataField(context, accessor, methods, literal, role, fieldType, entries);
             return;
         }
         String reason;
@@ -558,8 +558,9 @@ final class InputContractResolver {
         return new Payload(Kind.RAW_DATA, Map.class, null, null, null);
     }
 
-    private static void collectRawDataField(BuilderContext context, String field, Method accessor, List<Method> methods,
+    private static void collectRawDataField(BuilderContext context, Method accessor, List<Method> methods,
                                           Literals literal, Role role, Type type, List<Entry> entries) {
+        String field = literal.field();
         String source = context.model().getName() + "#" + field;
         if (!literal.fieldRawData() || role != Role.RAW_DATA_PROPERTY || !methods.equals(List.of(accessor))
                 || !field.equals(literal.selection()) || literal.converterCount() != 0 || !literal.alternatives().isEmpty()) {
@@ -854,23 +855,24 @@ final class InputContractResolver {
                     literal.doc(), false, literal.operationDeprecated(), literal.operationExamples(), false));
             return;
         } else if (method.getParameterCount() != 1) reason = "@Builder.Method must declare zero arguments or exactly one payload";
-        if (literal.operationRawData() && (method.getParameterCount() != 1 || !literal.operationRole().equals("RAW_DATA_OPERATION"))) {
-            throw invalid("Missing or contradictory RawData operation capability: " + source);
-        }
-        Payload payload = null;
-        if (reason == null) {
-            payload = literal.operationRawData() ? rawDataPayload(method.getGenericParameterTypes()[0], source)
-                    : payload(method.getGenericParameterTypes()[0], false);
-        }
-        // Keep CharSequence admission scalar-only; containers retain their existing grammar.
-        if (reason == null && method.getGenericParameterTypes()[0] == CharSequence.class) {
-            payload = new Payload(Kind.SCALAR, CharSequence.class, null, null, null);
-        }
+        Payload payload = operationPayload(method, literal, source, reason);
         if (reason == null && payload == null) reason = unsupportedReason(method.getGenericParameterTypes()[0]);
         if (reason != null) { rejections.add(new Rejection(source, reason)); return; }
         String name = names.rename().isEmpty() ? method.getName() : names.rename();
         entries.add(new Entry(name, Role.OPERATION, source, method.getDeclaringClass(), method.getName(), List.of(method), method, payload,
                 null, null, null, names.origin(), literal.doc(), false, literal.operationDeprecated(), literal.operationExamples(), false));
+    }
+
+    private static Payload operationPayload(Method method, Literals literal, String source, String rejection) {
+        if (literal.operationRawData() && (method.getParameterCount() != 1 || !literal.operationRole().equals("RAW_DATA_OPERATION"))) {
+            throw invalid("Missing or contradictory RawData operation capability: " + source);
+        }
+        if (rejection != null) return null;
+        Type type = method.getGenericParameterTypes()[0];
+        if (literal.operationRawData()) return rawDataPayload(type, source);
+        // Keep CharSequence admission scalar-only; containers retain their existing grammar.
+        if (type == CharSequence.class) return new Payload(Kind.SCALAR, CharSequence.class, null, null, null);
+        return payload(type, false);
     }
 
     private static String fieldReason(Type type, Literals literal) {

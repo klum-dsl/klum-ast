@@ -920,10 +920,7 @@ final class BuilderContractReader {
 
         private void operationFact(String member, Object value) {
             switch (member) {
-                case "rawData" -> {
-                    if (!(value instanceof Boolean) || literal.operationRawData != null) throw invalid("Invalid RawData operation capability");
-                    literal.operationRawData = (Boolean) value;
-                }
+                case "rawData" -> literal.operationRawData = rawDataCapability(value, literal.operationRawData, "operation");
                 case "role" -> {
                     if (literal.operationRole != null || !(value instanceof String)) {
                         throw invalid("Duplicate or invalid operation role fact");
@@ -950,6 +947,13 @@ final class BuilderContractReader {
             }
         }
 
+        private static boolean rawDataCapability(Object value, Boolean previous, String role) {
+            if (!(value instanceof Boolean capability) || previous != null) {
+                throw invalid("Invalid RawData " + role + " capability");
+            }
+            return capability;
+        }
+
         private void keyFact(String member, Object value) {
             switch (member) {
                 case VALUE -> literal.key = (String) value;
@@ -961,10 +965,7 @@ final class BuilderContractReader {
 
         private void fieldFact(String member, Object value) {
             switch (member) {
-                case "rawData" -> {
-                    if (!(value instanceof Boolean) || literal.fieldRawData != null) throw invalid("Invalid RawData field capability");
-                    literal.fieldRawData = (Boolean) value;
-                }
+                case "rawData" -> literal.fieldRawData = rawDataCapability(value, literal.fieldRawData, "field");
                 case VALUE -> literal.field = (String) value;
                 case SOURCE_DEPRECATED -> literal.sourceDeprecated = (Boolean) value;
                 case SOURCE_DOCUMENTATION -> sourceDocumentation(value);

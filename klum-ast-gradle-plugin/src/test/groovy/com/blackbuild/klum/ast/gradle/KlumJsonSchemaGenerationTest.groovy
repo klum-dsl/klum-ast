@@ -3080,7 +3080,9 @@ import java.lang.annotation.*
         if (!presence) {
             publishApi('Inherited region documentation.')
         }
-        if (rawData) rawDataSources()
+        if (rawData) {
+            rawDataSources()
+        }
         if (scalarAlternatives) {
             scalarAlternativeSources()
         }

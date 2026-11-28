@@ -603,6 +603,8 @@ public final class StructuredInputSupport {
             }
         }
 
+        // RawData requires the exact represented binary value; valueOf would substitute a rounded decimal spelling.
+        @SuppressWarnings("java:S2111")
         private Object rawLeaf(Entry entry, Object input, String path) {
             if (input == null || input instanceof String || input instanceof Boolean) return input;
             Class<?> type = input.getClass();
