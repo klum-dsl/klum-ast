@@ -594,11 +594,23 @@ completed-Model validation. Completed, sealed, foreign-session or otherwise inel
 lifecycle, reflection discovery, registry, overload retry, synthetic closure or second allocation engine is introduced.
 
 Both same-compilation source-visible producers and separately compiled producers from matching new compiler artifacts
-are eligible. The generated input contract must carry exact validated source/projection/target/key/payload and completeness
-facts; downstream consumption does not require producer source. Old, partial, mismatched and opaque artifacts fail closed
-for compact admission with actionable recompile/upgrade guidance. Absence is never signature inference. Existing
-no-producer and nested-body contracts retain their supported behavior. Metadata and any generated callable additions
-are generated ABI, requiring source-free, binary, Java/static/dynamic Groovy 3/4/5 and applicable JPMS qualification.
+are eligible. Treat the producer as a child-owned capability with one authoritative compiled fact selecting the exact
+validated projection. Resolve it with the existing owned-Map relationship's child type and ordinary key semantics.
+Reuse those facts; additional parent association or completeness metadata needs a demonstrated correctness or linkage
+requirement. The fixed key/payload positions 0/1 follow from the closed contract and need no separate transport unless
+an existing linkage requirement proves otherwise. K1 establishes the smallest sufficient representation through
+executable source-free and integrity evidence; this decision prescribes no metadata layout. Downstream consumption
+does not require producer source, and absent authority never permits signature inference.
+
+Apply the matched compiler/runtime/plugin policy used by [#1129](../implementation/issue-1129-struct-scalar-alternatives.md#metadata-and-compatibility-proposal):
+historical body-only Schemas retain their supported behavior with new readers; incomplete or inconsistent new producer
+contracts fail closed in new readers with recompile/upgrade guidance; matched new artifacts support the complete compact
+contract. New producer-aware Schemas on old runtime/projector artifacts are unsupported. Old readers may interpret them
+as body-only; demonstrating rejection by those readers is not required. Add no redundant metadata, protocol bump,
+runtime-floor negotiation, decoder or generated machinery solely to enforce rejection in that unsupported combination.
+Retain protocol 1 unless a concrete correctness problem in a supported configuration requires reconsideration; return
+that conflict to Hive before broadening the protocol. Metadata and any generated callable additions remain generated ABI,
+requiring source-free, binary, Java/static/dynamic Groovy 3/4/5 and applicable JPMS qualification.
 
 Compact input is limited to ordinary `Create.FromStruct` and active ordinary Builder `applyStruct`. Defer
 `Template.FromStruct`, Template definition/capture/replay and every compact Template shorthand; `applyStruct` is no
@@ -635,6 +647,10 @@ identity fence require independent proof and consumer qualification. Reject impl
 compact replacement as body merge, schema-only unions, storage-constraint inheritance and speculative mixed-toolchain
 compatibility. **4.3 QoL planning candidate** records immediate adopter value and viable nested-body/parent-helper
 workarounds; it is neither a quick win nor a release commitment. The plan estimates the remaining work without scheduling it.
+K0–K3 are logical reasoning and qualification stages. K0 remains the initial hard gate; after it passes, Hive may combine
+K1/K2 into one behavioral delivery with distinct reviewable commits. Avoid publishing an otherwise unusable annotation
+to satisfy a stage boundary. Extend the shared fixture/matrix incrementally and apply publication gates to the actual
+delivery, repeating specialized qualification only for a concrete change, failure or unresolved concern.
 
 ### Scalar converters, scopes and commands
 

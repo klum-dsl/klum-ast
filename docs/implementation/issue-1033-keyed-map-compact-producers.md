@@ -50,7 +50,7 @@ workarounds. The ADR's future Groovy Schema/Model example is the documentary see
 | --- | --- |
 | Relationship | Concrete, nongeneric owned `Map<String, T>`, ordinary String `@Key`, literal String keys. Exclude keyMapping, specialized container extensions, Lists/Sets, direct keyed children, polymorphic aliases and generalized scalar-owned relations. |
 | Public opt-in | Child-local source-visible factory marked `@Struct.KeyedProducer`; exactly `(String outerKey, String compactPayload)`, no positional attributes. The compiler validates one exact eligible Builder projection. Distinct from `@Struct.Operation`; no signature inference, default/varargs spreading or overload retry. |
-| Source/binary | Establish the producer fact from source-visible validation. Reuse it from a matching new compiled artifact, including separate API/schema layers, without source at consumption. Old, partial, mismatched or opaque compact contracts fail closed with recompile/upgrade guidance. |
+| Source/binary | Establish one authoritative child-owned producer fact from source-visible validation. Resolve it with existing relationship/type/key facts, including separate API/schema layers, without source at consumption. New readers preserve historical body-only behavior and reject incomplete/inconsistent new contracts; matched new artifacts support compact input. New producer-aware Schemas on old runtime/projector artifacts are unsupported, with no rejection guarantee. |
 | Result identity | Invoke the exact generated operation, require an eligible same-session unsealed child Builder and actual key equality before attachment. Do not rewrite keys, attach under the returned key, or invoke a completed-Model factory. |
 | Entry points | Ordinary Create.FromStruct and active same-thread unsealed ordinary Builder applyStruct. Compact Template roots/definition/capture/replay/shorthand are deferred; applyStruct cannot bypass the guard. Existing body Templates stay independent. |
 | Values and order | Mixed body/String entries; omission preserves state, empty population Map makes zero calls. Process supplied Map order, stop at first reached failure; no whole-document payload preflight or rollback. Null, Number, Boolean, List, GString, arbitrary CharSequence and objects are not compact Strings. |
@@ -75,8 +75,8 @@ on stale paths in the [architecture map](issue-curation/architecture-map.md). Te
 | `klum-ast-annotations`, `com/blackbuild/klum/ast/Struct.java` | KeyedProducer is absent. Add the method marker and its exact fixed-shape Javadoc; no Operation or Builder.Method merger. |
 | `klum-ast`, `com/blackbuild/klum/ast/compiler/internal/ast/BuilderMethodProjection.java` | builderProducerFor/ensureProjectedMethods establish source-visible active-session twins. Opaque/precompiled Model-returning bodies have no AST-linked twin. Validate at producer compilation and freeze an explicit reusable fact; binary reuse must not rerun opaque-body analysis or infer from a two-String method. |
 | Same compiler package, `ConverterBuilder.java#createBuilderConverterMethod` | Existing ordinary parent method directly calls the projected producer, then addElementToMap with a null key (derived from the child). It already attaches before returning. This cannot be Struct's validate-before-attachment operation. Preserve ordinary Groovy behavior; expose only a bounded exact generated producer-result operation for Struct. |
-| Same compiler package, `StructuredInputAdmissionPlan.java#classifyOwnedMap` and `GeneratedDslSupport.java` | Owned Maps are KEYED_OWNED_MAP field relationships; literal String identity and no keyMapping are enforced. Field classification precedes non-DSL PROPERTY converters. Extend only this admitted field/child association and generated support emission, not general converter selection. |
-| Runtime `com/blackbuild/klum/ast/runtime/generated/GeneratedInput.java` | Current Schema version and Field/Selection, converterCount/alternativeCount carry explicit authority/completeness. Add the minimal producer association/count and exact generated descriptor facts; no descriptor resource/registry or authored runtime annotation search. |
+| Same compiler package, `StructuredInputAdmissionPlan.java#classifyOwnedMap` and `GeneratedDslSupport.java` | Owned Maps are KEYED_OWNED_MAP field relationships; literal String identity and no keyMapping are enforced. Field classification precedes non-DSL PROPERTY converters. Reuse the existing field/child/key relationship facts with the child-owned capability; add parent facts only for a demonstrated requirement, without general converter selection. |
+| Runtime `com/blackbuild/klum/ast/runtime/generated/GeneratedInput.java` | Current Schema version and Field/Selection, converterCount/alternativeCount carry explicit authority/completeness for existing families. K1 must establish the smallest sufficient authoritative child producer fact and integrity evidence, deriving fixed invariants and reusing existing facts. Existing count patterns do not mandate a new count/association layout. |
 | Runtime `com/blackbuild/klum/ast/runtime/internal/BuilderContractReader.java` | Selective exact class-byte reading validates protocol 1, literal presence/counts and reflected public signatures without initialization. Extend its closed facts and corruption checks; absent producer facts must not mean a guessed route. |
 | Same runtime package, `InputContractResolver.java` and `CompiledBuilderSchema.java` | One immutable resolved Entry supplies interpreter and projector. KEYED_OWNED_MAP validates generic target, ordinary child key and field association, with no dispatch method today. Add a closed optional compact-producer result, not a generic overload list. |
 | Same runtime package, `StructuredInputSupport.java#Traversal.executeChildren` | Every owned Map value becomes a Domain requiring a Map; MAP_VALUE forbids inner identity. Split only reached Map versus exact String values after contract resolution. Use a per-entry pointer and common ordinary construction guards; retain body route unchanged. |
@@ -124,23 +124,37 @@ No new general Client API, producer registry or Builder-construction SPI is prop
 only approved Schema/public/runtime.generated types, following the implemented boundary discussed in
 [ADR 0015](../adr/0015-generated-schema-runtime-linkage.md); that ADR's overall status remains Proposed.
 
-Freeze the exact source owner/name/descriptor, generated operation owner/name/descriptor, exact target/public Builder,
-ordinary key member/type, fixed key/payload indexes 0/1 and optional producer documentary facts. The owning Map's field
-association must bind that validated child fact, without copying it into arbitrary property converter facts. Both
-same-compilation and binary Schema compilation use that fact after source validation has established it. Separately
-compiled API and parent Schema cannot rely on AST node metadata surviving in memory.
+Establish **one authoritative compiled producer fact owned by the child capability**. It must permit exact resolution of
+the compiler-validated source/projection and eligible generated operation, with optional producer documentary facts.
+Resolve this fact together with the existing owned-Map relationship contract, which already identifies the child type
+and ordinary key semantics. Reuse public signature/type information and existing key facts wherever sufficient.
+Do not duplicate the producer description across consuming parents. A runtime Entry may hold the resolved child
+capability for execution/projection without requiring another generated parent association.
 
-Require explicit complete zero-or-one producer cardinality for new producer-aware declarations and paired required
-association evidence, so stripping either selected row or count rejects. Distinguish a complete new no-producer record
-from an old/unknown record: neither authorizes compact input. Existing historical body-only contracts remain usable as
-before; an intended compact association that is incomplete must fail, never silently downgrade to body-only schema.
-Exact count/member layout is a K1 engineering choice tested through damaged class bytes and real binaries.
+The fixed parameter roles follow from the closed two-String signature: key at 0, payload at 1. Derive them rather than
+transporting indexes unless a concrete existing linkage requirement demonstrates that transport is necessary. Additional
+parent association or completeness facts likewise require a demonstrated correctness or linkage need. Do not prescribe
+paired records, zero/one counts or another metadata layout in advance. K1 must establish the smallest sufficient
+representation through source-free executable and corruption evidence, including ambiguity rejection and detection of
+incomplete/inconsistent new contracts in supported configurations. Source-visible producer validation remains compiler
+authority; separately compiled API and parent Schema cannot rely on AST node metadata surviving in memory.
 
-Retain the existing unified protocol unless executable mixed-artifact evidence requires a separately reviewed change.
-An additive annotation alone cannot ensure an old reader rejects a new capability: K1 must demonstrate how its required
-selection/descriptor prevents silent weaker acceptance by old runtime/projector combinations. If the closed current
-protocol cannot distinguish unknown from absent safely, stop and return the smallest incompatibility to Hive before
-introducing a bump, decoder or compatibility machinery. Compiler provenance is not a minimum-runtime enforcement system.
+### Artifact compatibility
+
+Use the established [#1129 matched-artifact policy](issue-1129-struct-scalar-alternatives.md#metadata-and-compatibility-proposal):
+
+| Artifact condition | Required result |
+| --- | --- |
+| Historical body-only Schema with new readers | Retain existing supported body input, selection, schema and failure behavior; add no retroactive producer-completeness requirement. No compact producer is inferred. |
+| Incomplete or inconsistent new producer contract with new readers | Fail closed with actionable recompile/upgrade guidance; do not silently publish a weaker body-only schema for an intended but incomplete new capability. |
+| Matched new compiler/runtime/plugin artifacts and complete participating contracts | Support the complete compact-producer contract for both runtime and schema, including separately compiled API/schema layers. |
+| New producer-aware Schema with old runtime/projector artifacts | Unsupported. Old readers may retain body-only interpretation; no rejection guarantee or mandatory old-reader rejection demonstration applies. Require matched artifacts in documentation. |
+
+Do not introduce redundant metadata, protocol bumps, runtime-floor negotiation, compatibility decoders or additional
+generated machinery solely to force rejection by unsupported old readers. Retain **protocol 1** unless executable
+evidence demonstrates a concrete correctness problem within a supported configuration. Return such a conflict to Hive
+before broadening the protocol. Compiler provenance does not negotiate a minimum runtime. Unsupported combinations
+must be documented honestly; their behavior is not a qualification gate for this feature.
 
 ### Invoke, validate, then attach
 
@@ -176,13 +190,17 @@ Retain deterministic output, consumer classpath tracking and all-or-nothing outp
 
 ## Tracer bullets and reasoned commit boundaries
 
-Each slice can be reviewed and delivered independently, without declaring the whole v1 accepted. All code slices require
-separate assignment. Keep green tests with the code they justify; no failing-contract commit, speculative PendingFeature,
+K0–K3 are logical reasoning and qualification stages, not mandatory separate PRs. Implementation requires explicit Hive
+assignment, which may cover multiple stages. K0 remains the initial hard proof gate. After it passes, Hive may combine
+K1 and K2 into one behavioral delivery with distinct reviewable commits to reduce intermediate qualification and
+documentation overhead. Do not publish an otherwise unusable public annotation solely to meet a stage boundary.
+Keep green tests with the code they justify; no failing-contract commit, speculative PendingFeature,
 private adopter fixture or new fixture framework is needed. New executable classes end in Test and carry `@Issue('1033')`.
 Retain existing Spock/shared-fixture seams; use `src/test/scenarios` only if an actual scenario adds coverage beyond them.
 Extend one neutral fixture and artifact matrix across K0–K3; later slices add missing consumer dimensions to that shared
 work. Size the slices as incremental development and qualification of this fixture.
-Run the required checks at each publication boundary, reusing earlier results only where repository policy permits.
+Apply required checks and documentation gates at actual publication boundaries. Reuse earlier results only where
+repository policy permits; repeat specialized qualification for a concrete change, failure or unresolved concern.
 
 ### K0 — neutral ordinary parity and failed-replacement proof
 
@@ -206,21 +224,28 @@ this documentation assignment; K0 remains required before implementation admissi
 
 Dependency: successful K0. Size: **main implementation work**, concentrated on exact generated authority and binary reuse.
 
-1. Commit one complete producer-contract step: annotation/Javadoc, exact source validation, generated unattached typed
-   operation plus complete inert child facts, reader validation and focused compiler/bytecode tests together. Invalid
-   signatures/roles/returns and competing opt-ins reject; unmarked helpers and ordinary Groovy routes retain behavior.
-2. Commit one reusable association step: compile parent Map against same-compilation and separate child/API JAR facts,
-   bind exact field/target/key/operation in the resolver's immutable result, and include source-free integrity/negative
-   artifact tests. Runtime still rejects compact payloads until K2; schema remains truthfully body-only at this boundary.
+1. Form a reviewable producer-contract commit: annotation/Javadoc, exact source validation, generated unattached typed
+   operation, the smallest sufficient authoritative child fact, reader validation and focused compiler/bytecode tests
+   together. Invalid signatures/roles/returns and competing opt-ins reject; unmarked helpers and ordinary Groovy routes
+   retain behavior. Derive fixed roles and reuse existing facts; new metadata needs executable justification.
+2. Form a reviewable resolution commit: compile parent Maps against same-compilation and separate child/API JAR facts,
+   resolve the existing relationship/type/key facts with the authoritative child capability in the shared immutable
+   result, and include source-free integrity/negative artifact tests. Demonstrate whether any additional parent fact
+   is necessary before adding it. Compact input remains rejected until the K2 code is present; this logical checkpoint
+   need not be published independently of K2.
 
 Acceptance: inspect facts with throwing static initializers; no body invocation. Confirm independent source-free child
-then parent compilation and two parents reusing one child. Corrupt counts/descriptors/positions/target/key/field,
-strip rows/resources, duplicate marks and substitute old/opaque/mismatched artifacts; require actionable failures.
+then parent compilation and two parents reusing one child capability without duplicated producer records. Validate the
+fixed two-String roles without separately transported indexes unless justified by an existing linkage requirement.
+Corrupt the selected representation's required facts/descriptors and referenced relationship/type/key facts, strip
+required records/resources and duplicate marks; supported new readers must reject incomplete/inconsistent contracts.
+Exercise opaque/unmatched producer dependencies with actionable guidance, without asserting old-reader rejection.
 Exercise inherited ordinary key and parent field associations without authorizing unqualified producer overrides.
-Demonstrate new no-producer and retained historical body-only controls. Verify the old-reader/new-capability safety
-condition above; escalate a concrete encoding incompatibility instead of guessing. No new constraint transport or #957
-repair is hidden in this step. If an independent binary-body defect blocks the bounded fixture, return it as a separate
-owner conflict rather than treating #957's whole scope as assigned.
+Demonstrate new no-producer and retained historical body-only controls under new readers. Qualify complete compact input
+with matched new artifacts; document new producer-aware Schemas on old readers as unsupported. Return a concrete
+protocol-1 correctness conflict in a supported configuration to Hive before broadening the protocol. No new constraint
+transport or #957 repair is hidden in this step. If an independent binary-body defect blocks the bounded fixture, return
+it as a separate owner conflict rather than treating #957's whole scope as assigned.
 
 ### K2 — one vertical runtime/schema increment
 
@@ -255,10 +280,12 @@ failed-output retention and deterministic regeneration.
 
 Dependency: K2. Size: **incremental qualification** using the fixtures and artifact matrix established in K1/K2.
 
-1. Commit independent packaged qualification: use the existing artifact-consumer pattern for Java, CompileStatic Groovy
+1. Extend packaged qualification: use the existing artifact-consumer pattern for Java, CompileStatic Groovy
    and dynamic Groovy G3/G4/G5 clients; child/API → parent Schema → consumer builds with only JARs and no sources, mirrors,
    Javadocs, compiler or plugin on application classpaths. Generate and validate schemas from those same JARs. Retain
-   historical no-producer binaries and actual new/missing/partial/mismatched producer artifacts as separate controls.
+   historical body-only binaries on new readers, complete matched new producers, and incomplete/inconsistent new
+   producer artifacts as distinct controls. Reuse K1/K2 coverage and add missing artifact/consumer dimensions; old-reader
+   rejection of new producer-aware Schemas is not required.
 2. Commit final evidence, migration/navigation/release-note reconciliation after the contract matrix passes. Include
    exact SHAs, artifact hashes, commands/results, hosted checks/Sonar and remaining external-adoption limits.
 
@@ -270,7 +297,8 @@ setter/converter controls rather than repairing unrelated sites. G3 stays classp
 Bounded compatibility coverage: retain generated callable signatures and historical body-only runtime behavior; prove
 new producer contracts require matched supported artifacts and recompiled producer/API and participating parent Schema
 hierarchies (including inherited declarations). Refresh source mirrors for IDEs without packaging them. Runtime-only
-replacement cannot add facts absent from old Schema bytecode. No historical stream, mixed-toolchain adaptation, global
+replacement cannot add facts absent from old Schema bytecode. New producer-aware Schemas on old runtime/projector
+artifacts are unsupported under the compatibility table above. No historical stream, mixed-toolchain adaptation, global
 runtime-floor system, arbitrary helper projection or broad #957 closure is promised. Test same-version completed-Model
 serialization after compact construction; the new feature serializes no Builder/input execution state. Existing body
 Template serialization remains a regression control, not compact Template delivery.
@@ -285,7 +313,9 @@ For K0 run the focused G3 test, affected compiler module suite and its G4/G5 tes
 compiler/generated/shared contracts: focused compiler/runtime/projector/consumer regressions, affected module suites,
 both compatibility lanes and applicable binary/JPMS/TestKit tests are required. Before feature publication, run standard
 root `./gradlew check` and applicable artifact/module/schema-oracle checks; shared-contract work falls in the full-check
-tier. Hosted CI and Sonar must be inspected on the actual final PR revision. Fix reliability/security findings; address
+tier. Apply these gates to the actual delivery selected by Hive, including a combined K1/K2 PR; preserve distinct
+reviewable commits without mandating intermediate publication or repeating specialized runs without a concrete reason.
+Hosted CI and Sonar must be inspected on the actual final PR revision. Fix reliability/security findings; address
 maintainability findings or explain scoped suppressions. Focused/local success is not full hosted qualification.
 
 Typical commands after test classes exist (names below are planned, not runnable tests in this docs PR):
@@ -329,21 +359,22 @@ remain dated; this plan neither declares the candidate delivered nor changes a r
 | Requirement / issue | Slice and decisive acceptance |
 | --- | --- |
 | #1033 separate keyed ownership, unkeyed F1 unchanged | ADR boundary; K0 ordinary keyed fixture and K2 rejection controls for direct/unkeyed extensions. |
-| Annotation/fixed roles/exact projection, no inference | K1 source errors, complete fact inspection and exact descriptor/ambiguity corruption tests. |
-| Matching source/binary artifacts and separate API/schema | K1 independent child/parent compile and fail-closed encoding; K3 Java/static/dynamic JAR consumers plus historical/mismatch controls. |
+| Annotation/fixed roles/exact projection, no inference | K1 smallest sufficient child-owned fact, derived 0/1 roles, existing relationship/key reuse, justified additions only, and exact descriptor/ambiguity corruption tests. |
+| Matching source/binary artifacts and separate API/schema | K1 independent child/parent compile and new-reader integrity; K3 matched Java/static/dynamic JAR consumers, historical body-only/new-reader controls and incomplete-new-contract failures. Old readers with new producer-aware Schemas remain unsupported. |
 | Actual key before attachment and ordinary ownership/lifecycle | K0 reference events; K2 result/key/session guard tests and observed attached identity before insertion. |
 | Four overlays and failed replacement/partial effects | K0 mandatory ordinary proof; K2 Struct parity matrix, original cause/source/pointer and earlier/later operation assertions. |
 | FromStruct/applyStruct only, Template deferral | K2 both positive entry points and negative compact definition/capture/replay/bypass controls; K3 body Template regressions. |
 | Shared body/String schema fact, branch prose/no storage constraints | K2 real generated-schema oracle and no-execution tests; K3 same-JAR TestKit generation/integrity/output controls. |
 | Documentary/user/migration/CHANGES/quality qualification | K2 executable example/current docs; K3 reciprocal tracker handoff, final docs/evidence and required hosted checks/Sonar. |
 | #952 / #957 / #1085 | Grammar coordination / binary-body boundary / active-child FromStruct projection remain separate. Existing With-based producer needs no new FromStruct helper projection; do not add dependencies by adjacency. |
-| #1129 / #1132 | Scalar-alternative and raw-tree boundaries only; no new parameter-fact reuse, raw Object escape or merging of admission families. |
+| #1129 / #1132 | Apply #1129's matched-artifact compatibility policy; preserve separate scalar-alternative/raw-tree admission boundaries, with no new parameter-fact reuse, raw Object escape or merging of families. |
 | #981 / #971 | C1 selected scalar constraints and future executable enforcement remain separate; no new parameter-constraint transport, supplier regex guarantee or automatic enforcement. |
 | #1113 / #1114 / #1137 | Output/reconstruction and YAML outside scope; #1137 closed repair retained as current-base JPMS regression coverage. |
 
 Risks are moderate and concentrated: the exact pre-attachment generated operation, source-to-binary completeness,
-new/old reader fail-closed behavior, callback effects during failed production, Template guard coverage and separate
-module linkage. The architecture map contains old package examples, so implementation must follow actual owning source.
+new-reader integrity for new producer contracts, callback effects during failed production, Template guard coverage and
+separate module linkage. The architecture map contains old package examples, so implementation must follow actual
+owning source.
 K0 is the first stop condition; K1 encoding/artifact contradictions and unsupported projection/linkage are further
 evidence gates. Report a concrete conflict to Hive instead of broadening grammar, exporting internals or weakening
 contract completeness. No known product decision is reopened by this plan; wire/member details remain engineering
@@ -355,6 +386,6 @@ estimate; reassess after K0. The range assumes shared fixture/matrix development
 all required checks. K0 or artifact/linkage conflicts require reassessment and, where the accepted contract conflicts,
 a maintainer decision before continuing.
 Source-only admission is not the accepted final v1; both artifact routes and the full gate
-matrix are required. Independent slice completion, an open PR, merge, release qualification and downstream adoption
+matrix are required. Stage completion, an open PR, merge, release qualification and downstream adoption
 must be reported separately. **4.3 QoL candidate** is defensible given immediate reuse value, viable workarounds and
 cross-module cost; it is not a quick win, release blocker, assigned milestone or shipment commitment.
