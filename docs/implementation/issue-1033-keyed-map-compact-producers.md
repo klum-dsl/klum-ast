@@ -180,10 +180,13 @@ Each slice can be reviewed and delivered independently, without declaring the wh
 separate assignment. Keep green tests with the code they justify; no failing-contract commit, speculative PendingFeature,
 private adopter fixture or new fixture framework is needed. New executable classes end in Test and carry `@Issue('1033')`.
 Retain existing Spock/shared-fixture seams; use `src/test/scenarios` only if an actual scenario adds coverage beyond them.
+Extend one neutral fixture and artifact matrix across K0–K3; later slices add missing consumer dimensions to that shared
+work. Size the slices as incremental development and qualification of this fixture.
+Run the required checks at each publication boundary, reusing earlier results only where repository policy permits.
 
 ### K0 — neutral ordinary parity and failed-replacement proof
 
-Dependency: none. Estimate: **0.5–1.5 focused engineering days**. Production behavior and Struct admission stay unchanged.
+Dependency: none. Size: **small, hours-scale proof**. Production behavior and Struct admission stay unchanged.
 One self-contained test/evidence commit: add `KeyedProducerCharacterizationTest` beside compiler/runtime integration
 tests, using a neutral child-local two-String source factory and ordinary generated parent calls. Characterize all four
 successful overlays, then ordinary failures against a pre-attached child before any proposed annotation/Struct branch.
@@ -201,7 +204,7 @@ this documentation assignment; K0 remains required before implementation admissi
 
 ### K1 — explicit source and binary producer authority, retaining rejection
 
-Dependency: successful K0. Estimate: **2–3 days**.
+Dependency: successful K0. Size: **main implementation work**, concentrated on exact generated authority and binary reuse.
 
 1. Commit one complete producer-contract step: annotation/Javadoc, exact source validation, generated unattached typed
    operation plus complete inert child facts, reader validation and focused compiler/bytecode tests together. Invalid
@@ -221,7 +224,7 @@ owner conflict rather than treating #957's whole scope as assigned.
 
 ### K2 — one vertical runtime/schema increment
 
-Dependency: K1 exact authority and artifact gate. Estimate: **2–4 days**.
+Dependency: K1 exact authority and artifact gate. Size: **bounded extension** of existing entry execution and projection.
 
 1. Commit reached compact execution, pre-attachment result/key validation and body-or-String schema generation together
    with integration/projector tests. This keeps runtime and schema on one admitted fact and prevents a schema-only union
@@ -250,7 +253,7 @@ failed-output retention and deterministic regeneration.
 
 ### K3 — packaged qualification and honest delivery documentation
 
-Dependency: K2. Estimate: **2–4 days plus CI/adopter latency**.
+Dependency: K2. Size: **incremental qualification** using the fixtures and artifact matrix established in K1/K2.
 
 1. Commit independent packaged qualification: use the existing artifact-consumer pattern for Java, CompileStatic Groovy
    and dynamic Groovy G3/G4/G5 clients; child/API → parent Schema → consumer builds with only JARs and no sources, mirrors,
@@ -346,9 +349,12 @@ evidence gates. Report a concrete conflict to Hive instead of broadening grammar
 contract completeness. No known product decision is reopened by this plan; wire/member details remain engineering
 choices constrained by those gates, not delivered facts.
 
-Estimated total: **roughly 7–13 focused engineering days**, excluding hosted queue time, review and consumer coordination.
-This is a planning range, not a schedule: K0 or artifact/linkage conflicts can require a new maintainer decision before
-the range is meaningful. Source-only admission is not the accepted final v1; both artifact routes and the full gate
+Provisional total: **roughly 2–4 focused engineering days**, excluding hosted queue time, review and consumer coordination,
+assuming K0 passes and the bounded generated operation/contract fits the existing seams. This is an unmeasured planning
+estimate; reassess after K0. The range assumes shared fixture/matrix development and incremental qualification, retaining
+all required checks. K0 or artifact/linkage conflicts require reassessment and, where the accepted contract conflicts,
+a maintainer decision before continuing.
+Source-only admission is not the accepted final v1; both artifact routes and the full gate
 matrix are required. Independent slice completion, an open PR, merge, release qualification and downstream adoption
 must be reported separately. **4.3 QoL candidate** is defensible given immediate reuse value, viable workarounds and
 cross-module cost; it is not a quick win, release blocker, assigned milestone or shipment commitment.
