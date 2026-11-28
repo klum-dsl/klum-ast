@@ -121,6 +121,38 @@ class ReleaseCiWorkflowTest extends Specification {
     }
 
     @Issue('1127')
+    def 'metadata gate cannot emit a skipped qualification context or cancel meaningful work'() {
+        when:
+        Map workflow = readWorkflow('pr-qualification.yml')
+        Map gate = workflow.jobs.event
+        Map qualification = workflow.jobs.qualification
+
+        then:
+        !workflow.concurrency
+        gate.name == 'PR event classification'
+        gate.if == "github.event_name == 'pull_request'"
+        gate.permissions == [contents: 'read']
+        !gate.concurrency
+        gate.steps[0].with.ref == '${{ github.event.pull_request.base.sha }}'
+        gate.steps[0].with.'persist-credentials' == false
+        gate.steps[0].'continue-on-error'
+        gate.steps[1].run == 'node .github/scripts/pr-qualification.cjs event'
+        gate.steps[1].if == "steps.tooling.outcome == 'success'"
+        gate.steps[1].'continue-on-error'
+        gate.steps[2].if == "steps.event.outcome != 'success'"
+        gate.outputs.metadata_only == "\${{ steps.event.outcome == 'success' && steps.event.outputs.metadata_only || 'false' }}"
+        gate.outputs.concurrency_group == "\${{ steps.event.outcome == 'success' && steps.event.outputs.concurrency_group || '' }}"
+        qualification.needs == 'event'
+        qualification.name == "\${{ needs.event.result == 'success' && needs.event.outputs.metadata_only == 'true' && 'Metadata edit (no qualification)' || 'PR qualification' }}"
+        qualification.if == "always() && (needs.event.result != 'success' || needs.event.outputs.metadata_only != 'true')"
+        qualification.concurrency.group == "\${{ needs.event.outputs.concurrency_group || format('klum-pr-qualification-run-{0}-{1}', github.run_id, github.run_attempt) }}"
+        qualification.concurrency.'cancel-in-progress' == false
+        !readWorkflow('ci.yml').concurrency
+        !readWorkflow('ci.yml').jobs.build.concurrency
+        release.concurrency == [group: 'publish-${{ inputs.version }}', 'cancel-in-progress': false]
+    }
+
+    @Issue('1127')
     def 'PR full qualification preserves the push producers and reporting contracts'() {
         given:
         List push = readWorkflow('ci.yml').jobs.build.steps

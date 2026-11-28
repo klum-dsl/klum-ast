@@ -97,7 +97,7 @@ test('event/current PR identities, forks and retargets are distinguished', async
   for(const changed of [{...live,head:{...live.head,sha:a}}, {...live,base:{...live.base,ref:'release/4.2.x'}}, {...live,state:'closed'}]) assert.throws(()=>q.pin(event,changed));
   const result=await q.classify({eventName:'merge_group',event,repo:'.',runSha:c},api); assert.equal(result.lane,'full');
   const retarget=await q.classify({eventName:'pull_request',event:{...event,action:'edited',changes:{base:{ref:{from:'other'}}}},repo:'.',runSha:c},api);
-  assert.equal(retarget.lane,'full'); assert.match(retarget.reasons[0],/retarget/);
+  assert.equal(retarget.lane,'full'); assert.match(retarget.reasons[0],/Edited event/);
 });
 test('literal success required, stale identities fail, prose has no full check requirement', async () => {
   const result={lane:'docs',identity:q.pin(event,live),eventName:'pull_request',runSha:c};
@@ -137,7 +137,7 @@ test('all supported activity types classify fresh positive identities; unsafe in
   const previous=process.env.QUALIFICATION_TOOLS_SHA;
   process.env.QUALIFICATION_TOOLS_SHA=f.base;
   t.after(()=>{if(previous===undefined)delete process.env.QUALIFICATION_TOOLS_SHA;else process.env.QUALIFICATION_TOOLS_SHA=previous;});
-  for(const action of ['opened','synchronize','reopened','edited']) {
+  for(const action of ['opened','synchronize','reopened']) {
     const result=await q.classify({eventName:'pull_request',event:{...event,pull_request:current,action},repo:f.repo,runSha:merge},currentApi);
     assert.equal(result.lane,'docs',result.reasons.join(';'));
   }
@@ -148,6 +148,140 @@ test('all supported activity types classify fresh positive identities; unsafe in
   }
   delete process.env.QUALIFICATION_TOOLS_SHA;
   assert.equal((await q.classify({eventName:'pull_request',event:{...event,pull_request:current},repo:f.repo,runSha:merge},currentApi)).lane,'full');
+});
+
+function edit(changes = {title: {from: 'Old title'}}) {
+  return {...structuredClone(event), action: 'edited', number: 7, changes,
+    pull_request: {...structuredClone(live), title: 'New title', body: 'New body'}};
+}
+test('only proven title and body edits omit qualification, including nullable bodies', () => {
+  for (const changes of [{title: {from: 'Old title'}}, {body: {from: 'Old body'}},
+    {title: {from: 'Old title'}, body: {from: ''}}]) {
+    assert.equal(q.metadataOnly('pull_request', edit(changes)), true);
+  }
+  const removed = edit({body: {from: 'Old body'}});
+  removed.pull_request.body = null;
+  assert.equal(q.metadataOnly('pull_request', removed), true);
+});
+test('base retargets and source updates always require qualification', async () => {
+  for (const changes of [{base: {ref: {from: 'release/4.2.x'}}},
+    {title: {from: 'Old title'}, base: {ref: {from: 'release/4.2.x'}}},
+    {head: {sha: {from: a}}}]) {
+    assert.equal(q.metadataOnly('pull_request', edit(changes)), false);
+  }
+  for (const action of ['opened', 'synchronize', 'reopened']) {
+    assert.equal(q.metadataOnly('pull_request', {...edit(), action}), false);
+  }
+  // Every edited event reaching normal qualification selects full, including ambiguous payloads.
+  for (const changes of [undefined, {}, {title: {from: 'Old title'}}, {base: {ref: {from: 'other'}}}]) {
+    const result = await q.classify({eventName: 'pull_request', event: {...edit(), changes}, repo: '.', runSha: c}, api);
+    assert.equal(result.lane, 'full');
+    assert.match(result.reasons[0], /Edited event/);
+  }
+});
+test('missing malformed or ambiguous edits retain conservative qualification', () => {
+  for (const changes of [null, [], {}, 'title', {title: null}, {title: {}}, {title: {from: 1}},
+    {title: {from: null}}, {title: {from: 'New title'}}, {title: {from: 'Old title', extra: true}},
+    {body: {from: {}}}, {body: {from: null}}, {unknown: {from: 'old'}},
+    {title: {from: 'Old title'}, unknown: {from: 'old'}}]) {
+    assert.equal(q.metadataOnly('pull_request', edit(changes)), false, JSON.stringify(changes));
+  }
+  for (const patch of [{changes: undefined}, {pull_request: null}, {number: 8}, {repository: {}},
+    {before: a}, {after: b}]) {
+    assert.equal(q.metadataOnly('pull_request', {...edit(), ...patch}), false);
+  }
+  for (const patch of [{state: 'closed'}, {number: 0}, {number: '7'}, {title: null}, {title: undefined},
+    {body: undefined}, {body: 42},
+    {merge_commit_sha: null}, {head: {sha: 'bad', repo: repoId}},
+    {base: {...live.base, ref: ''}}, {base: {...live.base, sha: null}},
+    {head: {...live.head, repo: {id: 1, full_name: 'fork/repo'}}}]) {
+    const input = edit(); input.pull_request = {...input.pull_request, ...patch};
+    assert.equal(q.metadataOnly('pull_request', input), false, JSON.stringify(patch));
+  }
+  for (const input of [undefined, null, {}, []]) assert.equal(q.metadataOnly('pull_request', input), false);
+});
+test('meaningful jobs share only their PR group; metadata and other events cannot enter it', () => {
+  const policy = (input, eventName = 'pull_request', runId = 10, attempt = 1) =>
+    q.qualificationEvent({eventName, event: input, runId, attempt});
+  const source = {...edit(), action: 'synchronize'};
+  const meaningful = policy(source);
+  const metadata = policy(edit());
+  assert.equal(meaningful.metadata, false);
+  assert.equal(metadata.metadata, true);
+  assert.notEqual(metadata.group, meaningful.group);
+  assert.notEqual(metadata.group, policy(edit(), 'pull_request', 11).group);
+  assert.notEqual(metadata.group, policy(edit(), 'pull_request', 10, 2).group);
+  assert.equal(meaningful.group, policy(source, 'pull_request', 11).group);
+  assert.equal(meaningful.group, policy(edit({base: {ref: {from: 'other'}}})).group);
+  assert.equal(meaningful.group, policy({...edit(), changes: null}).group);
+  const other = {...source, number: 8, pull_request: {...source.pull_request, number: 8}};
+  assert.notEqual(meaningful.group, policy(other).group);
+  for (const eventName of ['merge_group', 'push', 'workflow_dispatch']) {
+    assert.equal(policy(edit(), eventName).metadata, false);
+    assert.notEqual(meaningful.group, policy(source, eventName).group);
+    assert.notEqual(policy(source, eventName).group, policy(source, eventName, 11).group);
+  }
+  for (const input of [null, {}, {...source, number: 8}, {...source, repository: {}}]) {
+    assert.notEqual(meaningful.group, policy(input).group);
+  }
+});
+test('event CLI emits only routing outputs and a scope notice; malformed JSON fails without admission', t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'event-1127-'));
+  t.after(() => fs.rmSync(directory, {recursive: true, force: true}));
+  const input = path.join(directory, 'event.json'), output = path.join(directory, 'output');
+  const summary = path.join(directory, 'summary');
+  const run = () => execFileSync(process.execPath, [path.join(__dirname, 'pr-qualification.cjs'), 'event'], {
+    cwd: directory, stdio: ['ignore', 'pipe', 'pipe'],
+    env: {...process.env, GH_TOKEN: '', GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: input,
+      GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary, GITHUB_RUN_ID: '10', GITHUB_RUN_ATTEMPT: '1'},
+  });
+  fs.writeFileSync(input, JSON.stringify(edit()));
+  run();
+  assert.equal(fs.readFileSync(output, 'utf8'), 'metadata_only=true\nconcurrency_group=klum-pr-qualification-run-10-1\n');
+  assert.match(fs.readFileSync(summary, 'utf8'), /no new qualification/);
+  assert.equal(fs.existsSync(path.join(directory, 'pr-qualification.json')), false);
+  fs.unlinkSync(output);
+  fs.writeFileSync(input, '{');
+  assert.throws(run);
+  assert.equal(fs.existsSync(output), false);
+});
+test('metadata is not a qualification lane and cannot satisfy selected producers', async () => {
+  await assert.rejects(q.confirm({lane: 'metadata'}, edit(), {}, api), /Unknown qualification lane/);
+  const result = {lane: 'full', identity: q.pin(event, live), eventName: 'pull_request', runSha: c};
+  const required = ['policy_tests', 'prose_tests', 'build', 'annotation', 'junit', 'compatibility', 'landing', 'sonar'];
+  const success = Object.fromEntries(required.map(name => [name, 'success']));
+  for (const name of required) {
+    for (const outcome of ['skipped', 'cancelled', 'failure', undefined]) {
+      await assert.rejects(q.confirm(result, event, {...success, [name]: outcome}, api), /Selected validation/);
+    }
+  }
+});
+test('queued qualification binds Sonar freshness to the successful current-attempt build step', async () => {
+  const queued = '2026-11-28T01:00:00Z', olderAnalysis = '2026-11-28T01:30:00Z';
+  const started = '2026-11-28T02:00:00Z', ended = '2026-11-28T03:00:00Z';
+  const run = {id: 10, run_attempt: 2, run_started_at: queued};
+  const build = {name: 'Build with Gradle', status: 'completed', conclusion: 'success', started_at: started, completed_at: ended};
+  const job = {id: 20, name: 'PR qualification', run_id: 10, run_attempt: 2, head_sha: b, status: 'in_progress', steps: [build]};
+  const jobsApi = jobs => async p => {
+    assert.equal(p, '/repos/klum-dsl/klum-ast/actions/runs/10/attempts/2/jobs?per_page=100&page=1');
+    return {body: {total_count: jobs.length, jobs}};
+  };
+  assert.equal(await q.fullBuildStart(jobsApi([job]), run, b), started);
+  assert.equal(await q.fullBuildStart(jobsApi([{id: 21, name: 'PR event classification'}, job]), run, b), started);
+  const old = {id: 1, name: 'SonarCloud Code Analysis', app: {id: 12526}, head_sha: b,
+    status: 'completed', conclusion: 'success', started_at: olderAnalysis};
+  assert.equal(q.selectPrSonar([old], b, queued).id, 1);
+  assert.equal(q.selectPrSonar([old], b, await q.fullBuildStart(jobsApi([job]), run, b)), undefined);
+  assert.equal(q.selectPrSonar([old, {...old, id: 2, started_at: ended}], b, started).id, 2);
+  for (const jobs of [[], [job, job], [job, {...job, id: 21}], [{...job, name: 'Metadata edit (no qualification)'}],
+    [{...job, run_id: 11}], [{...job, run_attempt: 1}], [{...job, head_sha: a}],
+    [{...job, status: 'completed'}], [{...job, steps: []}], [{...job, steps: [build, build]}]]) {
+    await assert.rejects(q.fullBuildStart(jobsApi(jobs), run, b));
+  }
+  for (const patch of [{conclusion: 'failure'}, {conclusion: 'cancelled'}, {status: 'queued'},
+    {started_at: olderAnalysis, completed_at: queued}, {started_at: 'invalid'}, {started_at: '2026-11-27T00:00:00Z'}]) {
+    await assert.rejects(q.fullBuildStart(jobsApi([{...job, steps: [{...build, ...patch}]}]), run, b));
+  }
 });
 test('PR triggering and final validation do not hide retargets or selected work', () => {
   const pr=fs.readFileSync(path.resolve(__dirname,'../workflows/pr-qualification.yml'),'utf8');
