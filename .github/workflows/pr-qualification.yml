@@ -13,9 +13,42 @@ permissions:
   pull-requests: read
 
 jobs:
-  qualification:
-    name: PR qualification
+  event:
+    name: PR event classification
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      metadata_only: ${{ steps.event.outcome == 'success' && steps.event.outputs.metadata_only || 'false' }}
+      concurrency_group: ${{ steps.event.outcome == 'success' && steps.event.outputs.concurrency_group || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        id: tooling
+        if: github.event.pull_request.base.sha != ''
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Classify event with base tooling
+        id: event
+        if: steps.tooling.outcome == 'success'
+        continue-on-error: true
+        # Missing/old/broken tooling cannot admit metadata; normal qualification follows.
+        run: node .github/scripts/pr-qualification.cjs event
+      - name: Record event fallback
+        if: steps.event.outcome != 'success'
+        run: echo 'Event tooling unavailable; normal qualification required.' >> "$GITHUB_STEP_SUMMARY"
+  qualification:
+    needs: event
+    # A skipped job reports success. Never emit that under the existing qualification context.
+    name: ${{ needs.event.result == 'success' && needs.event.outputs.metadata_only == 'true' && 'Metadata edit (no qualification)' || 'PR qualification' }}
+    if: always() && (needs.event.result != 'success' || needs.event.outputs.metadata_only != 'true')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ needs.event.outputs.concurrency_group || format('klum-pr-qualification-run-{0}-{1}', github.run_id, github.run_attempt) }}
+      # Arrival order is not revision order. Preserve running proof; pending jobs may be superseded.
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
         with:

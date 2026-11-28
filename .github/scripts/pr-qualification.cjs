@@ -122,6 +122,33 @@ function localProse(baseRef, headRef = 'HEAD') {
   } finally { fs.rmSync(directory, {recursive: true, force: true}); }
 }
 function repoMatches(repo) { return repo?.id === REPOSITORY_ID && repo.full_name === REPOSITORY; }
+function object(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
+function metadataOnly(eventName, event) {
+  if (eventName !== 'pull_request' || event?.action !== 'edited') return false;
+  const pr = event.pull_request, changes = event.changes;
+  if (!repoMatches(event.repository) || !repoMatches(pr?.base?.repo) || !repoMatches(pr?.head?.repo) ||
+      !Number.isSafeInteger(pr?.number) || pr.number < 1 || event.number !== pr.number || pr.state !== 'open' ||
+      ![pr.head.sha, pr.base.sha, pr.merge_commit_sha].every(sha => typeof sha === 'string' && SHA.test(sha)) ||
+      typeof pr.title !== 'string' || !(pr.body === null || typeof pr.body === 'string') ||
+      typeof pr.base.ref !== 'string' || !pr.base.ref || !object(changes) ||
+      Object.hasOwn(event, 'before') || Object.hasOwn(event, 'after')) return false;
+  const fields = Object.keys(changes);
+  return fields.length > 0 && fields.every(field => {
+    if (!['title', 'body'].includes(field)) return false;
+    const change = changes[field];
+    return object(change) && Object.keys(change).length === 1 && Object.hasOwn(change, 'from') &&
+      typeof change.from === 'string' && change.from !== pr[field];
+  });
+}
+function qualificationEvent({eventName, event, runId, attempt}) {
+  const metadata = metadataOnly(eventName, event);
+  const number = event?.pull_request?.number;
+  const identifiedPr = eventName === 'pull_request' && repoMatches(event?.repository) &&
+    Number.isSafeInteger(number) && number > 0 && event.number === number;
+  // Metadata never enters the meaningful PR group, even if skipped-job handling changes.
+  const group = !metadata && identifiedPr ? `pr-${number}` : `run-${runId}-${attempt}`;
+  return {metadata, group: `klum-pr-qualification-${group}`};
+}
 function pin(event, live) {
   const pr = event.pull_request;
   requireEvidence(Number.isSafeInteger(pr?.number) && pr.number > 0 && live?.number === pr.number && live.state === 'open', 'Missing active PR');
@@ -144,6 +171,7 @@ async function classify({eventName, event, repo, runSha}, api) {
     requireEvidence(eventName === 'pull_request', 'Only pull_request can admit prose');
     result.identity = await readIdentity(event, api);
     requireEvidence(['opened', 'synchronize', 'reopened', 'edited'].includes(event.action), 'Unsupported PR activity');
+    requireEvidence(event.action !== 'edited', 'Edited event not omitted by metadata gate requires full qualification');
     requireEvidence(result.identity.target === 'master' && result.identity.sameRepository &&
       !event.changes?.base && result.identity.merge === runSha, 'Fork, retarget, unsupported base or stale merge input');
     // Only committed base tooling can classify. Its checkout must be this pinned base.
@@ -187,6 +215,21 @@ async function verifySonar(api, sha, notBefore, attempts = 40, pause = ms => new
   }
   throw new Error('Fresh trusted exact-head Sonar unavailable after bounded wait');
 }
+async function fullBuildStart(api, run, sha) {
+  const jobs = await list(api, `${ROOT}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?`, 'jobs');
+  const matches = jobs.filter(job => job.name === 'PR qualification');
+  requireEvidence(matches.length === 1, 'Missing or ambiguous current qualification job');
+  const job = matches[0];
+  requireEvidence(job.run_id === run.id && job.run_attempt === run.run_attempt && job.head_sha === sha &&
+    job.status === 'in_progress', 'Qualification job does not belong to the current attempt');
+  const builds = job.steps?.filter(step => step.name === 'Build with Gradle');
+  requireEvidence(builds?.length === 1 && builds[0].status === 'completed' && builds[0].conclusion === 'success',
+    'Current full build did not succeed');
+  const start = timestamp(builds[0].started_at);
+  requireEvidence(start >= timestamp(run.run_started_at) && timestamp(builds[0].completed_at) >= start,
+    'Full build timestamps differ from current attempt');
+  return builds[0].started_at;
+}
 async function confirm(result, event, outcomes, api) {
   requireEvidence(['docs', 'full'].includes(result.lane), 'Unknown qualification lane');
   const docs = result.lane === 'docs';
@@ -200,7 +243,7 @@ async function confirm(result, event, outcomes, api) {
     requireEvidence(result.eventName === 'merge_group' && event.merge_group?.head_sha === result.runSha, 'Unsupported qualification event');
   }
 }
-module.exports = {parseRaw, classifyChanges, classifyGit, pin, readIdentity, classify, selectPrSonar, verifySonar, confirm, ALLOW};
+module.exports = {parseRaw, classifyChanges, classifyGit, metadataOnly, qualificationEvent, pin, readIdentity, classify, selectPrSonar, verifySonar, fullBuildStart, confirm, ALLOW};
 if (require.main === module) {
   (async () => {
     if (process.argv[2] === 'local') {
@@ -209,9 +252,18 @@ if (require.main === module) {
       return;
     }
     const env = process.env;
-    const api = githubApi(env.GH_TOKEN);
     const event = JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH));
     const path = env.QUALIFICATION_RESULT || 'pr-qualification.json';
+    if (process.argv[2] === 'event') {
+      const result = qualificationEvent({eventName: env.GITHUB_EVENT_NAME, event,
+        runId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT});
+      fs.appendFileSync(env.GITHUB_OUTPUT, `metadata_only=${result.metadata}\nconcurrency_group=${result.group}\n`);
+      fs.appendFileSync(env.GITHUB_STEP_SUMMARY, result.metadata
+        ? 'Title/body-only edit: no new qualification. Existing build/JUnit/Sonar results are unchanged.\n'
+        : 'Source/base or unproven event: normal qualification required.\n');
+      return;
+    }
+    const api = githubApi(env.GH_TOKEN);
     if (process.argv[2] === 'classify') {
       const result = await classify({eventName: env.GITHUB_EVENT_NAME, event, repo: '.', runSha: env.GITHUB_SHA}, api);
       fs.writeFileSync(path, JSON.stringify(result, null, 2) + '\n');
@@ -224,7 +276,9 @@ if (require.main === module) {
       requireEvidence(run.id === Number(env.GITHUB_RUN_ID) && run.run_attempt === Number(env.GITHUB_RUN_ATTEMPT) &&
         run.head_sha === sha && run.event === env.GITHUB_EVENT_NAME && run.path === '.github/workflows/pr-qualification.yml',
       'Qualification run attempt changed or has the wrong identity');
-      const checkId = await verifySonar(api, sha, run.run_started_at);
+      // PR jobs can wait after workflow start; merge groups retain their existing run-level boundary.
+      const notBefore = env.GITHUB_EVENT_NAME === 'pull_request' ? await fullBuildStart(api, run, sha) : run.run_started_at;
+      const checkId = await verifySonar(api, sha, notBefore);
       console.log(`Fresh exact-head Sonar quality gate passed: check ${checkId}, attempt ${run.run_attempt}`);
     } else if (process.argv[2] === 'confirm') {
       let result = {version: 1, lane: 'full', eventName: env.GITHUB_EVENT_NAME, runSha: env.GITHUB_SHA, reasons: ['Classifier infrastructure unavailable']};
