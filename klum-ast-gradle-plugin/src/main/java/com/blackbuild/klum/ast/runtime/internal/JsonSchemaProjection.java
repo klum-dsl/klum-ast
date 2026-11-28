@@ -221,7 +221,7 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
         appendDescription(value, renderAuthoredDescription(authoredOperation ? entry.documentation() : entry.fieldDocumentation()));
         deprecate(value, entry.sourceDeprecated());
         examples(value, entry.examples());
-        if (!authoredOperation) constrain(entry, value, groupRedefined);
+        if (!authoredOperation && entry.payload().kind() != CompiledBuilderSchema.Kind.RAW_DATA) constrain(entry, value, groupRedefined);
         return value;
     }
 
@@ -429,6 +429,7 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
 
     private Map<String, Object> payload(CompiledBuilderSchema.Payload payload, KeyPosition position, String source) throws ClassNotFoundException {
         return switch (payload.kind()) {
+            case RAW_DATA -> rawData();
             case EMPTY_OBJECT -> new LinkedHashMap<>(Map.of("type", OBJECT_TYPE, PROPERTIES, Map.of(), ADDITIONAL_PROPERTIES, false));
             case SCALAR -> scalar(payload.type());
             case ENUM -> enumeration(payload.type());
@@ -439,6 +440,16 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
                 yield new LinkedHashMap<>(Map.of("$ref", reference(identity)));
             }
         };
+    }
+
+    private Map<String, Object> rawData() {
+        // Generated Builder identities always end in _DSL$Builder (optionally ::keyless), so this is disjoint.
+        String identity = "klum::RawDataValue";
+        Map<String, Object> ref = Map.of("$ref", reference(identity));
+        definitions.computeIfAbsent(identity, ignored -> Map.of("anyOf", List.of(
+                map(ref), Map.of("type", "array", "items", ref), Map.of("type", STRING_TYPE),
+                Map.of("type", "boolean"), Map.of("type", "integer"), Map.of("type", "number"), Map.of("type", "null"))));
+        return map(ref);
     }
 
     private static Map<String, Object> map(Map<String, Object> values) {

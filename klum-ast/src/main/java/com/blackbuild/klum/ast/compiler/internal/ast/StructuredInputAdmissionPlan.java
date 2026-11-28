@@ -147,6 +147,33 @@ final class StructuredInputAdmissionPlan {
                 model.getName(), GeneratedDslSupport.of(model).getBuilderInterface().redirect().getName(), entries, rejections));
     }
 
+    static void validateRawDataDeclarations(ClassNode model) {
+        for (FieldNode field : model.getFields()) {
+            if (StructuredInputConstraintMetadata.rawData(field)
+                    && (excludedField(field) || !exactRawData(field.getType()))) {
+                throw new IllegalArgumentException("@Struct.RawData requires an eligible exact Map<String, Object> field: " + source(field));
+            }
+        }
+        for (MethodNode method : model.getMethods()) {
+            if (StructuredInputConstraintMetadata.rawData(method) && (!method.isPublic() || method.isStatic()
+                    || method.getAnnotations(BUILDER_METHOD).isEmpty() || method.getParameters().length != 1
+                    || !exactRawData(method.getParameters()[0].getOriginType()) || lifecycleCommand(method))) {
+                throw new IllegalArgumentException("@Struct.RawData requires an eligible one-payload @Builder.Method with exact Map<String, Object>: " + source(method));
+            }
+        }
+    }
+
+    private static boolean exactRawData(ClassNode type) {
+        GenericsType[] arguments = type.getGenericsTypes();
+        return type.redirect().getName().equals(Map.class.getName()) && arguments != null && arguments.length == 2
+                && Arrays.stream(arguments).noneMatch(argument -> argument.isWildcard() || argument.isPlaceholder())
+                && arguments[0].getType().equals(ClassHelper.STRING_TYPE) && arguments[1].getType().equals(ClassHelper.OBJECT_TYPE);
+    }
+
+    private static Payload rawDataPayload() {
+        return new Payload(PayloadKind.RAW_DATA, Map.class.getName(), null, null, null);
+    }
+
     /** Presence cannot widen admission or survive without an exact public field declaration. */
     private static void validateRequiredFields(DSLASTTransformation transformation, List<Entry> entries) {
         ClassNode model = transformation.annotatedClass.redirect();
@@ -394,6 +421,7 @@ final class StructuredInputAdmissionPlan {
         }
         AnnotationNode fact = new AnnotationNode(ClassHelper.make(GeneratedInput.Field.class));
         fact.setMember(VALUE, new ConstantExpression(field.getName()));
+        if (StructuredInputConstraintMetadata.rawData(field)) fact.setMember("rawData", ConstantExpression.TRUE);
         enrichDeprecation(field, fact);
         enrichFieldDocumentation(field, fact);
         StructuredInputExamples.enrich(field, field.getOwner(), fact, source(field));
@@ -410,7 +438,7 @@ final class StructuredInputAdmissionPlan {
         accessor.addAnnotation(fact);
         if (entry != null && entry.role() == Role.OWNED_SEQUENCE) {
             fact.setMember("sequenceElement", new ConstantExpression(entry.operation().name()));
-        } else if (entry != null && (entry.role() == Role.OWNED_OBJECT || entry.role() == Role.KEYED_OWNED_MAP
+        } else if (entry != null && (entry.role() == Role.RAW_DATA_PROPERTY || entry.role() == Role.OWNED_OBJECT || entry.role() == Role.KEYED_OWNED_MAP
                 || entry.role() == Role.LITERAL_ALTERNATIVE_MAP)) {
             enrichSelection(accessor, field, entry.role());
         } else if (entry != null) {
@@ -514,6 +542,7 @@ final class StructuredInputAdmissionPlan {
                     // Read the authored implementation, never a generated/compatibility projection's annotations.
                     AnnotationNode operation = new AnnotationNode(ClassHelper.make(GeneratedInput.Operation.class));
                     operation.setMember("role", new ConstantExpression(operationRole(method)));
+                    if (StructuredInputConstraintMetadata.rawData(method)) operation.setMember("rawData", ConstantExpression.TRUE);
                     operation.setMember("authoritative", new ConstantExpression(annotation(method, Struct.Operation.class.getName()) != null));
                     StructuredInputConstraintMetadata.enrichOperationParameter(method, operation);
                     enrichDeprecation(method, operation);
@@ -573,7 +602,11 @@ final class StructuredInputAdmissionPlan {
             return;
         }
         ClassNode type = field.getType();
-        if (isDSLObject(type)) {
+        if (StructuredInputConstraintMetadata.rawData(field)) {
+            if (!exactRawData(type)) throw new IllegalArgumentException("@Struct.RawData requires exact Map<String, Object>: " + source(field));
+            entries.add(new Entry(name.value(), Role.RAW_DATA_PROPERTY, source(field), fieldRelationship(field, field.getName()),
+                    rawDataPayload(), name.origin(), null, null, null, false));
+        } else if (isDSLObject(type)) {
             classifyOwnedObject(model, field, name, entries, rejections);
         } else if (isMap(type) && isDSLObject(getElementTypeForMap(type))) {
             classifyOwnedMap(field, name, entries, rejections);
@@ -716,6 +749,10 @@ final class StructuredInputAdmissionPlan {
             return;
         }
         Parameter[] parameters = method.getParameters();
+        boolean rawData = StructuredInputConstraintMetadata.rawData(method);
+        if (rawData && (parameters.length != 1 || !exactRawData(parameters[0].getOriginType()) || lifecycleCommand(method))) {
+            throw new IllegalArgumentException("@Struct.RawData requires an eligible one-payload @Builder.Method with exact Map<String, Object>: " + source);
+        }
         if (parameters.length == 0 && lifecycleCommand(method)) {
             rejections.add(new Rejection(source, "lifecycle methods are not structured commands"));
             return;
@@ -743,7 +780,7 @@ final class StructuredInputAdmissionPlan {
             rejections.add(new Rejection(source, containerRejection(unsupportedContainer)));
             return;
         }
-        Payload payload = payloadForValue(parameters[0].getOriginType());
+        Payload payload = rawData ? rawDataPayload() : payloadForValue(parameters[0].getOriginType());
         // A CharSequence signature consumes the same strict String grammar, only for scalar operations.
         if (!parameters[0].getOriginType().isGenericsPlaceHolder()
                 && parameters[0].getOriginType().getName().equals(CharSequence.class.getName())) {
@@ -761,6 +798,7 @@ final class StructuredInputAdmissionPlan {
     }
 
     private static String operationRole(MethodNode method) {
+        if (StructuredInputConstraintMetadata.rawData(method)) return "RAW_DATA_OPERATION";
         if (method.getParameters().length != 0) return Role.OPERATION.name();
         return lifecycleCommand(method) ? "LIFECYCLE" : Role.COMMAND.name();
     }
@@ -1043,8 +1081,8 @@ final class StructuredInputAdmissionPlan {
         return (model == null ? method.getDeclaringClass() : model).getName() + "#" + descriptor(method);
     }
 
-    enum Role { PROPERTY, OWNED_OBJECT, OWNED_SEQUENCE, KEYED_OWNED_MAP, LITERAL_ALTERNATIVE_MAP, VIRTUAL_OBJECT, OPERATION, COMMAND }
-    enum PayloadKind { SCALAR, ENUM, LIST, MAP, NESTED_OBJECT, EMPTY_OBJECT }
+    enum Role { RAW_DATA_PROPERTY, PROPERTY, OWNED_OBJECT, OWNED_SEQUENCE, KEYED_OWNED_MAP, LITERAL_ALTERNATIVE_MAP, VIRTUAL_OBJECT, OPERATION, COMMAND }
+    enum PayloadKind { RAW_DATA, SCALAR, ENUM, LIST, MAP, NESTED_OBJECT, EMPTY_OBJECT }
     enum NameOrigin { IDENTITY, JSON_PROPERTY, INPUT_NAME, IGNORE, INPUT_IGNORE }
     record Payload(PayloadKind kind, String type, String builder, String keyType, Payload item) { }
     record PublicOperation(String declaringBuilder, String name, List<String> descriptorGroup) {
