@@ -1,0 +1,96 @@
+# #1132 R1: bounded RawData vertical
+
+Date: 2026-11-28. Base: `ea61e53c70514580c5f8063b673095ec9a28de21` (current origin/master at assignment).
+Scope: [R1](issue-1132-bounded-raw-data.md#r1--minimal-compilerruntimeschema-vertical) only.
+Issue #1132 remains open for R2/R3; no release, milestone, issue-state or adopter mutation is part of this slice.
+
+## Implementation
+
+`@Struct.RawData` folds direct/transitive annotation use onto exact `Map<String, Object>` fields and exact one-payload
+public Builder methods. Builder projection remains independent of Struct.Operation. Compiler validation occurs before
+ordinary collection generation, so invalid explicit targets report the required form. Unmarked fields/methods retain
+rejection and ordinary Builder/typed-Map controls retain their behavior.
+
+Protocol 1 gains positive inert `rawData` capability facts paired with `RAW_DATA_PROPERTY` field selections or
+`RAW_DATA_OPERATION` authored roles. The source-free reader/resolver cross-checks the capability, exact generic signature,
+role and field/accessor association. Stripping either half rejects before use. Existing old typed contracts need no new
+fact. No parallel descriptor or Model-field admission reflection is added.
+
+One normalized RAW_DATA kind drives interpretation and projection. Field execution records one invocation and uses
+existing guarded internal attribute assignment; it never calls generated Map population. Authored operations retain the
+exact public signature. Argument checking/copy completes before either operation. Empty Maps replace, omission preserves,
+and earlier operations survive failure. Copying uses an explicit traversal stack and the existing ancestry identity set,
+rejecting cycles while making every repeated acyclic container occurrence independent. Numeric wrappers are admitted by
+exact class: integral wrappers become BigInteger; BigInteger/BigDecimal retain their values; finite Float/Double become
+BigDecimal from their represented binary value. Arbitrary Number implementations are not executed for conversion.
+
+Projection emits object-rooted members and one deterministic collision-safe `klum::RawDataValue` recursive definition.
+The definition uses object/array/string/boolean/integer/number/null under anyOf. Outer prose, deprecation, examples and
+field Required remain local; hard RawData constraints, including Size, are not lowered. Projection fixtures throw on
+Schema initialization/operation execution and pass without executing either.
+
+## Focused and independent checks
+
+- `:klum-ast:test --tests '*RawDataTest'`: **40 tests passed**, covering direct/transitive field/method admission,
+  documentary usage, exact targets, replacement/omission, fresh aliases, mixed values, exact numeric canonicalization,
+  invalid leaves/keys/root shapes, self/mutual/enclosing cycles, earlier effects, and stripped paired facts.
+- Existing `StructuredOperationSelectionTest` and `StructuredScalarAlternativeTest` controls passed with the initial vertical.
+- `:klum-ast-gradle-plugin:test --tests '*KlumJsonSchemaGenerationTest.projects one recursive RawData*'`:
+  **3 tests passed**, one source-free producer/consumer per Groovy generation (3/4/5), including packaged plugin loading
+  in the existing Groovy-5 fixture. Two members retain different outer metadata and one shared recursive definition.
+- Independent oracle (`jsonschema==4.23.0`):
+  `python klum-ast-gradle-plugin/src/test/resources/validate_raw_data_schema.py klum-ast-gradle-plugin/build/schema-validation`.
+  **3 actual generated Draft 2020-12 schemas; 9 accepted and 24 rejected documents.** Decimal values are decoded exactly;
+  nested integers remain valid despite the integer/number overlap. Missing Required, root Lists/scalars/null and unknown
+  outer members reject. No production validator or handwritten replacement schema is used.
+
+## Minimal real mixed-artifact evidence
+
+A detached baseline checkout at the exact base above built actual pre-change runtime and plugin JARs with
+`./gradlew :klum-ast-runtime:jar :klum-ast-gradle-plugin:jar`. A separately compiled neutral binary fixture contains
+`RawField` (one marked field), `RawMethod` (one marked Builder.Method, no Operation), and `TypedControl`
+(`Map<String, String>`). Fresh JVMs invoke public Factory FromStruct or the private projector through its existing
+BiFunction boundary. Neither old implementation is simulated by a test-only grammar.
+
+| Consumer combination | RawField | RawMethod | TypedControl |
+| --- | --- | --- | --- |
+| Matched new runtime / compiler-produced Schema | pass | pass | pass |
+| Actual baseline runtime / new Schema | reject | reject | pass |
+| Matched new projector / new runtime / new Schema | pass | pass | pass |
+| Actual baseline projector / new runtime / new Schema | reject | reject | pass |
+
+The old runtime rejects `Unknown field fact rawData` / `Unknown operation fact rawData` through the existing
+“recompile and package the Schema” diagnostic. The old projector cannot switch on the new RAW_DATA kind; its existing
+LinkageError handler wraps IncompatibleClassChangeError with root, complete-classpath and recompile guidance. It publishes
+no weaker document. The remedy is upgrading to matched artifacts and recompiling participating Schemas.
+
+Baseline runtime SHA-256: `a28219d1a5e71e95e73fb22ed6417f26bdaffedb5dee70d35916d609d955b453`.
+Baseline plugin SHA-256: `945e2e2f9b6ec024c0caabe89092bb39290f4a8593a4a71dd408b39eadf255b6`.
+Local reproduction assets/logs are `/private/tmp/RawEvidence.groovy`, `/private/tmp/MixedRawDataProbe.java`,
+`/private/tmp/r1-evidence.init.gradle`, `/private/tmp/r1-mismatch.py`, `/private/tmp/klum-1132-mismatch.log`;
+compiled fixtures are `/private/tmp/r1-raw-binary`. Baseline checkout: `/private/tmp/klum-1132-r1-baseline`.
+These are minimal R1 mixed-artifact checks, not R3's full packaging, JPMS, historical-hierarchy or adopter corpus.
+
+## Review, documentation and boundaries
+
+Standards and Specification self-reviews were performed against the fixed base and accepted R1 plan, without subagents
+or an independent-review claim. Standards review flattened a nested conditional, removed an unreachable ignored-field
+branch, added branch braces and expanded annotation Javadoc. Specification review confirms whole-field replacement,
+shared admission/projection, exact numbers, nested null and paired fail-closed facts; no remaining R1 finding.
+
+`RawDataTest#'carries an external configuration tree through one explicit operation'` carries Issue 1132, the documentary
+tag and a See link to [Structured Input](../user/Structured-Input.md#bounded-raw-data). That page, annotation Javadoc,
+[JSON Schema](../user/Json-Schema.md#bounded-raw-data), [migration navigation](../user/Migration.md#bounded-raw-data-opt-in)
+and CHANGES describe the implemented slice and pending qualification. Existing sidebar entries already expose these pages.
+
+No parser/codec, YAML, Jackson, general Object admission, custom schema fragments, runtime JSON Schema validation,
+resource quotas, Model output/reconstruction or Template/copy/default expansion is included. R2 owns the broader marker,
+active-Builder, inheritance/override, Template/copy and rejection corpus. R3 owns complete artifacts/packaging/JPMS/adopter
+qualification. Minimal direct/transitive markers and mixed-artifact fail-closed proof are present here as required by R1.
+
+Overlap assessment: live master remained the exact assignment base at review. Open PR #1142 at
+`70545557a9c6828ed24e96c3d5537afef0a35349` changes only ADR 0032 and its keyed-producer plan. R1 changes no ADR or keyed
+producer contract; there is no shared production/test edit or generated-contract uncertainty. Retain independent commits.
+The validation proposal is the full cross-module tier, with no D1 reuse or reduced qualification.
+
+Full root qualification, final commit-history review and remote delivery are recorded in the final handoff below.

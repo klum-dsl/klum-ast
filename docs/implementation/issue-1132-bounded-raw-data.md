@@ -1,6 +1,9 @@
 # #1132: bounded raw-data Struct payloads
 
-Date: 2026-11-28. Status: **Accepted contract; proposed implementation slices; no implementation authorized.**
+Date: 2026-11-28. Status: **Accepted contract; R1 separately authorized and implemented; R2/R3 pending.**
+
+The [R1 evidence](issue-1132-r1-evidence.md) records the minimal vertical and its qualification boundary.
+The original planning-only scope below describes this document's creation, not later implementation authorization.
 
 Authority: the confirmed [#1132 issue body](https://github.com/klum-dsl/klum-ast/issues/1132), read on 2026-11-28
 (no issue comments). Decision: [ADR 0032 extension](../adr/0032-builder-oriented-structured-input.md#bounded-raw-data-payloads--1132).
