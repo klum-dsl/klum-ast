@@ -3,7 +3,7 @@
 Date: 2026-11-28
 
 Status: **Accepted policy: D1–D6 and O1.**
-Implementation status: **S1 operative guidance and offline/manual fixtures are recorded in the
+Implementation status: **S1 operative guidance, manual decision table and Git regression are recorded in the
 [S1 runbook](../implementation/issue-1127-s1-manual-admission.md). No automated admission or CI behavior change.**
 S2–S6 remain unimplemented; workflow, settings, protection, precheck and Vortex behavior is unchanged.
 

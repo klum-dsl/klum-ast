@@ -91,10 +91,8 @@ reviewed head commit, and the comparison base or range; implementation handoffs 
 branch, and final commit. Apply the generic skill's explicit, non-forced cleanup rules, while retaining worktrees when
 their delivery condition or investigation value remains active.
 
-Before publishing parallel-worker results, use the [S1 O1 overlap assessment](../implementation/issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal).
-Hive coordinates composable overlap and resolves shared-contract uncertainty before PR creation. A worker validation
-proposal never authorizes fewer checks; manual D1 admission requires independent review and Hive/maintainer attestation.
-This KlumAST-specific overlay implements ADR 0035; it does not extend AFK publication authority.
+Parallel-worker publication follows the [S1 overlap procedure](../implementation/issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal).
+It does not extend AFK publication authority.
 
 ## AFK-ADV-DEC local overlay
 

@@ -11,12 +11,9 @@ Use these rules when implementing an issue.
 
 ## Integration after neighboring work
 
-Apply [ADR 0035 O1 through the S1 overlap assessment](../implementation/issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal)
-before PR creation and refresh after relevant neighboring changes. Without demonstrated conceptual overlap, preserve
-independent commits despite master movement. Composable overlap requires Hive-coordinated stack/integration timing;
-actual conflicts require resolution. Record exact base/integration evidence and reassess changed inputs. This does not
-waive qualification or authorize rewriting reviewed commits; use additive integration where sound or obtain explicit
-maintainer rewrite instruction.
+Preserve independent commits when no relevant overlap is demonstrated; master movement alone is not a rebase order.
+Use the [S1 overlap procedure](../implementation/issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal)
+for integration coordination. Reviewed-history rules below still apply.
 
 ## Tell the reasoning in small commits
 

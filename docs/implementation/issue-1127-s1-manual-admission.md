@@ -4,46 +4,45 @@ Related: [#1127](https://github.com/klum-dsl/klum-ast/issues/1127),
 [ADR 0035 O1/D1/D2](../adr/0035-proportionate-pr-qualification.md),
 [implementation plan](issue-1127-qualification-policy-proposal.md).
 
-This is operative repository guidance for workers and Hive/maintainer review. S1 supplies bounded offline fixtures
-and a manual record shape; it does not activate automated equivalence admission, trusted selection or reduced checks.
+This is operative repository guidance for workers and Hive/maintainer review. S1 supplies one offline Git regression
+and a manual procedure; it does not activate automated equivalence admission, trusted selection or reduced checks.
 The existing qualification scripts, workflows and required contexts remain binding. The older **D1 prose lane** and
 ADR 0035 **D1 exact-tree equivalence** are distinct policies; neither supplies the other's missing evidence.
 
 ## Before PR creation: O1 overlap and D2 validation proposal
 
-Record this assessment in the review/change brief before creating a PR. Refresh after relevant neighboring work changes.
-Use exact commits, not only branch names. A worker manifest is a proposal; it never authorizes fewer checks.
+Include the necessary overlap facts in the existing review brief before PR creation; refresh after relevant neighboring
+changes. For straightforward independent changes, a compact paragraph suffices: exact base/head (already present in the
+brief or PR metadata), changed scope, affected concepts/consumers and generated/runtime/test seams, known active-PR
+interaction, disposition and applicable validation. Do not require six sections, a separate evidence document, a duplicate
+PR description or mechanically populated fields when these facts are already available.
 
-| Field | Required content |
-| --- | --- |
-| Identity | Repository, issue/PR if present, isolated worktree/branch, exact base and head SHA |
-| Complete scope | All changed paths/statuses, affected concepts, generated/runtime/test seams, consumers and shared harnesses |
-| Neighbor assessment | Known active PRs with pinned heads; matching paths and shared concepts/consumers; uncertainty and owner |
-| Integration | Pinned live base/head, recomputed integration SHA/tree or explicit unavailable/conflict result; no untested resolution |
-| Validation proposal | Tasks, filters, lanes, omissions, coverage scope and reasons; independent minimum and disagreements |
-| Disposition | Independent, composable, conflicting or uncertain; Hive coordination/resolution and reassessment trigger |
+For example (identities illustrative; use full SHAs in actual evidence):
 
-Disjoint **concepts** with reviewed independent consumers retain independent commits when master advances. Composable
-edits in the same file need Hive-coordinated stack/integration timing. Incompatible ownership semantics in different
-files are conflicting even when Git merges cleanly. Shared generated linkage between compiler and runtime files is
-uncertain until reviewed; send it to Hive before PR creation. Resolve actual conflicts and qualify the integration.
-Preserve reviewed commits under [commits.md](../agents/commits.md); additive integration is appropriate where sound.
-Rewriting reviewed history still requires explicit maintainer instruction. Master movement alone is not a rebase order.
+> Base abc123; head def456 (PR metadata); changes limited to ADR documentation; no shared generated/runtime/test seams;
+> active PR #XYZ affects unrelated compiler code. Independent changes, retain commits. Standard prose qualification applies.
 
-Until S2 independently computes a trusted conservative minimum, existing full/prose selection remains in force. Hive
-reviews the proposal against complete diff/topology facts; unmodelled seams or disagreements require full qualification
-or Hive resolution. Selection/workflow/coverage tooling cannot reduce its own rigor. S1 implements no topology map.
+Add detail only for actual overlap, shared-contract uncertainty, complex consumers or a nonstandard validation proposal:
+identify the interacting revisions/paths/contracts, integration evidence, affected consumers, proposed checks/omissions
+and unresolved questions needed for Hive's decision. Composable edits need Hive-coordinated integration timing; shared
+contract uncertainty goes to Hive before PR creation. Resolve actual conflicts and qualify the integration. A clean merge
+or disjoint paths alone does not establish semantic independence.
 
-Every executable PR retains the normal **complete fresh G3 baseline, normal coverage and hosted full-source Sonar**.
-S1 narrows no additional lanes. Focused results remain diagnostic. D1 can admit only an already complete proof of its
-original scope under the separate checklist below; it cannot reduce that proof. Every master push stays full. Release
-verification remains unconditional exact-head full CI under [ADR 0030](../adr/0030-exact-sha-ci-proof-reuse.md).
+Under [ADR 0035 O1/D2](../adr/0035-proportionate-pr-qualification.md), retain independent commits where no relevant overlap
+is demonstrated; master movement alone is not a rebase order. Preserve [reviewed history](../agents/commits.md#preserve-reviewed-history).
+Workers propose validation, never a reduction of the independent minimum. Disagreements or unmodelled seams require full
+qualification or Hive resolution. Existing full/prose selection remains binding; S1 adds no selector or lane narrowing.
+The baseline/coverage/Sonar, master-push and release boundaries remain those of ADR 0035 D3/D5 and
+[ADR 0030](../adr/0030-exact-sha-ci-proof-reuse.md).
+
+Routine overlap assessment is distinct from exceptional D1 reuse. **When reuse is requested, every step below is mandatory**;
+a compact overlap paragraph cannot replace the admission evidence.
 
 ## D1 manual admission record
 
 A worker may prepare evidence, but cannot self-certify admission. An independent reviewer recomputes the evidence;
 Hive/maintainer explicitly attests the decision. Missing or ambiguous fields mean **stop or obtain fresh verification**.
-The following record belongs in a reviewable evidence page/PR brief using safe locators, without credentials or raw logs.
+Use the existing reviewable evidence/PR brief with safe locators, without credentials or raw logs; no duplicate document is needed.
 It is not a release-proof registry or a new GitHub check.
 
 1. **Candidate and actual checkout.** Pin repository/PR, live base/head, tested checkout SHA/tree and proposed integration
@@ -73,10 +72,32 @@ It is not a release-proof registry or a new GitHub check.
    contexts. After merge, compare the actual resulting tree with the admitted final integration tree. Changed results
    invalidate reuse and require reassessment/fresh verification. This record grants no worker merge authority.
 
-An attestation disposition is `admitted` or `refused`, with reason and evidence; it is never `build success`. A fixture's
-`candidate-for-attestation` is deliberately short of admission. No live #1136 admission is made retrospectively here.
+An attestation disposition is `admitted` or `refused`, with reason and evidence; it is never `build success`.
+No live #1136 admission is made retrospectively here.
 
-## Bounded fixtures and local validation
+## Manual decision table
+
+These examples guide human judgment; they are not an admission algorithm or hosted validation. A reuse candidate still
+requires every D1 step and independent reviewer/Hive or maintainer attestation above.
+
+| Situation | Decision and reason |
+| --- | --- |
+| Incompatible semantics, even across different paths | Resolve the conflict and qualify integration; a clean textual merge is insufficient. |
+| Composable edits in the same file | Hive coordinates integration timing and consumer validation; preserve reviewed commits. |
+| Disjoint paths sharing a generated/runtime contract, or uncertain consumers | Refer to Hive before PR creation; path separation does not prove independence. |
+| Independent concepts and consumers; master moved | Retain independent commits; refresh overlap and pinned integration facts. |
+| Stale event head or missing actual checkout evidence | Event identity alone is insufficient. An evidenced checkout whose tree matches recomputed integration is a D1 candidate; missing checkout proof blocks reuse. |
+| Equal patches but unequal whole trees | Refuse reuse; patch equality cannot substitute for the full tree. |
+| Equal trees but changed or unknown context | Material or unknown toolchain, dependency, external or identity-derived inputs require fresh verification. |
+| Later prose or other delta | Qualify the complete delta separately and establish preserved product inputs; missing delta evidence blocks reuse. A prose final commit does not reclassify the whole code PR. |
+| Actual product failure in selected or relevant newer attempt | Refuse reuse; an earlier success cannot override a product failure. |
+| Complete successful product/report/Sonar proof with policy-only hold; or interrupted obsolete policy duplicate | Candidate only after independent isolation and D1 review. Retain failed/cancelled conclusions and unfinished steps; the earlier complete proof stays a separate record. |
+| Pending, timed-out, missing or ambiguous newer evidence/cancellation | Block by default; cancellation alone does not establish an isolated policy hold. |
+| Product and Sonar success split across incomplete attempts | Refuse reuse; combining attempts manufactures proof. |
+| Required contexts prohibit admission | Obtain genuine checks or stop; never waive, relabel or fabricate success. |
+| Worker proposes checks below the independent minimum | Reject the reduction; apply existing qualification or refer disagreements to Hive. |
+
+## Local validation
 
 Run:
 
@@ -90,18 +111,13 @@ The [executable fixture](fixtures/issue-1127-s1/manual-admission.test.cjs) creat
 byte-equal patches with unequal trees, actual integration checkout versus event head, recomputed integration tree and
 same-tree/different-commit identity. It invokes no GitHub API and changes no repository workflow.
 
-The [manual input/result fixtures](fixtures/issue-1127-s1/manual-cases.json) use symbolic identities and invented outcomes.
-These are checklist excerpts, not complete admission records. They cover conflicting/composable/disjoint concepts,
-missing checkout, changed context, later prose qualification,
-product failure versus policy-only hold, newer failure/cancellation, attempt mixing, required contexts and worker proposals.
-Their executable assertions check fixture structure and unchanged conclusions; they **do not** implement an admission
-algorithm, authenticate hosted evidence, prove completeness of GitHub enumeration or exercise branch protections.
-Human review of their inputs/reasons/results is the manual acceptance surface. No hosted validation or savings is claimed.
+There is **one executable S1 test**, plus the existing routing suite. The manual decision table adds no tests and makes
+no hosted-validation or savings claim.
 
 S1 changes no public DSL/API, generated output, user pages or release notes. Groovy/product suites and root `check` are
-omitted: the added tests run only as explicit offline fixtures, with no build/CI wiring or production consumer. Existing
+omitted: the Git regression runs only as an explicit offline test, with no build/CI wiring or production consumer. Existing
 routing regressions must remain green. Documentation validation uses the maintained CommonMark/link checker against
-committed changed Markdown; this mixed guidance/fixture change is outside automated prose admission.
+committed changed Markdown; this mixed guidance/test change is outside automated prose admission.
 
 ## Scope and remaining work
 

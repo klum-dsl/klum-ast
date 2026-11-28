@@ -22,14 +22,13 @@
  * SOFTWARE.
  */
 'use strict';
-// @Issue('1127'): offline examples, not a CI selector or admission authority.
+// @Issue('1127'): real Git regression, not a CI selector or admission authority.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const cases = require('./manual-cases.json');
 
 test('equal patches can produce unequal whole trees; event SHA is not checkout proof', t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 's1-1127-'));
@@ -51,18 +50,5 @@ test('equal patches can produce unequal whole trees; event SHA is not checkout p
   const equalTreeCommit = git('commit-tree', recomputedTree, '-p', checkout, '-m', 'different identity');
   assert.notEqual(equalTreeCommit, checkout);
   assert.equal(git('rev-parse', `${equalTreeCommit}^{tree}`), recomputedTree);
-  // Context-derived versions can differ even here; see checked-in manual context case.
-});
-
-// Assert the integrity of authored manual input/result examples. These are not fetched GitHub facts.
-for (const example of cases) test(`manual fixture: ${example.id}`, () => {
-  assert.ok(example.input && example.result && example.reason);
-  assert.equal(example.result.githubWrites, false);
-  assert.equal(example.result.productSuccessCreated, false);
-  assert.equal(example.result.requiredContextsWaived, false);
-  assert.ok(['resolve-conflict', 'coordinate-integration', 'retain-independent', 'fresh-or-hive',
-    'refuse-reuse', 'candidate-for-attestation'].includes(example.result.disposition));
-  for (const attempt of example.input.attempts ?? []) {
-    assert.equal(example.result.retainedConclusions[attempt.id], attempt.conclusion);
-  }
+  // Context-derived versions can differ even here; see the S1 runbook manual decision table.
 });

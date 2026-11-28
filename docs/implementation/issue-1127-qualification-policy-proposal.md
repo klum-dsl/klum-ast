@@ -1,10 +1,10 @@
 # #1127 — PR qualification implementation plan
 
 Date: 2026-11-28. Governing decision: [ADR 0035](../adr/0035-proportionate-pr-qualification.md), **accepted D1–D6 and O1**.
-Implementation status: **S1 guidance/offline fixtures implemented in the [S1 runbook](issue-1127-s1-manual-admission.md); S2–S6 not started.**
+Implementation status: **S1 implemented as [manual procedure and Git regression](issue-1127-s1-manual-admission.md); S2–S6 not started.**
 Related: [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). The original documentation-only delivery recorded the settled
-policy and a reviewable implementation sequence; S1 now adds operative guidance and explicit offline/manual fixtures. It changes no workflow, settings, protections, CI behavior, precheck,
-Vortex integration or production code. The filename is retained so existing evidence/handoff locators remain valid.
+policy and implementation sequence. S1 adds the linked manual procedure, decision table and Git regression; it changes
+no workflow, settings, protections, CI behavior, precheck, Vortex integration or production code. The filename is retained so existing evidence/handoff locators remain valid.
 
 ## Observed baseline and failure path
 
@@ -42,20 +42,20 @@ observed interrupted duplicate cost 3m27s. These are opportunity observations, n
 
 No public/generated API, Model/Builder lifecycle, ownership, serialization, metadata protocol, dependencies or Groovy
 compatibility surface changes in this design. Preserve the single production artifact and independently compiled lanes.
-User pages, migration navigation and CHANGES need no update for repository policy and offline fixtures; future user-visible
-behavior would require its owning documentation. No DSL/client usage example applies; S1 offline tests are linked above.
+User pages, migration navigation and CHANGES need no update for repository policy and an offline regression; future user-visible
+behavior would require its owning documentation. No DSL/client usage example applies; the S1 regression is linked above.
 
 ## Selection and evidence design
 
-A small worker manifest names repository/PR, exact base/head/actual checkout and tree, complete changed paths, affected
-concepts/consumers, requested tasks/filters/lanes, coverage scope and evidence run/attempt locators. It is a proposal,
-not a second release-proof registry. Deterministic policy independently reads complete Git/topology facts and computes
-minimum checks; Hive handles disagreements, unmodelled seams, exceptions and D1 admission. Retain native GitHub evidence.
+Routine S1 overlap records follow the [proportionate procedure](issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal);
+exceptional reuse follows its mandatory D1 checklist. Neither requires a duplicate evidence registry.
+Future S2 deterministic policy independently reads complete Git/topology facts and computes minimum checks; Hive handles
+disagreements, unmodelled seams and exceptions. A worker proposal cannot reduce that minimum. Retain native GitHub evidence.
 
 Unknown/incomplete history, renames/modes/binaries/submodules, graph ownership gaps, selection-tool changes or uncertain
 shared contracts must not accidentally admit a weaker lane. Review deletion/suppression of tests and coverage-config
 changes explicitly. Bind evidence to actual checkout, not only a PR event's `headSha`; enumerate latest applicable
-attempts before considering success. The exact D1 checklist and no-combining-attempts rule live in ADR 0035.
+attempts before considering success. The operative D1 checklist lives in the S1 runbook under ADR 0035.
 
 Proposed coverage implementation safeguards, subordinate to accepted D3:
 
@@ -103,9 +103,9 @@ Queue batching does not necessarily batch builds. [Queue semantics](https://docs
 All slices relate to #1127 and need separate execution authorization. Keep each reasoning step, its meaningful tests and
 matching documentation together; commit the qualification contract before wiring that depends on it.
 
-| Slice / decisions | Reasoned commit boundaries | Executable acceptance before activation |
+| Slice / decisions | Reasoned commit boundaries | Acceptance before activation |
 | --- | --- | --- |
-| S1 policy/overlap and manual admission — O1, D1, D2 | Reconcile operative agent/testing/PR guidance and record shape; add bounded evidence-check fixtures with the checklist behavior. | Conflicting/composable/disjoint-concept examples; actual checkout versus stale event; equal patches/unequal trees; equal tree/changed context; later prose delta; failed product versus policy-only hold; no attempt mixing or manufactured result. |
+| S1 policy/overlap and manual admission — O1, D1, D2 | Reconcile operative guidance; retain one Git regression and a compact manual decision table in the S1 runbook. | Conflicting/composable/disjoint-concept examples; actual checkout versus stale event; equal patches/unequal trees; equal tree/changed context; later prose delta; failed product versus policy-only hold; no attempt mixing or manufactured result. |
 | S2 independent conservative selection — D2 | Reviewed topology facts and deterministic classifier with tests; separately qualify its trusted execution/gate producer. | Complete rename/mode/binary/deletion/submodule enumeration, shallow/missing/truncated input, unknown consumers, self-edited tooling, worker disagreement and required-result failure/skip propagation. Worker input cannot reduce minimum. |
 | S3 first affected topology and coverage — D3 | Establish one bounded consumer closure and fresh normal G3 producers with tests; then wire only eligible additional checks. Reconcile #573/ADR 0030 full-producer constraints explicitly. | Complete baseline including plugin/module tests; G4/G5/JPMS/artifact consumers when affected; missing/stale/mismatched coverage, changed base, empty selection and suppressed/deleted tests cannot inflate quality. Inspect real hosted source/coverage results through naturally authorized qualification, not a research upload. |
 | S4 capstone operation — D4, D5 | Record related sets/last full SHA and reasoned cadence variations; qualify enforcement/reporting while master pushes stay full. | Normal three-merge/24h/end-of-set trigger, recorded exception, owner absence, master movement and failed latest attempt. A cadence exception cannot waive release exact-head full verification or supply missing product evidence. |
@@ -139,6 +139,5 @@ D1–D6 and O1 are settled; no further policy interview is required for this des
 admission and ordering, the trusted producer/protection mechanism, one demonstrably bounded topology and its concrete
 coverage wiring, and capstone exception/enforcement mechanics. The future omission/queue/Vortex work remains separate.
 
-The design and S1 deliveries are `Related: #1127`, not issue-closure candidates. S1 adds guidance and offline/manual
-fixtures only: no automated enforcement, hosted savings, analyzer/precheck or workflow/settings mutation. Preserve historical evidence
-and process/audit disclosures; report current head, real PR/CI state and external conditions to Hive for reconciliation.
+The design and S1 deliveries are `Related: #1127`, not issue-closure candidates. S1 adds no automated enforcement,
+hosted savings, analyzer/precheck or workflow/settings mutation. Preserve historical evidence and process/audit disclosures; report current head, real PR/CI state and external conditions to Hive for reconciliation.
