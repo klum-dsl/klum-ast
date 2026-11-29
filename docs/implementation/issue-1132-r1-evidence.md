@@ -242,3 +242,31 @@ Independent Standards and Specification reviewers approved this focused correcti
 `test`, `groovy4Tests` and `groovy5Tests`, each filtered to RawData and existing JPMS package-boundary tests, passed
 **55 cases per generation, no failures/skips**, including direct linkage, relationship/property assignment, converter
 arguments and guard scenarios (`/private/tmp/klum-1132-refine-hook-compat.log`).
+
+
+### Final stable local qualification
+
+`./gradlew check --max-workers=2 --console=plain` **passed in 20m 34s** at
+`de344b1ca513e22083995eceb418bf28c5d67de1` with source inputs fixed throughout (141 tasks; 67 executed, 74 up-to-date).
+This is the refinement's successful full-tier run; `/private/tmp/klum-1132-refine-final-check.log` is its complete log.
+
+| Suite | Tests | Failures/errors | Existing skips |
+| --- | ---: | ---: | ---: |
+| Core Groovy 3 | 3588 | 0 | 16 |
+| Core Groovy 4 | 3592 | 0 | 15 |
+| Core Groovy 5 | 3592 | 0 | 15 |
+| Runtime, each of Groovy 3/4/5 | 116 | 0 | 1 |
+| Gradle plugin/TestKit | 722 | 0 | 0 |
+
+All **48 RawData cases pass in each Groovy lane with no skips**, including the collision fixture. Existing skipped tests
+retain their existing reasons. Root qualification includes affected suites, all applicable compatibility lanes, existing
+binary/JPMS and direct-hook regressions, schema-generation/TestKit, licenses, documentation checks and lane isolation.
+The independent pinned Python oracle passed again on the full run's actual outputs: **3 schemas, 9 accepted and 24
+rejected documents**. Changed-doc CommonMark rendering and added/incoming links, plus `git diff --check`, pass.
+
+No applicable R1 publication-tier check is omitted. The previously qualified minimal mixed-artifact matrix is retained
+without replay or expansion, as requested; complete new R3 qualification is not claimed. The final evidence-only commit
+changes no production or executable test source and requires only the documentation/diff checks. The live master tip
+still equals the integrated base `bb8f9f2f3455739bb14099fdda0b9fbaf4efdda1`. CLI delivery is authorized; the connected
+GitHub App channel is unused. Final-head hosted CI/authentic Sonar are separately inspected and reported in the PR
+follow-up and Hive handoff; this local result does not substitute for them. No merge or issue/release mutation is made.
