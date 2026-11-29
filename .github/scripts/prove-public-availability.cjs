@@ -26,7 +26,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {execFileSync, spawn, spawnSync} = require('node:child_process');
+const {spawn} = require('node:child_process');
 const {performance} = require('node:perf_hooks');
 const {setTimeout: delay} = require('node:timers/promises');
 
@@ -63,14 +63,8 @@ function options(args) {
   return result;
 }
 
-function git(root, ...args) {
-  return execFileSync('git', ['-C', root, ...args], {encoding: 'utf8', timeout: 30000}).trim();
-}
-
-function validate(root, opts) {
+function validate(opts) {
   if (process.platform === 'win32') throw new Error('Use a POSIX host (macOS or Linux) with Node.js 20+ and JDK 17.');
-  if (git(root, 'rev-parse', 'HEAD') !== opts.commit || git(root, 'status', '--porcelain=v1'))
-    throw new Error('Run from the clean exact published source checkout.');
   const receipt = JSON.parse(fs.readFileSync(opts.receipt, 'utf8'));
   const line = `release/${opts.version.split('.').slice(0, 2).join('.')}.x`;
   if (receipt.schemaVersion !== 1 || receipt.stage !== opts.stage || receipt.version !== opts.version ||
@@ -92,15 +86,18 @@ function retainRecord(output, record, initial = false) {
   if (!initial) fs.renameSync(next, file);
 }
 
-function exportSource(root, sha, destination, deadline) {
-  const timeout = () => {
-    const remaining = Math.floor(remainingTime(deadline));
-    if (remaining <= 0) throw new Error('Public availability deadline expired during source preparation.');
-    return remaining;
-  };
-  const archive = execFileSync('git', ['-C', root, 'archive', sha, 'gradlew', 'gradle/wrapper',
-    'release/plugin-consumer', 'release/maven-consumer'], {timeout: timeout()});
-  execFileSync('tar', ['-xf', '-', '-C', destination], {input: archive, timeout: timeout()});
+async function exportSource(root, sha, destination, home, output, deadline, signal) {
+  const archive = `${destination}.tar`;
+  const env = cleanEnvironment(home, path.join(home, 'gradle'));
+  const steps = [
+    {command: ['git', '-C', root, 'archive', `--output=${archive}`, sha, 'gradlew', 'gradle/wrapper',
+      'release/plugin-consumer', 'release/maven-consumer'], log: 'source-archive.log'},
+    {command: ['tar', '-xf', archive, '-C', destination], log: 'source-extract.log'}
+  ];
+  for (const step of steps) {
+    if (await runCommand(home, env, step.command, path.join(output, step.log), deadline, signal) !== 0)
+      throw new Error(`Committed source preparation failed. See ${step.log}.`);
+  }
 }
 
 function cleanEnvironment(home, gradleHome) {
@@ -130,30 +127,39 @@ async function runCommand(cwd, env, command, logFile, deadline, signal) {
   }
 }
 
-function prerequisites(home, deadline, output) {
+async function prerequisites(root, opts, home, deadline, output, signal) {
   const log = path.join(output, 'preflight.log');
   fs.writeFileSync(log, `Node.js ${process.versions.node}; platform ${process.platform}\n`, {flag: 'wx'});
   if (!['linux', 'darwin'].includes(process.platform) || Number(process.versions.node.split('.')[0]) < 20)
     throw new Error('Local prerequisites require macOS/Linux and Node.js 20+. See preflight.log.');
   const env = cleanEnvironment(home, path.join(home, 'gradle'));
-  const check = (executable, args) => {
-    const remaining = Math.floor(remainingTime(deadline));
-    if (remaining <= 0) throw new Error('Public availability deadline expired during local preflight.');
-    const result = spawnSync(executable, args, {env, encoding: 'utf8', timeout: Math.min(10000, remaining)});
-    const diagnostics = `${result.stdout || ''}${result.stderr || ''}`;
-    fs.appendFileSync(log, `${executable} ${args.join(' ')}\n${diagnostics}${result.error?.message || ''}\n`);
-    if (result.error || result.status !== 0)
-      throw new Error(`Local prerequisite execution failed: ${executable}. See preflight.log.`);
-    return diagnostics;
+  const check = async (name, executable, args) => {
+    const file = `preflight-${name}.log`;
+    const limit = {elapsed: Math.min(deadline.elapsed, performance.now() + 10000),
+      utc: Math.min(deadline.utc, Date.now() + 10000)};
+    fs.appendFileSync(log, `${executable} ${args.join(' ')} -> ${file}\n`);
+    let exitCode;
+    try {
+      exitCode = await runCommand(home, env, [executable, ...args], path.join(output, file), limit, signal);
+    } catch (error) {
+      fs.appendFileSync(log, `${name}: ${error.message}\n`);
+      throw new Error(`Local prerequisite did not complete: ${name}. See preflight.log.`, {cause: error});
+    }
+    if (exitCode !== 0) throw new Error(`Local prerequisite execution failed: ${name}. See ${file}.`);
+    return fs.readFileSync(path.join(output, file), 'utf8');
   };
-  for (const tool of ['git', 'tar', 'bash']) check(tool, ['--version']);
+  for (const tool of ['git', 'tar', 'bash']) await check(tool, tool, ['--version']);
+  const head = await check('source-head', 'git', ['-C', root, 'rev-parse', 'HEAD']);
+  const status = await check('source-status', 'git', ['-C', root, 'status', '--porcelain=v1']);
+  if (head.trim() !== opts.commit || status.trim())
+    throw new Error('Run from the clean exact published source checkout. See preflight-source logs.');
   const java = env.JAVA_HOME ? path.join(env.JAVA_HOME, 'bin/java') : 'java';
   // Stable VM properties establish the selected JDK; no dependency-resolution log classification.
-  const properties = check(java, [`-Duser.home=${home}`, '-XshowSettings:properties', '-version']);
+  const properties = await check('java', java, [`-Duser.home=${home}`, '-XshowSettings:properties', '-version']);
   const javaHome = properties.match(/^\s*java\.home\s*=\s*(.+)$/m)?.[1].trim();
   if (!/^\s*java\.specification\.version\s*=\s*17\s*$/m.test(properties) || !javaHome)
-    throw new Error('The effective Java executable must be JDK 17. See preflight.log.');
-  const compiler = check(path.join(javaHome, 'bin/javac'), ['--version']);
+    throw new Error('The effective Java executable must be JDK 17. See preflight-java.log.');
+  const compiler = await check('javac', path.join(javaHome, 'bin/javac'), ['--version']);
   if (!/^javac 17(?:[.\s]|$)/m.test(compiler))
     throw new Error('The effective Java home must include the JDK 17 compiler. See preflight.log.');
   return javaHome;
@@ -163,11 +169,11 @@ async function prepareToolchain(root, workspace, output, opts, deadline, record,
   const home = path.join(workspace, 'toolchain-home');
   fs.mkdirSync(home);
   record.phase = 'local-preflight';
-  const javaHome = prerequisites(home, deadline, output);
+  const javaHome = await prerequisites(root, opts, home, deadline, output, signal);
   record.javaHome = javaHome;
   const template = path.join(workspace, 'source');
   fs.mkdirSync(template);
-  exportSource(root, opts.commit, template, deadline);
+  await exportSource(root, opts.commit, template, home, output, deadline, signal);
   const configuration = fs.readFileSync(path.join(template, 'gradle/wrapper/gradle-wrapper.properties'), 'utf8');
   for (const [key, value] of Object.entries({distributionBase: 'GRADLE_USER_HOME', zipStoreBase: 'GRADLE_USER_HOME',
     distributionPath: 'wrapper/dists', zipStorePath: 'wrapper/dists'})) {
@@ -226,7 +232,7 @@ async function resolveChannel(template, workspace, output, channel, attempt, opt
 }
 
 async function prove(root, opts) {
-  const receipt = validate(root, opts);
+  const receipt = validate(opts);
   const output = path.resolve(opts.output);
   // Refuse reuse/overwrite and keep evidence outside the source checkout.
   const parent = fs.realpathSync(path.dirname(output));

@@ -158,7 +158,7 @@ test('rejects receipt mismatch, dirty source, wrong source and output within che
     assert(!fs.existsSync(f.opts.output));
   }
   fs.writeFileSync(f.receiptPath, JSON.stringify(f.receipt));
-  await assert.rejects(monitor.prove(f.root, {...f.opts, commit: 'b'.repeat(40)}), /clean exact/);
+  await assert.rejects(monitor.prove(f.root, {...f.opts, commit: 'b'.repeat(40)}), /receipt must match/);
   await assert.rejects(monitor.prove(f.root, {...f.opts, output: path.join(f.root, 'proof')}), /outside/);
   f.write('untracked', 'dirty');
   await assert.rejects(monitor.prove(f.root, f.opts), /clean exact/);
@@ -210,13 +210,13 @@ test('rejects an effective Java version other than 17 before toolchain preparati
   assert.equal(f.record().phase, 'local-preflight');
   assert.deepEqual(f.record().attempts, []);
   assert(!f.record().toolchain);
-  assert(fs.readFileSync(path.join(f.opts.output, 'preflight.log'), 'utf8').includes('version = 21'));
+  assert(fs.readFileSync(path.join(f.opts.output, 'preflight-java.log'), 'utf8').includes('version = 21'));
 });
 
 test('requires a JDK compiler rather than a Java-only runtime before polling', async t => {
   const f = fixture(t);
   fs.unlinkSync(path.join(f.jdk, 'bin/javac'));
-  await assert.rejects(monitor.prove(f.root, f.opts), /Local prerequisite execution failed/);
+  await assert.rejects(monitor.prove(f.root, f.opts), /Local prerequisite did not complete/);
   assert.equal(f.record().phase, 'local-preflight');
   assert.deepEqual(f.record().attempts, []);
 });
@@ -245,10 +245,21 @@ test('elapsed wall-clock deadline cannot accept a proof after host suspension or
   const pending = monitor.prove(f.root, f.opts);
   const timer = setTimeout(() => { offset = 60000; }, 10);
   try {
-    await assert.rejects(pending, /deadline expired/);
+    await assert.rejects(pending, /deadline expired|Local prerequisite did not complete/);
     assert.equal(f.record().outcome, 'public-availability-failed');
   } finally {
     clearTimeout(timer);
     Date.now = now;
   }
+});
+
+test('a prerequisite that ignores SIGTERM is forcibly bounded before registry execution', async t => {
+  const f = fixture(t); f.opts['timeout-seconds'] = 1;
+  fs.writeFileSync(path.join(f.jdk, 'bin/java'), '#!/bin/sh\ntrap "" TERM\nwhile :; do sleep 1; done\n');
+  const started = Date.now();
+  await assert.rejects(monitor.prove(f.root, f.opts), /Local prerequisite did not complete/);
+  assert(Date.now() - started < 3000);
+  assert.equal(f.record().phase, 'local-preflight');
+  assert.deepEqual(f.record().attempts, []);
+  assert(!f.record().toolchain);
 });

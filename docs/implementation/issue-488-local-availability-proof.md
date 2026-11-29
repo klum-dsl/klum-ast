@@ -137,3 +137,13 @@ Focused evidence:
 - The current no-recovery rule was explicit in the original maintainer-approved assignment and ADR 0012. A concrete
   observation-versus-publication recovery alternative has been sent to Hive for approval before policy changes.
   This section records that request rather than assuming authorization; the strict normative rule is unchanged here.
+
+
+Independent review of `711ef1855458562d4aa319482a5df12226c1ff39`:
+
+- Standards: zero documented violations or actionable smell findings.
+- Specification: one P2—the synchronous prerequisite/source-export timeout could wait indefinitely after its
+  default SIGTERM. Addressed by routing all external prerequisite, clean-source identity and source-export
+  commands through the existing asynchronous process-group runner. No new error classifier is added. A
+  SIGTERM-ignoring Java prerequisite is forcibly bounded without entering registry resolution.
+- Updated monitor suite: **14 passing tests**. This is an additive review fix; earlier reviewed commits are retained.
