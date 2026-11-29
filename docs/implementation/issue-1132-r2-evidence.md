@@ -40,7 +40,13 @@ passes **13 tests**. The initial red observations were test-harness corrections 
 be loaded from their generated output for compiled-contract lookup, and the asserted lifecycle sequence includes the
 ordinary Builder completion `PostApply`. No production defect or behavior change was discovered.
 
-The R2 PR runs the affected Groovy 3/4/5 and module/source-schema checks before publication, followed by normal
-exact-head hosted qualification and Sonar. This document does not claim R3's source-free packaged consumer, new RawData
-JPMS, Java/static/dynamic consumer or adopter evidence, and it adds no parser/YAML/Jackson/output, quota, custom-fragment,
-generic-Object, CopyHandler or #1117 scope.
+At `d54d5e81df70758f086225b0272f4875e4d12725`, complete affected `:klum-ast:test`, `groovy4Tests` and `groovy5Tests`
+lanes passed with no failures/errors; this class passes 13/13 in every lane. The existing three-generation
+`KlumJsonSchemaGenerationTest` RawData projection fixture also passes. Its generated schema files are present, but the
+separate Python Draft 2020-12 oracle could not run in this environment because the optional `jsonschema` package is absent;
+the R1 oracle result remains the latest direct independent validation of unchanged projector output and is not represented
+as a new R2 result. Standards and Specification reviews of the final two commits found no remaining findings.
+
+Normal exact-head hosted qualification and Sonar remain required. This document does not claim R3's source-free packaged
+consumer, new RawData JPMS, Java/static/dynamic consumer or adopter evidence, and it adds no parser/YAML/Jackson/output,
+quota, custom-fragment, generic-Object, CopyHandler or #1117 scope.
