@@ -2,6 +2,11 @@
 
 Date: 2026-11-29. Related: [#488](https://github.com/klum-dsl/klum-ast/issues/488).
 
+**Current recovery disposition:** option B was explicitly approved by the maintainer on 2026-11-29 after the
+technical remediation. The runbook, ADR 0012 and implementation plan now distinguish immutable publication/product
+failure from recoverable read-only observation failure. Earlier strict-rule and pending-decision statements below
+record the reviewed history, not the current policy. No additional time for an individual release is authorized.
+
 ## Scope and decision
 
 The maintainer-approved correction moves the original post-publication proof off Actions runners. REL-1 retains its
@@ -171,7 +176,7 @@ the stable rerun kept the working tree unchanged. The invalidated run is not pas
 production-code or test-standard workaround. Logs are retained separately as
 `/private/tmp/rel-poll-remediation-check.log` and `/private/tmp/rel-poll-remediation-check-stable.log`.
 
-### Pending recovery decision — proposal only
+### Recovery decision history — pending at revision 703934a37
 
 The original approved scope explicitly said timeout/failure burns the published version. ADR 0012 adopted that
 rule. This was an explicit decision, not merely an inferred property of the old hosted polling loop. The conflict
@@ -200,3 +205,26 @@ The technical fixes can be reviewed independently; the recovery finding remains 
 Both reviewers also checked the final documentation-only tail: no Standards or Specification findings.
 Markdown fences and all 18 local targets/anchors across the affected runbook, ADR, plan and evidence passed;
 CJS syntax and `git diff --check` passed. The final prose tail does not change executable behavior.
+
+
+## Approved recovery amendment
+
+On 2026-11-29 the maintainer explicitly approved option B as documented in PR #1149 and authorized merge after
+policy amendment and final qualification. The accepted rule preserves publication/product burns while permitting
+controlled credential-free read-only proof recovery, retaining the original deadline and exact publication identity
+and every prior record/log. Additional bounded observation time requires explicit maintainer/Hive authorization.
+The runbook, ADR and plan now carry that rule consistently; the former proposal and pending disposition above
+remain historical evidence. Existing monitor inputs and behavior are unchanged. The operator checks the new record's
+deadline/completion against the original or explicitly authorized absolute deadline; a relative invocation timeout
+never grants additional observation time. No automatic recovery engine or new infrastructure is added.
+
+Applicable amendment validation: focused workflow/monitor regressions, documentation renderer, Markdown/local-link
+and diff checks. The existing full local root qualification at executable revision `41ee6b51b` remains applicable
+because this amendment changes documentation only. No process-management experiment or full product rerun is needed
+locally; full hosted CI and authentic SonarCloud are still required at the final PR head before merge.
+
+Independent Standards review of the approved amendment found no violations or actionable smells. Specification
+review requested one P3 clarification: the legacy RC consumer rejection row now explicitly names independent
+external-consumer qualification after local proof and REL-2, avoiding ambiguity with recoverable local observation
+failures. No independent qualification requirement is relaxed. Monitor regressions: **14 passed**; Markdown fences
+and all **22 local targets/anchors** across the affected documents passed, as did `git diff --check`.

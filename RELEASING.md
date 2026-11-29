@@ -30,8 +30,9 @@ persisted checkout credential; it cannot push tags or create a GitHub release re
 Maven publications are signed and staged through the configured Sonatype endpoint. Plugin
 markers and plugin publication use the Gradle Plugin Portal. A maintainer creates the immutable
 tag and GitHub release record only after the credential-free public proof succeeds. These systems
-cannot provide one cross-registry transaction: a failure after any remote operation burns the
-version rather than permitting a retry in place.
+cannot provide one cross-registry transaction: partial, inconsistent or invalid publication burns the
+version rather than permitting publication repair in place. Local read-only observation failures follow
+the controlled [proof recovery procedure](#controlled-read-only-proof-recovery); they do not by themselves establish invalid publication.
 
 The mutable `gitPublishPush` wiki path is deliberately not part of the protected artifact
 workflow. [ADR 0013](docs/adr/0013-versioned-documentation-and-javadocs.md) gives #456 the
@@ -405,11 +406,50 @@ before local preparation, then replaced atomically with the final record; a host
 incomplete record and partial logs, never a successful proof. Only
 `public-availability-proved` permits the next manual record step; it is **not** REL-2's promotion
 proof. Nonzero exit, timeout, interruption or missing evidence leaves no successful proof and blocks
-tag/release creation. Treat the published version as burned, retain the incident evidence and follow
-the recovery table; do not restart the clock or repair that version in place. An interrupted host may
-leave only partial logs: absence of the successful record is failure, never permission to proceed.
+tag/release creation. Retain the incident evidence and apply the controlled read-only recovery rules below.
+Partial, inconsistent or invalid publication, or confirmed published-product identity mismatch or incompatibility,
+still burns the version. An interrupted host may leave only partial logs: absence of a complete successful
+record is never permission to proceed.
 The monitor performs no GitHub write, tag/release creation, protected operation or publication. It
 is a bounded foreground command, not a daemon or scheduled poller.
+
+#### Controlled read-only proof recovery
+
+A local prerequisite or toolchain failure, process interruption, host failure or temporary connectivity failure
+alone does not disqualify an otherwise valid immutable publication. The authorized agent or maintainer may restart
+this **read-only proof** under these conditions; the command does not resume a prior process or enforce recovery authorization:
+
+1. Inspect the failed/incomplete record and logs. Preserve every earlier output directory, record and log unchanged.
+   Confirm that the publication is not partial, inconsistent or invalid and that no product incompatibility or
+   identity mismatch has been confirmed. An unexplained resolver failure is not evidence of a successful product;
+   retain the blocked state while investigating rather than inferring a local-only cause.
+2. Bind the restart to the **same successful REL-1 publication receipt**, including its receipt identity, stage,
+   exact version and full source SHA. Use the same exact committed wrapper/fixtures and clean checkout. Correct
+   local prerequisites where needed; do not rerun REL-1, republish, repair a registry, overwrite artifacts or change
+   any release identity.
+3. Retain the **original `deadlineAt`** from the first identity-bound proof record, including time spent in local
+   preflight/preparation. Argument or receipt rejection before that record creates no new observation window and
+   erases no earlier window. For recovery within the original window, rerun the existing command with a new output
+   directory and a positive `--timeout-seconds` strictly below its remaining time, leaving margin for command launch;
+   select `--poll-seconds` no greater than that timeout. The new invocation prepares its own private toolchain and
+   fresh public-resolution state and repeats **both** Portal and Maven verification. Never copy earlier consumer
+   evidence into it. Before accepting success, verify its recorded `deadlineAt` is no later than the authorized
+   absolute deadline and its successful completion is within that window. A later per-invocation deadline does not
+   extend authorization, even when the command exits successfully.
+4. An **expired, exhausted or unprovable original window requires explicit maintainer/Hive disposition** before
+   another observation attempt: reject the version, or authorize a specified additional bounded read-only window
+   with an absolute deadline. The same launch-margin and record checks apply to that window; each invocation
+   remains bounded to at most 7200 seconds. Do not silently restart the polling clock. Approval of this recovery
+   policy is not authorization for additional observation time on an individual release.
+5. Record the reason, operator/authorization, original deadline, any explicitly authorized additional window and
+   all old/new evidence paths in the release audit alongside the publication receipt. The latest success must be a
+   complete `public-availability-proved` record for that exact identity **inside its authorized window**, with both
+   channels' evidence. Only then may the maintainer create the annotated tag and GitHub release. REL-2's independent
+   exact-source public proof, protected Pages promotion and independent external-consumer qualification remain required.
+
+This is a maintainer-controlled restart using the existing interface, not an automatic recovery engine or permission
+to repair an immutable publication. Publication defects and confirmed product failures retain the burned-version policy
+in the [failure table](#failure-and-recovery).
 
 After that proof succeeds, the maintainer creates the release record as an explicit, separate action:
 an **annotated** `v<version>` tag at the exact authorized SHA and a non-draft GitHub release targeting
@@ -482,11 +522,13 @@ not change the general next-version recovery rule below.
 | Input, clean-checkout, version, tests, or environment approval fails | Fix before publication and obtain authorization again. | The unused version may be reused only if no tag or public artifact exists. |
 | Signing or Sonatype staging fails before release | Abort/drop the staging repository using the registry's protected operation; retain the incident evidence. | Use the next RC number if a tag or any artifact was created. |
 | Maven Central succeeds but Plugin Portal fails | Stop. Do not delete, overwrite, or republish Maven coordinates. Record the partial RC as failed/superseded. | Correct the cause and issue `rc.N+1`; do not repair a different registry under the old version. |
-| Local Plugin Portal proof fails, Maven Central polling expires, or proof is interrupted/incomplete | Stop and record the immutable RC or final incident; do not create a tag, release, exact public documentation, or alias. | For an RC, correct the cause and use `rc.N+1`; do not repair the old version in place. |
+| Partial, inconsistent or invalid publication; confirmed published-product identity mismatch or incompatibility | Record the RC or final as failed/superseded; no tag, release, exact public documentation or alias. | The version is burned. For an RC use `rc.N+1`; never repair or republish the old identity. |
+| Local prerequisite/toolchain failure, process/host interruption or temporary connectivity failure | Retain all records/logs; no tag or release without complete successful proof. Correct the local environment or observation cause. | Authorized read-only restart under [controlled proof recovery](#controlled-read-only-proof-recovery), same receipt/stage/version/SHA, new output and fresh state, within the original deadline. Local failure alone does not burn the version. |
+| Availability deadline exhausted, expired or unprovable | Stop; retain the blocked state and all evidence. | Explicit maintainer/Hive disposition: reject the version or authorize a specified additional bounded read-only window. No silent clock reset or publication retry. |
 | Manual tag or GitHub release validation fails | Stop before dispatching, correct it only if no public artifact identity has been misrepresented, and revalidate the exact annotated tag, SHA, and stage flag. | Never substitute a lightweight tag, a branch name, or a mismatched release record. |
 | Documentation promotion is interrupted | For a transient failure, use GitHub's retry for the same **REL-2: Verify public release** run only when it retains the same successful proof identity and exact stage/version/SHA. For a merged workflow correction before any public exact tree or promotion record exists, dispatch a fresh REL-2 run with the same stage/version/source even when its required tag/release record already exists. | Never replace or repair a mismatched promotion record. A fresh proof is a different immutable identity and may start only an unrecorded promotion. |
 | Versioned documentation/Javadoc destination is unavailable or its pending stage rejects a valid identity | Do not authorize artifact publication. Retain the sanitized `pending-rejected` evidence when the protected stage reached an accepted identity. | Correct the cause and follow the immutable next-version rule; never overwrite a pending or rejected Pages path. |
-| RC consumer resolve-back fails | Mark that RC rejected/superseded and preserve the evidence. | Any substantive change requires `rc.N+1`. |
+| Independent RC external-consumer qualification fails (after the local availability proof and REL-2) | Mark that RC rejected/superseded and preserve the evidence. | Any substantive change requires `rc.N+1`. |
 | Final remote verification fails | Treat the final as an incident; it is not an RC retry. | Do not remove published artifacts. A tag may be deleted only by explicit human decision when no artifact was ever published. |
 
 Never print, copy, or diagnose secret values. Do not run publication tasks locally, use

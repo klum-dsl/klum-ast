@@ -2,7 +2,7 @@
 
 Status: implemented plan for the 2026-08-07 amendment to [ADR 0012](../adr/0012-shared-prerelease-channel-policy.md)
 
-Amended: 2026-11-29 (local availability proof and published-pending REL-1 handoff)
+Amended: 2026-11-29 (local availability proof, published-pending REL-1 handoff and approved read-only recovery)
 
 Issues: [#488](https://github.com/klum-dsl/klum-ast/issues/488) and [#456](https://github.com/klum-dsl/klum-ast/issues/456)
 
@@ -23,6 +23,21 @@ cache is linked into each fresh attempt home; dependency caches, properties, ini
 shared. The consumer remains the complete-product authority. One finite deadline covers preflight, preparation,
 execution and waits, kills stuck consumer process groups, and produces a local success or phase-specific failure
 record with logs/evidence. An identity-bound incomplete record and absolute deadline are retained before preparation. No local credential, GitHub write or publication operation is added.
+
+The maintainer-approved observation-recovery policy distinguishes immutable publication/product failures (burned
+version) from local prerequisite/toolchain, process/host or temporary-connectivity failures (no automatic burn).
+An authorized agent or maintainer uses the **existing command interface** for a controlled read-only restart: identical
+successful REL-1 receipt/stage/version/full SHA, exact committed fixtures, retained old records/logs, new output and
+fresh public-resolution state for both channels. The first identity-bound record's original `deadlineAt` includes
+preflight/preparation; argument/receipt rejection creates no new window and erases no earlier window. Set a positive
+relative timeout below the original remaining time with launch margin, then verify the new recorded deadline and
+successful completion do not exceed the authorized absolute deadline. An expired, exhausted or unprovable window
+requires explicit maintainer/Hive reject-or-specified-additional-bounded-window disposition before further observation.
+Record the reason, operator/authorization, deadlines and old/new evidence paths in the release audit. Policy approval
+alone grants no additional time. No automatic resume engine, publication retry, registry repair, artifact overwrite or
+identity change is added. An unexplained failure remains blocked; no tag/release without complete successful proof
+inside its authorized window. See [controlled proof recovery](../../RELEASING.md#controlled-read-only-proof-recovery)
+for the operational procedure; REL-2/Pages and independent external-consumer qualification remain unchanged.
 
 After those checks succeed, the maintainer explicitly creates the annotated `v<version>` tag at the authorized SHA and a
 matching non-draft GitHub release (`prerelease` for a candidate). This is intentionally not an environment gate inside a
