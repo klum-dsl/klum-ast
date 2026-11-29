@@ -111,9 +111,9 @@ class RawDataQualificationTest extends AbstractDSLSpec {
             @DSL abstract class RawBase {
                 @ExternalValue Map<String, Object> configuration = [base: true]
                 @Struct.Ignore Map<String, Object> inheritedReceived
-                @Struct.Ignore Map<String, Object> overriddenReceived
+                @Struct.Ignore Map<String, Object> methodReceived
                 @ExternalValue @Builder.Method void inheritedExternal(Map<String, Object> value) { inheritedReceived = value }
-                @ExternalValue @Builder.Method void setExternal(Map<String, Object> value) { overriddenReceived = value }
+                @ExternalValue @Builder.Method void setExternal(Map<String, Object> value) { methodReceived = value }
             }
         ''')
         parent.compile()
@@ -145,7 +145,7 @@ class RawDataQualificationTest extends AbstractDSLSpec {
         contract.entries().get('set-external').source().contains('RawBase#setExternal')
         model.configuration == [from: 'field']
         model.inheritedReceived == [from: 'parent']
-        model.overriddenReceived == [from: 'method']
+        model.methodReceived == [from: 'method']
         model.displayName == 'visible'
 
         cleanup:
@@ -197,27 +197,29 @@ class RawDataQualificationTest extends AbstractDSLSpec {
         failure.message.contains('configuration')
     }
 
-    def 'RawData inherited operation collision rejects instead of choosing an override by order'() {
+    def 'RawData resolves an inherited override to its exact child operation'() {
         given:
         createClass '''
             package rawcollision
             import com.blackbuild.klum.ast.*
             @DSL class Base {
-                @Struct.RawData @Builder.Method void configuration(Map<String, Object> value) {}
+                @Struct.Ignore String route
+                @Struct.RawData @Builder.Method void configuration(Map<String, Object> value) { route = 'base' }
             }
             @DSL class Service extends Base {
-                @Override @Struct.RawData @Builder.Method void configuration(Map<String, Object> value) {}
+                @Override @Struct.RawData @Builder.Method void configuration(Map<String, Object> value) { route = 'child' }
             }
         '''
         artifacts = binaries()
         def service = Class.forName('rawcollision.Service', false, artifacts)
 
         when:
-        service.Create.FromStruct([configuration: [:]])
+        def contract = new InputContractResolver().read(service)
+        def model = service.Create.FromStruct([configuration: [:]])
 
         then:
-        def failure = thrown(KlumModelException)
-        failure.message.contains("external-name collision for 'configuration'")
+        contract.entries().configuration.source().contains('rawcollision.Service#configuration')
+        model.route == 'child'
     }
 
     def 'RawData keeps Struct root and sibling admission strict while reporting its own path'() {

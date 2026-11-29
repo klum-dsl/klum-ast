@@ -9,8 +9,12 @@ Issue #1132 remains open for R3 source-free artifact, JPMS and adopter qualifica
 `RawDataQualificationTest` extends the R1 test corpus without changing production behavior. It proves that a direct and
 transitively composed `@Struct.RawData` marker retains its compiler-frozen identity through separately compiled inherited
 types and the effective kebab-case name profile. It admits inherited exact field and Builder-method facts, while ignored
-members remain excluded. Competing inherited RawData operations fail closed with the existing external-name collision
-diagnostic; the interpreter does not select an override by declaration order.
+members remain excluded. An inherited RawData operation overridden by an exact child operation resolves to that child
+callable rather than colliding or selecting by declaration order.
+
+The first override control was red: both compiler and runtime applied their existing override filter only to scalar
+operations, so the parent and child RawData declarations collided. R2 extends that same filter to the already normalized
+`RAW_DATA` operation kind; it does not create a second resolution path or change field/command/virtual behavior.
 
 The same neutral Schema exercises three existing entry points: repeated active `applyStruct` calls (including omission,
 field replacement and an empty authored-method payload), `Template.FromStruct` with two independent recipients, and

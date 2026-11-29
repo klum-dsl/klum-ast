@@ -192,9 +192,7 @@ final class StructuredInputAdmissionPlan {
     }
 
     private static boolean overriddenInputCandidate(DSLASTTransformation transformation, Entry entry) {
-        if (entry.role() != Role.COMMAND && (entry.role() != Role.OPERATION && entry.role() != Role.PROPERTY
-                || entry.payload().kind() != PayloadKind.SCALAR
-                || !Set.of(String.class.getName(), CharSequence.class.getName(), "int", Integer.class.getName()).contains(entry.payload().type()))) return false;
+        if (entry.role() != Role.COMMAND && !overridableInputCandidate(entry)) return false;
         return transformation.builderClass.getMethods().stream()
                 .filter(method -> method.getDeclaringClass().redirect().equals(transformation.builderClass.redirect()))
                 .map(GeneratedDslSupport::publicProjectionOf)
@@ -203,6 +201,13 @@ final class StructuredInputAdmissionPlan {
                         .filter(inherited -> entry.role() != Role.PROPERTY
                                 || signature(inherited).equals(entry.operation().name() + "(" + entry.payload().type() + ")"))
                         .anyMatch(inherited -> signature(inherited).equals(signature(descriptor(method)))));
+    }
+
+    private static boolean overridableInputCandidate(Entry entry) {
+        if (entry.role() != Role.OPERATION && entry.role() != Role.PROPERTY) return false;
+        if (entry.role() == Role.OPERATION && entry.payload().kind() == PayloadKind.RAW_DATA) return true;
+        return entry.payload().kind() == PayloadKind.SCALAR
+                && Set.of(String.class.getName(), CharSequence.class.getName(), "int", Integer.class.getName()).contains(entry.payload().type());
     }
 
     private static String signature(String descriptor) {
