@@ -2,6 +2,13 @@
 
 ## Features
 
+- Add the minimal explicit `@Struct.RawData` compiler/runtime/schema vertical for exact `Map<String, Object>` fields and
+  one-payload Builder methods. Copy bounded acyclic data trees with exact numeric values, replace supplied Maps including
+  empty Maps, and emit one recursive JSON Schema definition. Use matched artifacts and recompiled Schemas. R2 qualifies
+  annotation identity plus active Builder, Template/copy and rejection boundaries; R3 packaging and adopter qualification
+  remains pending. See [bounded raw data](docs/user/Structured-Input.md#bounded-raw-data)
+  ([#1132](https://github.com/klum-dsl/klum-ast/issues/1132)).
+
 - Admit an explicitly marked, Schema-authored `int`/`Integer` and `String` operation pair under one Struct name, with
   exact numeric conversion and matching int32/String JSON Schema alternatives. Supported parameter constraints, prose,
   examples and policies stay arm-local; ignored helpers stay outside the family. Independent Java/static/dynamic Groovy
@@ -22,6 +29,13 @@
   artifacts with matching patched compiler/runtime versions; replacing the runtime alone does not repair older generated
   bytecode. See [migration guidance](docs/user/Migration.md#named-module-helper-repair)
   ([#1137](https://github.com/klum-dsl/klum-ast/issues/1137)).
+
+## Release tooling
+
+- End protected REL-1 publication with a published-pending receipt. Move bounded Portal/Maven Central availability
+  proof to an explicit credential-free local command, so propagation no longer holds an Actions runner. Manual
+  tag/release creation still follows proof; independent REL-2 and consumer qualification remain required. See
+  [release procedure](RELEASING.md#local-public-availability-proof) ([#488](https://github.com/klum-dsl/klum-ast/issues/488)).
 
 ## Documentation
 

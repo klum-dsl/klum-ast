@@ -292,10 +292,15 @@ final class InputContractResolver {
 
     /** An override owns its own names, exclusion and selection intent; parent annotations cannot select different code. */
     private static boolean overriddenOperation(BuilderContext context, Entry entry) {
-        if (entry.role() != Role.COMMAND && entry.role() != Role.VIRTUAL_OBJECT && (entry.role() != Role.OPERATION || entry.payload().kind() != Kind.SCALAR
-                || entry.payload().type() != String.class && entry.payload().type() != CharSequence.class
-                && !integerOperation(entry))) return false;
+        if (entry.role() != Role.COMMAND && entry.role() != Role.VIRTUAL_OBJECT && !overridableOperation(entry)) return false;
         return entry.methods().stream().anyMatch(inherited -> overridden(inherited, declaredMethods(context)));
+    }
+
+    private static boolean overridableOperation(Entry entry) {
+        if (entry.role() != Role.OPERATION) return false;
+        if (entry.payload().kind() == Kind.RAW_DATA) return true;
+        return entry.payload().kind() == Kind.SCALAR && (entry.payload().type() == String.class
+                || entry.payload().type() == CharSequence.class || integerOperation(entry));
     }
 
     private static void rejectRedeclaredVirtualScopes(BuilderContext context, List<Entry> inherited,
@@ -511,6 +516,10 @@ final class InputContractResolver {
             return;
         }
         Role role = fieldRole(metadata, literal, accessor, methods, fieldType, source);
+        if (!literal.names().ignored() && (literal.fieldRawData() || role == Role.RAW_DATA_PROPERTY)) {
+            collectRawDataField(context, accessor, methods, literal, role, fieldType, entries);
+            return;
+        }
         String reason;
         if (converter == null) {
             reason = fieldReason(fieldType, literal);
@@ -544,6 +553,30 @@ final class InputContractResolver {
                 role == Role.KEYED_OWNED_MAP ? String.class.getName() : null, key, literal.fixed() ? field : null,
                 literal.names().origin(), literal.doc(), Boolean.TRUE.equals(literal.schemaKey()), literal.sourceDeprecated(),
                 literal.examples(), Map.of(), literal.rawInputRequired(), literal.sourceDocumentation()));
+    }
+
+    private static Payload rawDataPayload(Type type, String source) {
+        if (!(type instanceof ParameterizedType map) || map.getRawType() != Map.class
+                || !Arrays.equals(map.getActualTypeArguments(), new Type[]{String.class, Object.class})) {
+            throw invalid("RawData requires exact Map<String, Object>: " + source);
+        }
+        return new Payload(Kind.RAW_DATA, Map.class, null, null, null);
+    }
+
+    private static void collectRawDataField(BuilderContext context, Method accessor, List<Method> methods,
+                                          Literals literal, Role role, Type type, List<Entry> entries) {
+        String field = literal.field();
+        String source = context.model().getName() + "#" + field;
+        if (!literal.fieldRawData() || role != Role.RAW_DATA_PROPERTY || !methods.equals(List.of(accessor))
+                || !field.equals(literal.selection()) || literal.converterCount() != 0 || !literal.alternatives().isEmpty()) {
+            throw invalid("Missing or contradictory RawData field capability/selection: " + source);
+        }
+        Payload payload = rawDataPayload(type, source);
+        if (!literal.exclusion().isEmpty()) throw invalid("Excluded RawData field: " + source);
+        String name = literal.names().rename().isEmpty() ? field : literal.names().rename();
+        entries.add(new Entry(name, role, source, context.builder(), field, List.of(), null, payload, null, null, null,
+                literal.names().origin(), literal.doc(), false, literal.sourceDeprecated(), literal.examples(), Map.of(),
+                literal.rawInputRequired(), literal.sourceDocumentation()));
     }
 
     /** Resolve only compiler-recorded field/target associations; construction uses the internal owned Map route. */
@@ -827,16 +860,24 @@ final class InputContractResolver {
                     literal.doc(), false, literal.operationDeprecated(), literal.operationExamples(), false));
             return;
         } else if (method.getParameterCount() != 1) reason = "@Builder.Method must declare zero arguments or exactly one payload";
-        Payload payload = reason == null ? payload(method.getGenericParameterTypes()[0], false) : null;
-        // Keep CharSequence admission scalar-only; containers retain their existing grammar.
-        if (reason == null && method.getGenericParameterTypes()[0] == CharSequence.class) {
-            payload = new Payload(Kind.SCALAR, CharSequence.class, null, null, null);
-        }
+        Payload payload = operationPayload(method, literal, source, reason);
         if (reason == null && payload == null) reason = unsupportedReason(method.getGenericParameterTypes()[0]);
         if (reason != null) { rejections.add(new Rejection(source, reason)); return; }
         String name = names.rename().isEmpty() ? method.getName() : names.rename();
         entries.add(new Entry(name, Role.OPERATION, source, method.getDeclaringClass(), method.getName(), List.of(method), method, payload,
                 null, null, null, names.origin(), literal.doc(), false, literal.operationDeprecated(), literal.operationExamples(), false));
+    }
+
+    private static Payload operationPayload(Method method, Literals literal, String source, String rejection) {
+        if (literal.operationRawData() && (method.getParameterCount() != 1 || !literal.operationRole().equals("RAW_DATA_OPERATION"))) {
+            throw invalid("Missing or contradictory RawData operation capability: " + source);
+        }
+        if (rejection != null) return null;
+        Type type = method.getGenericParameterTypes()[0];
+        if (literal.operationRawData()) return rawDataPayload(type, source);
+        // Keep CharSequence admission scalar-only; containers retain their existing grammar.
+        if (type == CharSequence.class) return new Payload(Kind.SCALAR, CharSequence.class, null, null, null);
+        return payload(type, false);
     }
 
     private static String fieldReason(Type type, Literals literal) {

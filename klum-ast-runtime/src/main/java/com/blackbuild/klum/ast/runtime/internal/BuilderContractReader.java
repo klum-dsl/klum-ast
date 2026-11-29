@@ -128,7 +128,7 @@ final class BuilderContractReader {
                     String exclusion, String detail, boolean operation, boolean query,
                     List<ConstraintRule> constraints, String constraintProjection,
                     Integer parameterConstraintCount, List<ConstraintRule> parameterConstraints, String parameterConstraintProjection,
-                    List<String> examples, List<String> operationExamples, Integer converterCount, ConverterSelection converter, String scopeCreator, boolean plainVirtualSink, List<AlternativeFacts> alternatives, String sequenceElement) {
+                    List<String> examples, List<String> operationExamples, Integer converterCount, ConverterSelection converter, String scopeCreator, boolean plainVirtualSink, List<AlternativeFacts> alternatives, String sequenceElement, boolean fieldRawData, boolean operationRawData) {
         Literals {
             alternatives = List.copyOf(alternatives);
             constraints = constraints == null ? null : List.copyOf(constraints);
@@ -157,7 +157,7 @@ final class BuilderContractReader {
                 freeze(value.names), freeze(value.operationNames), value.operationFact, value.fixed,
                 value.schemaKey, Boolean.TRUE.equals(value.rawInputRequired), value.sourceDeprecated, value.operationDeprecated, value.authoritative, value.operationRole, value.exclusion, value.detail,
                 value.operation, value.query, value.constraints, value.constraintProjection,
-                value.parameterConstraintCount, value.parameterConstraints, value.parameterConstraintProjection, value.examples, value.operationExamples, value.converterCount, value.converter, value.scopeCreator, value.plainVirtualSink, value.alternatives, value.sequenceElement);
+                value.parameterConstraintCount, value.parameterConstraints, value.parameterConstraintProjection, value.examples, value.operationExamples, value.converterCount, value.converter, value.scopeCreator, value.plainVirtualSink, value.alternatives, value.sequenceElement, Boolean.TRUE.equals(value.fieldRawData), Boolean.TRUE.equals(value.operationRawData));
     }
 
     private static NameFacts freeze(MutableNameFacts value) {
@@ -296,6 +296,8 @@ final class BuilderContractReader {
         boolean fixed;
         Boolean schemaKey;
         Boolean rawInputRequired;
+        Boolean fieldRawData;
+        Boolean operationRawData;
         Boolean sourceDeprecated;
         Boolean operationDeprecated;
         Boolean authoritative;
@@ -429,6 +431,7 @@ final class BuilderContractReader {
 
     private static Set<String> expectedOperationRoles(MutableLiterals literal, String signature) {
         if (literal.scopeCreator != null) return Set.of("VIRTUAL_OBJECT");
+        if (Boolean.TRUE.equals(literal.operationRawData)) return Set.of("RAW_DATA_OPERATION");
         return signature.contains("()") ? Set.of("COMMAND", "LIFECYCLE") : Set.of("OPERATION");
     }
 
@@ -917,6 +920,7 @@ final class BuilderContractReader {
 
         private void operationFact(String member, Object value) {
             switch (member) {
+                case "rawData" -> literal.operationRawData = rawDataCapability(value, literal.operationRawData, "operation");
                 case "role" -> {
                     if (literal.operationRole != null || !(value instanceof String)) {
                         throw invalid("Duplicate or invalid operation role fact");
@@ -943,6 +947,13 @@ final class BuilderContractReader {
             }
         }
 
+        private static boolean rawDataCapability(Object value, Boolean previous, String role) {
+            if (!(value instanceof Boolean capability) || previous != null) {
+                throw invalid("Invalid RawData " + role + " capability");
+            }
+            return capability;
+        }
+
         private void keyFact(String member, Object value) {
             switch (member) {
                 case VALUE -> literal.key = (String) value;
@@ -954,6 +965,7 @@ final class BuilderContractReader {
 
         private void fieldFact(String member, Object value) {
             switch (member) {
+                case "rawData" -> literal.fieldRawData = rawDataCapability(value, literal.fieldRawData, FIELD_MEMBER);
                 case VALUE -> literal.field = (String) value;
                 case SOURCE_DEPRECATED -> literal.sourceDeprecated = (Boolean) value;
                 case SOURCE_DOCUMENTATION -> sourceDocumentation(value);

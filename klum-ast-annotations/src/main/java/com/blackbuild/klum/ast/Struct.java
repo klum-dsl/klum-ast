@@ -31,6 +31,19 @@ import java.lang.annotation.Target;
 
 /** Namespace for the structured external-input contract shared by import and schema generation. */
 public final class Struct {
+
+    /**
+     * Admits a Map-rooted, acyclic data tree on an exact {@code Map<String, Object>} field or one-payload
+     * {@link Builder.Method}. May be composed through domain annotations; no {@link Operation} is required.
+     * Containers are copied freshly, numeric leaves become exact BigInteger/BigDecimal values, and nested null is allowed.
+     * Every supplied Map, including an empty one, replaces the field or invokes the authored method once; omission does nothing.
+     * Requires matched compiler/runtime/schema-generator artifacts and recompiled participating Schemas.
+     */
+    @Documented
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target({ElementType.FIELD, ElementType.METHOD, ElementType.ANNOTATION_TYPE})
+    public @interface RawData { }
+
     private Struct() {}
 
     /**
