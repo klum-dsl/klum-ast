@@ -292,10 +292,15 @@ final class InputContractResolver {
 
     /** An override owns its own names, exclusion and selection intent; parent annotations cannot select different code. */
     private static boolean overriddenOperation(BuilderContext context, Entry entry) {
-        if (entry.role() != Role.COMMAND && entry.role() != Role.VIRTUAL_OBJECT && (entry.role() != Role.OPERATION || entry.payload().kind() != Kind.SCALAR
-                || entry.payload().type() != String.class && entry.payload().type() != CharSequence.class
-                && !integerOperation(entry))) return false;
+        if (entry.role() != Role.COMMAND && entry.role() != Role.VIRTUAL_OBJECT && !overridableOperation(entry)) return false;
         return entry.methods().stream().anyMatch(inherited -> overridden(inherited, declaredMethods(context)));
+    }
+
+    private static boolean overridableOperation(Entry entry) {
+        if (entry.role() != Role.OPERATION) return false;
+        if (entry.payload().kind() == Kind.RAW_DATA) return true;
+        return entry.payload().kind() == Kind.SCALAR && (entry.payload().type() == String.class
+                || entry.payload().type() == CharSequence.class || integerOperation(entry));
     }
 
     private static void rejectRedeclaredVirtualScopes(BuilderContext context, List<Entry> inherited,
