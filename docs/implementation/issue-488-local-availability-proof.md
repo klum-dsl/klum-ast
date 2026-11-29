@@ -228,3 +228,31 @@ review requested one P3 clarification: the legacy RC consumer rejection row now 
 external-consumer qualification after local proof and REL-2, avoiding ambiguity with recoverable local observation
 failures. No independent qualification requirement is relaxed. Monitor regressions: **14 passed**; Markdown fences
 and all **22 local targets/anchors** across the affected documents passed, as did `git diff --check`.
+
+
+## Final integration qualification
+
+The approved recovery amendment is `e28ab0274`. Reviewed commits are preserved. Two subsequent additive master
+merges refreshed integration evidence: `43f459a8` incorporates the #1033 plan at `be172be5`; `110ca4b83` incorporates
+RawData R1 at `9fb47699`. The release-tooling diff is unchanged by that runtime integration; both changelog entries
+were preserved without conflicts. No rebasing, policy redesign or release action was performed.
+
+Hosted runs `46247962044` (e28) and `46253529973` (43f) passed build, annotation, JUnit, compatibility, landing and
+authentic SonarCloud gates, but their final qualification correctly **failed** because live master differed from the
+pinned PR base. Those runs are not passing qualification evidence. A current-base final-head hosted proof is required.
+
+Full local root `check` at clean committed `110ca4b83` **passed in 19m 17s**, 141 tasks (24 executed, 117 up-to-date).
+The complete plugin report has **726 tests, zero failures/errors/skips**, including **9 workflow-contract tests** and
+the embedded **14 monitor regressions**. Compiler Groovy 3/4/5 and the other completed checks retain their valid
+unchanged inputs from the preceding invocation; remaining checks completed in the successful retry.
+The preceding invocation failed after the Gradle 8.14.4 installation used by TestKit disappeared from its ordinary
+wrapper-cache path: one missing compiler class, followed by 201 connection failures. The path was confirmed absent;
+disk space remained available. The unchanged committed wrapper restored that exact installation with `--version`,
+and the retry used `--no-daemon` without stopping unrelated daemons, deleting caches or changing source/tests.
+Logs: `/private/tmp/rel-poll-rawdata-integration-check.log` and
+`/private/tmp/rel-poll-rawdata-integration-check-restored.log`. This environment incident concerns ordinary build/TestKit
+qualification; the local availability monitor still uses only its private isolated distribution state.
+
+The final evidence-only follow-up changes no executable behavior. Final-head hosted CI and authentic SonarCloud must
+still pass before the user-authorized merge. Record the final live results and merge identity in the PR conversation
+after qualification and merge.
