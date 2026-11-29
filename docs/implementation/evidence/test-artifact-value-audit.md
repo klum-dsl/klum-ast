@@ -11,11 +11,12 @@ There is **no high-confidence broad test-removal candidate**. The largest recurr
 three independent Groovy lanes, compiler/runtime/JSON-Schema agreement, and source-free or published-consumer
 contracts. Reducing it solely because fixtures look similar would remove meaningful evidence.
 
-One immediate correction is already independently owned by [PR #1146](https://github.com/klum-dsl/klum-ast/pull/1146):
-its `KeyedProducerCharacterizationTest` is research evidence for #1033 K0, not final feature coverage. The PR must
-retain the immutable characterization commit in history, remove that test from its final diff, and preserve concise
-findings in the #1033 plan. That is an evidence-retention decision, not a precedent for deleting delivered
-regressions called “characterization”.
+One immediate correction was delivered by [PR #1146](https://github.com/klum-dsl/klum-ast/pull/1146), merged at
+`be172be5b1396b3ccca3302a13bfd57e10092df9`: its `KeyedProducerCharacterizationTest` is research evidence for #1033
+K0, not final feature coverage. The immutable characterization commit
+`d67e99d20015e4756ecab75520ae8117ceefc50a` remains recoverable in reviewed history; the final tree records concise
+findings in the #1033 plan without retaining the 25-case matrix. That is an evidence-retention decision, not a
+precedent for deleting delivered regressions called “characterization”.
 
 The practical near-term opportunities are small and separately reviewable:
 
@@ -63,11 +64,99 @@ but a raw three-lane count does not measure redundant coverage.
 captures an isolated source archive and rebuilds from `isolatedPublicationProject`; #895's later delivery established
 that correction. The test remains a distinct published-consumer contract, not an open consolidation candidate.
 
+## Cost-driven follow-up
+
+This follow-up used the retained local #1033 K0 qualification XML, associated with immutable evidence commit
+`d67e99d20015e4756ecab75520ae8117ceefc50a`, systematically rather than selecting recognizable test names. At audit
+time it was available at `/private/tmp/klum-1033-k0/klum-ast/build/test-results/{test,groovy4Tests,groovy5Tests}`:
+228 class reports in each lane, 684 reports and 10,703 recorded test cases in total. A temporary XML aggregation script
+summed the JUnit `testsuite` times. This is **not wall-clock time**: Gradle tasks, lanes, subprocesses, and nested
+builds may overlap, and XML time can include work below a test case. It is a ranked source of where recurring work is
+recorded, not a saving estimate or a basis for removing a lane.
+
+| Lane | Recorded cases | Summed JUnit class time |
+| --- | ---: | ---: |
+| Groovy 3 | 3,565 | 296.486 s |
+| Groovy 4 | 3,569 | 346.669 s |
+| Groovy 5 | 3,569 | 348.580 s |
+| **All reports** | **10,703** | **991.735 s** |
+
+The 20 highest cumulative classes account for 57.04% of that summed time; the top one, three, five, ten, and fifteen
+account for 21.03%, 30.29%, 35.25%, 45.21%, and 51.56% respectively. The highest observed G4/G5 rows include
+named-module and consumer processes; this does not make the G3 baseline or either compatibility lane redundant.
+
+| Rank | Test class | G3 / G4 / G5 seconds | Total seconds (share) | Why the work is present |
+| ---: | --- | ---: | ---: | --- |
+| 1 | `LifecycleParticipantConsumerTest` | 68.040 / 70.967 / 69.572 | 208.579 (21.03%) | Separately compiles domain, annotation, Schema, and Java/static/dynamic consumer artifacts. |
+| 2 | `JpmsPackageBoundaryTest` | 10.346 / 23.276 / 24.459 | 58.081 (5.86%) | Named-module fixture/JVM linkage, including a 9.920 s G4 and 10.761 s G5 consumer call. |
+| 3 | `RootRecipeConsumerTest` | 6.110 / 13.646 / 13.992 | 33.748 (3.40%) | Fresh JAR-only classpath and module-path consumers; individual module calls reach 6.3–7.45 s. |
+| 4 | `GeneratedDslSupportSpec` | 7.586 / 8.486 / 8.674 | 24.746 (2.50%) | Generated Builder/DSL contract. |
+| 5 | `GeneratedSchemaProvenanceConsumerTest` | 4.863 / 9.289 / 10.326 | 24.478 (2.47%) | Compiled Schema provenance through an external consumer. |
+| 6 | `RelationshipMetadataConsumerTest` | 4.082 / 8.777 / 9.053 | 21.912 (2.21%) | Metadata/JAR consumer contract. |
+| 7 | `SealedBuilderMutationTest` | 6.961 / 7.394 / 7.208 | 21.563 (2.17%) | Sealed-state mutation guards. |
+| 8 | `CopyCompositionCharacterizationTest` | 6.474 / 6.966 / 7.296 | 20.736 (2.09%) | Copy/claim/alias and strategy contract matrix. |
+| 9 | `CompiledBuilderSchemaTest` | 7.055 / 6.278 / 6.335 | 19.668 (1.98%) | Compiled contract behavior. |
+| 10 | `LiteralAlternativeMetadataTest` | 4.643 / 5.220 / 4.971 | 14.834 (1.50%) | Alternative metadata contract. |
+| 11 | `ScalarLinkCopyTest` | 4.465 / 4.542 / 4.842 | 13.849 (1.40%) | Link/copy semantics. |
+| 12 | `StructuredInputRuntimeTest` | 3.916 / 4.473 / 4.424 | 12.813 (1.29%) | Struct runtime boundary. |
+| 13 | `LifecycleParticipantContainerProbeTest` | 4.129 / 4.180 / 4.040 | 12.349 (1.25%) | Lifecycle-container behavior. |
+| 14 | `StructuredOwnedSequenceTest` | 3.767 / 4.471 / 4.047 | 12.285 (1.24%) | Owned sequence admission. |
+| 15 | `OverwriteStrategyTest` | 3.781 / 4.040 / 3.828 | 11.649 (1.17%) | Overwrite strategy semantics. |
+| 16 | `TransformSpec` | 3.657 / 3.856 / 3.765 | 11.278 (1.14%) | Transformation behavior. |
+| 17 | `AnnotationPropagationArtifactTest` | 1.973 / 4.526 / 4.773 | 11.272 (1.14%) | Artifact-propagation boundary. |
+| 18 | `StructuredKeyedSequenceTest` | 3.278 / 3.968 / 3.816 | 11.062 (1.12%) | Keyed sequence admission. |
+| 19 | `StructuredLiteralAlternativeTest` | 3.405 / 3.475 / 3.641 | 10.521 (1.06%) | Literal alternative admission. |
+| 20 | `SchemaReflectionTest` | 3.154 / 3.413 / 3.706 | 10.273 (1.04%) | Schema reflection. |
+
+The aggregate's main cost drivers are therefore the intended consumer, JAR, and JPMS dimensions. Source inspection of
+the consumer/artifact tests confirms real compiler, JAR, and JVM processes rather than equivalent in-process fixture
+work. It supports setup investigation, but not their removal. Plugin timing is less complete: a current retained
+`ReleaseCiWorkflowTest` report records 9 tests / 7.072 s, while a historical #1129 plugin snapshot records
+`StructuredScalarAlternativeConsumerTest` at 3 tests / 20.156 s. Those snapshots are different revisions and are not
+ranked together. No current hosted timing was available for this pass.
+
+### Feature evolution and semantic overlap
+
+Targeted current-source and history review found no credible semantic-removal candidate in the sampled feature
+families. Similar family names conceal materially different failure modes:
+
+- `BuilderFirstMigrationDocumentaryTest` exercises Builder/Factory runtime usage; `BuilderFirstMigrationScriptTest`
+  protects selective source rewriting, including comments, strings, method references, and non-target expressions.
+- `LifecycleParticipantPhaseTest` protects phase-specific ordering and late-created-child traversal; lifecycle type,
+  sealed-state, diagnostic, and consumer tests protect different boundaries.
+- `CopyCompositionCharacterizationTest` covers claim/alias/strategy combinations across Map, Template, Model, and
+  Builder donors. `CopyBuilderInputTest` and Template-copy tests cover staging input and Template recapture/LINK
+  identity instead; neither catches the same defect.
+- `CompiledBuilderSchemaReaderTest` checks exact generated contracts, missing enrichment and fresh-JVM
+  non-initialization; plugin consumers add packaged projection/JAR/JPMS evidence.
+- Structured-input/Jackson probes distinguish managed versus ordinary dispatch, schema/key/order, and tree paths.
+
+This sampled result does not prove that no historic overlap exists; it establishes that the high-risk evolved areas
+examined here need actual failure-mode comparison before any consolidation proposal.
+
+### Setup and artifact consolidation
+
+The strongest existing pattern is already delivered in `LifecycleParticipantConsumerTest`: its lane-local immutable
+`@Shared` domain archive is compiled once, copied to each scenario, and never shared across Groovy lanes or exposed to
+scenario-specific compilers. #895 measured 36 fewer subprocess launches per lane and focused-suite mean reductions of
+15.0% (G3), 6.5% (G4), and 10.3% (G5). Those are local focused measurements, not hosted-build savings.
+
+One bounded, lower-confidence setup candidate remains:
+
+| Candidate | Protected contract and current execution | Potential avoided work / constraint | Classification and minimal proof |
+| --- | --- | --- | --- |
+| `TemplateScopePublishedConsumerTest` and `KlumDslSourceMirrorsIntegrationTest` | Both publish five product modules via comparable temporary-repository/init-script sequences. The former proves isolated source capture, version/POM/BOM and real G3/G4/G5 consumers; the latter proves source-mirror/IDE/project integration. | A copied immutable publication repository or shared preparation could avoid duplicate publication preparation. Sharing mutable outputs, task ordering, or the source-capture control would mask the defect class. Expected saving is **unmeasured**; regression risk is a false pass from shared mutable publication state or source-capture ordering. | **Investigate further.** A narrow tracer must retain independent physical copies, re-demonstrate the original active-root/source-revision failure, and preserve each consumer contract before any consolidation. |
+| `KlumJsonSchemaGenerationTest` | Many distinct `@TempDir` producer/consumer fixtures and `GradleRunner` executions protect flag, naming, pattern, composition, presence, failure, up-to-date, cache, and mutation behavior. | A source-template/archive copy might reduce file creation, but cannot safely reuse projects or generated outputs and is unlikely to remove the Gradle work. | **Retain current structure; low-priority hypothesis only** until comparable JUnit timing proves it dominates. |
+
+No reusable cross-lane artifact cache, shared mutable Builder/Model fixture, or source-level substitute for binary/JPMS
+qualification is proposed. The #895 result is a local model for immutable, lane-local preparation reuse—not a generic
+caching mandate.
+
 ## Candidate decisions
 
 | Candidate | Current purpose and evidence | Classification | Confidence / minimal next verification |
 | --- | --- | --- | --- |
-| #1033 K0 `KeyedProducerCharacterizationTest` in PR #1146, commit `d67e99d20015e4756ecab75520ae8117ceefc50a` | 25-case ordinary keyed-producer research established overlay identity, pre-return failure survivorship, reachable callbacks, and late-validation distinctions before the feature exists. | **Archive as research evidence** after PR #1146's additive documentation rework. | High. Preserve the immutable commit and original G3/G4/G5 proof; identify any unprotected accepted feature regression for K1/K2 rather than keeping the entire matrix. |
+| #1033 K0 `KeyedProducerCharacterizationTest`, immutable commit `d67e99d20015e4756ecab75520ae8117ceefc50a` | 25-case ordinary keyed-producer research established overlay identity, pre-return failure survivorship, reachable callbacks, and late-validation distinctions before the feature exists. PR #1146 merged the additive documentation rework at `be172be5b1396b3ccca3302a13bfd57e10092df9`. | **Archived as research evidence.** | High. The original G3/G4/G5 proof and commit remain recoverable. K1/K2 retain only feature-specific compiler/binary authority, Struct parity, failed replacement, and attachment/key/session guards; no standalone ordinary-construction regression was identified. |
 | `docs/implementation/evidence/issue-829/probes/RootRecipeCharacterizationTest.groovy` and `issue-890/probes/*` | Evidence-tree probes, outside Gradle test source sets and absent from the dry-run task graph. | **Retain as research evidence**. | High for non-recurring status; no cleanup needed. Keep only while linked evidence/reproduction instructions remain useful; do not move into `src/test` without a supported regression purpose. |
 | `StructuredDerivedMapCharacterizationTest` (#1028) | Its name reflects its origin, but current evidence says it covers delivered Struct admission, order/replacement, failures, Templates, inheritance, corruption controls, and the linked documentary example. | **Retain**. | High. Removing or flattening it would lose admitted behavior and a documentary link. |
 | `CopyCompositionCharacterizationTest` (#856) | 45 cases cover accepted copy/claim/alias/LINK/OPTIONAL_LINK contract combinations; #856 evidence maps it to delivered acceptance plus a separate documentary consumer. | **Retain**. | High. Similar-looking copy cases are lifecycle/ownership/claim dimensions, not a duplicate matrix. |
@@ -85,7 +174,7 @@ This is the evidence needed to make the above limited dispositions reviewable, n
 
 | Candidate | Origin and actual consumption | Overlap, cost, and loss risk |
 | --- | --- | --- |
-| #1033 K0 | Created by `d67e99d2` as an ordinary-construction gate before any compact-producer delivery. It is a normal `klum-ast` test only on PR #1146's branch, where it ran as 25 cases in each G3/G4/G5 lane. | No delivered keyed-producer regression can replace it yet. Its matrix cost is temporary; retaining only the immutable commit/evidence risks no supported runtime regression, while deleting the commit would lose the accepted overlay/failure basis. |
+| #1033 K0 | Created by `d67e99d2` as an ordinary-construction gate before any compact-producer delivery. It ran as 25 cases in each G3/G4/G5 lane, then PR #1146 removed it from the final source tree while retaining its immutable evidence commit. | The temporary matrix now has no recurring execution cost. Its results inform K1/K2, whose feature-specific regressions will protect the accepted compact-producer contract when implementation begins. |
 | #829/#890 evidence probes | Added as issue-specific source/research artifacts under `docs/implementation/evidence`; dry-run task discovery has no source-set or task input path for them. | No runtime overlap claim is needed because they have no recurring execution cost. Removing their linked reproduction source would risk losing decision provenance; archive only once the linked evidence no longer needs it. |
 | Derived Map | `b9a2edd2` began the #1028 characterization; later #1028 delivery made the class an ordinary `klum-ast` G3/G4/G5 contract, including the documentary path. | The separate binary consumer covers JAR-only inheritance, not the same order/mapping/failure paths. The retained G3 XML has 35 cases; no isolated current timing was measured. Removing it risks unprotected admitted Struct behavior. |
 | Copy composition | #856's `0fd554da` characterization became delivered copy/claim coverage in later #856 evidence; it is an ordinary `klum-ast` G3/G4/G5 source test. | The documentary consumer is only a happy path, not a replacement for alias/claim/partial-copy cases. The retained G3 XML shows 45 cases/6.474 seconds; loss risk is high for ownership and mutation guarantees. |
@@ -111,9 +200,11 @@ This is the evidence needed to make the above limited dispositions reviewable, n
 
 ## Recommended next actions
 
-1. Let #1146 complete its already-authorized research-to-documentation rework. K1/K2 should select only the accepted
-   keyed-producer regressions not already covered by converter, ownership, and lifecycle tests.
-2. Open no bulk cleanup. At most, take one superseded `@Ignore` expectation with a proven neighboring rejection as a small review
+1. Keep #1146's completed research-to-documentation result as the model for separating evidence from delivery, without
+   treating its one-off matrix as an invitation to remove delivered regressions. K1/K2 should select only their accepted
+   keyed-producer contracts not already covered by converter, ownership, and lifecycle tests.
+2. Open no bulk cleanup. At most, take the bounded publication-preparation tracer above, or one superseded `@Ignore`
+   expectation with a proven neighboring rejection, as a small review
    candidate; verify the original historical failure before removal.
    Keep #406's pending feature outside that review until #406 resolves.
 3. Use naturally occurring CI artifacts and #1127's implementation work for later topology/cost measurement. The
@@ -125,7 +216,10 @@ This is the evidence needed to make the above limited dispositions reviewable, n
 Read sources: Gradle settings and multi-Groovy/Jacoco conventions; root and PR CI workflows; module build files;
 current test and fixture sources; #1028, #856, #867, #895, #932, #959, #1127, and #1129 evidence; selective file
 history; and retained K0 JUnit XML. `./gradlew check --dry-run` succeeded with Java 17 and recorded the task graph.
-No full build, test execution, hosted sampling run, issue mutation, or test deletion was performed.
+The follow-up used a disposable Python `xml.etree.ElementTree` aggregation over the three retained K0 XML directories;
+it was not committed as profiling infrastructure. Plugin timing was only available from unrelated retained snapshots,
+so it is named as a limitation rather than extrapolated to the compiler revision. No full build, test execution,
+hosted sampling run, issue mutation, or test deletion was performed.
 
 This is a prioritized decision aid, not a permanent inventory or a test-count-reduction plan. Any implementation must
 be a small PR that names the retained contract, the replaced coverage (if any), independent dimensions preserved, and
