@@ -51,6 +51,39 @@ It uses the same complete-diff classifier and CommonMark/link checker as the pro
 product tasks or an ad hoc validation script. It checks committed HEAD, not uncommitted edits, and supplies local source
 validation only. Changes outside its architecture allowlist use their applicable documentation/product checks.
 
+## Evidence roles and durable coverage
+
+Executable evidence is not automatically a permanent regression test. State the role of a new test, fixture, generated
+output, reproduction project or supporting script before adding it to normal qualification:
+
+| Role | Durable result |
+|---|---|
+| Research or characterization | Establishes current behavior, feasibility or an architectural assumption. It may be temporary; retain concise findings, a reproducible command, exact revision and evidence reference when the executable is removed. |
+| Tracer bullet | Establishes that a proposed implementation direction is viable. Keep it only when it becomes the clearest protection for an accepted contract. |
+| Regression | Protects a supported behavior or meaningful historical failure mode that otherwise lacks equivalent coverage. |
+| Artifact or compatibility qualification | Establishes a distinct source/binary, consumer, runtime or packaging property that ordinary source tests cannot show. |
+| Documentary test | Provides a maintained executable example of supported user-facing usage, with the issue and user documentation links required below. |
+
+Promote exploratory evidence to recurring coverage only when it protects a concrete supported contract or failure mode not
+already protected at the same meaningful execution dimension. Conversely, retain a permanent test, fixture or artifact
+only while that purpose is concrete. Adding, consolidating, archiving as research evidence, replacing or removing it all
+need the same evidence: the protected behavior, original failure where relevant, actual execution/consumption path,
+overlapping coverage and the minimal check that would demonstrate safety. Keep immutable revisions and qualification
+records recoverable when they are the durable research result; do not freeze incidental implementation details or an
+exhaustive exploratory input matrix merely because it was useful during investigation.
+
+There is no test-count-reduction target. Age, expense, rarity or superficial similarity alone do not justify removal.
+Preserve meaningful negative controls, historical defect reproductions and compatibility guarantees. Similar-looking
+coverage can remain intentionally independent when it establishes a different property, including Groovy 3/4/5 lanes,
+Java/static/dynamic Groovy consumers, classpath versus JPMS, source versus separately compiled binaries,
+compiler/runtime/schema agreement, or lifecycle, ownership, attribution and mutation behavior. Consolidate shared setup,
+fixture construction, packaging or assertions only when the distinct guarantees remain demonstrable. Recurring execution,
+compilation, publication, memory and maintenance cost are decision evidence, not a substitute for the protected contract.
+
+This is the KlumAST application of the portable engineering principle being coordinated through
+[engineering-baseline issue #2](https://github.com/blackbuild/engineering-baseline/issues/2). Repository-specific lane,
+coverage and qualification rules remain here and in [ADR 0035](../adr/0035-proportionate-pr-qualification.md).
+
 ## Test lanes
 
 | Gradle task | Groovy generation | Use |
