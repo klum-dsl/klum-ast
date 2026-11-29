@@ -367,7 +367,7 @@ For a final use `--stage final --version <X.Y.Z>` with its own exact SHA and rec
 through `JAVA_HOME` before starting. Before any registry attempt, the command checks Node.js 20+,
 macOS/Linux, Git, tar and Bash, and checks the effective Java executable's VM properties plus its
 `javac` executable for JDK 17. It pins that verified Java home for all isolated wrapper/consumer processes.
-Diagnostics are retained in `preflight.log`; prerequisite failure is recorded as `local-preflight`,
+`preflight.log` indexes the retained per-command `preflight-*.log` diagnostics; prerequisite failure is recorded as `local-preflight`,
 and a wrapper bootstrap failure as `toolchain-preparation`, with no Maven availability attempt charged.
 The command rejects mismatched identities, a dirty or different
 checkout, an existing output directory, nonpositive/nonfinite bounds, timeouts over two hours and

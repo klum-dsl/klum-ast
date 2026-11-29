@@ -77,8 +77,10 @@ creation of the exact annotated tag and matching GitHub release; a manually disp
 validates that record before its credential-free proof and protected documentation promotion; then independent external-consumer validation against that normal public surface.
 REL-1 ends after publication without public polling or an idle runner. Its truthful state is
 `published; public availability proof pending`, not a completed release. The local command binds the exact version,
-stage and source SHA to that publication receipt, uses fresh caches and public-only consumer fixtures, and retains
-both channels' evidence. The Portal check is isolated from Maven Central; the Maven polling has an explicit finite
+stage and source SHA to that publication receipt, uses fresh dependency-resolution state and public-only consumer
+fixtures, and retains both channels' evidence. Only the exact committed wrapper distribution is prepared once
+inside the disposable workspace and shared across attempts; no user cache or dependency state is reused. Local
+prerequisite checks, source export and wrapper preparation count toward the same bounded execution deadline. The Portal check is isolated from Maven Central; the Maven polling has an explicit finite
 wall-clock timeout and interval, including consumer execution. Timeout/failure burns the published version and blocks
 record creation. This monitor has no credentials, GitHub write, tag/release or publication authority. REL-2 remains
 an independent exact-source-line clean public proof and protected Pages promotion gate. The maintainer

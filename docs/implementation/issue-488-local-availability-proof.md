@@ -147,3 +147,56 @@ Independent review of `711ef1855458562d4aa319482a5df12226c1ff39`:
   commands through the existing asynchronous process-group runner. No new error classifier is added. A
   SIGTERM-ignoring Java prerequisite is forcibly bounded without entering registry resolution.
 - Updated monitor suite: **14 passing tests**. This is an additive review fix; earlier reviewed commits are retained.
+
+## Remediation qualification and disposition
+
+Independent Standards and Specification re-reviews of `41ee6b51bdf088f22541b8eb1d57a8e6f3824390` report no
+remaining findings. The synchronous SIGTERM timeout P2 is addressed; all external probes/source preparation now
+use the same bounded asynchronous process-group runner. See the primary [Node child-process timeout contract](https://nodejs.org/api/child_process.html#child_processspawnsynccommand-args-options).
+The Specification reviewer also checked the proposed recovery boundaries, without granting policy authority.
+
+- Final monitor suite: **14 passed**. Focused workflow contract: **9 passed**; renderer passed together in **22s**
+  (42 tasks). Log: `/private/tmp/rel-poll-remediation-focused-final.log`.
+- Full root `check` at clean committed `41ee6b51b`: **passed in 15m 24s**, 141 tasks (36 executed, 105 up-to-date),
+  including the complete plugin suite and Groovy 3/4/5 qualification. Unchanged completed work from earlier local
+  execution was reused by Gradle's ordinary task inputs, without reducing the root-check contract.
+- Protected release workflows, root release tasks, exact wrapper and all consumer fixtures remain unchanged
+  by the remediation. Existing real offline Gradle cancellation evidence is retained without repetition.
+
+One invalidated local run was cancelled: I edited a runbook line after its clean-head configuration. Nebula then
+made the nested fixture publisher produce `4.3.0-dev.87.uncommitted+codex.rel.poll.41ee6b5`, while its parent expected
+`4.3.0-dev.87+codex.rel.poll.41ee6b5`. Source-mirror fixture resolution failed accordingly. The exact requested and
+produced coordinates were inspected. Restoring clean committed `41ee6b51b` fixed the version-state discrepancy;
+the stable rerun kept the working tree unchanged. The invalidated run is not passing evidence and led to no
+production-code or test-standard workaround. Logs are retained separately as
+`/private/tmp/rel-poll-remediation-check.log` and `/private/tmp/rel-poll-remediation-check-stable.log`.
+
+### Pending recovery decision — proposal only
+
+The original approved scope explicitly said timeout/failure burns the published version. ADR 0012 adopted that
+rule. This was an explicit decision, not merely an inferred property of the old hosted polling loop. The conflict
+was reported to Hive before any normative policy change. Two concrete alternatives remain:
+
+- **A:** retain the current strict rule.
+- **B (proposed):** preserve burns for partial/inconsistent/invalid publication and confirmed published-product
+  identity mismatch or incompatibility. Local invocation/prerequisite/toolchain failure alone does not establish
+  bad publication. An authorized proof operator may recover from process/host/temporary-connectivity failure by
+  a documented read-only restart using the identical successful REL-1 receipt, stage, version and full source SHA.
+  Preserve every prior output/log and use a new output directory with fresh public-resolution state. Once the
+  initial identity-bound record is written, its `deadlineAt` governs, including prerequisite/checkout failures;
+  argument/receipt rejection before a record creates no new window and erases no earlier window. A restart must
+  fit within the original remaining window. Expired, exhausted or unprovable windows require explicit
+  maintainer/Hive disposition: reject the version, or authorize a specified additional bounded read-only window.
+  Record the reason, authorization/window and old/new evidence paths in the release audit. No observation retry
+  authorizes registry repair, republishing, artifact replacement or release-identity changes. Tag/release creation
+  remains blocked without complete successful proof inside its authorized window. REL-2/Pages and independent
+  external-consumer qualification remain unchanged. This is a manual documented restart, not a resume engine,
+  scheduler or retry-ledger service.
+
+**Disposition:** decision pending. No normative recovery relaxation is implemented or authorized by this
+proposal. ADR 0012 and the runbook retain the accepted strict rule until explicit maintainer/Hive disposition.
+The technical fixes can be reviewed independently; the recovery finding remains open.
+
+Both reviewers also checked the final documentation-only tail: no Standards or Specification findings.
+Markdown fences and all 18 local targets/anchors across the affected runbook, ADR, plan and evidence passed;
+CJS syntax and `git diff --check` passed. The final prose tail does not change executable behavior.
