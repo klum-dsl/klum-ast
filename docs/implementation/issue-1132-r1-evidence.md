@@ -270,3 +270,34 @@ changes no production or executable test source and requires only the documentat
 still equals the integrated base `bb8f9f2f3455739bb14099fdda0b9fbaf4efdda1`. CLI delivery is authorized; the connected
 GitHub App channel is unused. Final-head hosted CI/authentic Sonar are separately inspected and reported in the PR
 follow-up and Hive handoff; this local result does not substitute for them. No merge or issue/release mutation is made.
+
+
+### Authentic Sonar inspection and localized test follow-up
+
+After local qualification, master advanced through documentation-only PR #1146 to
+`be172be5b1396b3ccca3302a13bfd57e10092df9`. The issue-branch refresh preserved reviewed history at
+`ecba7dcf35cf3da2a6894db47b3a17f56e9bb244`. Its only differences from the full-tested source were this evidence record
+and `docs/implementation/issue-1033-keyed-map-compact-producers.md`; integrated CommonMark/link/diff checks passed.
+The stale-base run 46240247255 was canceled and supplies no final-head qualification.
+
+Fresh hosted run [46242385727](https://github.com/klum-dsl/klum-ast/actions/runs/46242385727) passed at that integrated
+revision, including the full product build, annotation-artifact compatibility and trusted Sonar checks. The authentic
+SonarQube Cloud App check also passed on that exact head. Direct Sonar APIs reported gate OK, A ratings, 90.1% new-code
+coverage, 0% duplication and 100% reviewed hotspots. However, the issue list still contained one new maintainability
+finding tolerated by the green gate: `groovydre:S1121`, key `AaImsRByXWQgD9NALOEd`, on the test-local declaration
+`def sealed = FactoryHelper.createBuilder(...)` in RawDataFieldAssignmentTest.
+
+The follow-up renames only that local identifier and its references to `sealedBuilder`. Assertions, lifecycle expectations,
+production behavior and all existing justified suppressions remain unchanged; no new suppression is added. Independent
+Standards and Specification reviewers checked this final localized diff and reported no findings.
+
+Validation for this localized test repair: full core Groovy-3 suite plus focused Groovy-4/5 field cases passed, followed
+by `:klum-ast:licenseTest :klum-ast:verifyTestLaneIsolation`. Lane isolation also executed the complete core compatibility
+lanes. Final core results are **3588 / 3592 / 3592 tests**, **zero failures/errors**, with the same **16 / 15 / 15 existing
+skips**. All 48 RawData cases pass without skips in every lane. Logs are
+`/private/tmp/klum-1132-refine-sonar-test-check.log` and `/private/tmp/klum-1132-refine-sonar-static.log`.
+Documentation/diff checks are repeated after committing this record. Root product suites, the schema oracle and the
+mixed-artifact matrix are not repeated locally for an identifier-only test repair; their inputs and semantic assumptions
+are unchanged. Fresh complete hosted qualification and authentic issue inspection are still required on the follow-up
+head and are reported in the consolidated review response and Hive handoff. No prior green result is relabeled as proof
+for that new head.

@@ -178,22 +178,22 @@ class RawDataFieldAssignmentTest extends AbstractDSLSpec {
 
         when:
         service.Create.With {
-            def sealed = FactoryHelper.createBuilder(service, null)
-            sealed.sealTo(completed)
-            def before = sealed.getInstanceAttribute('configuration')
+            def sealedBuilder = FactoryHelper.createBuilder(service, null)
+            sealedBuilder.sealTo(completed)
+            def before = sealedBuilder.getInstanceAttribute('configuration')
             def events = new ArrayList(service.events)
             try {
-                sealed.applyStruct([external: [:]], 'sealed.json')
+                sealedBuilder.applyStruct([external: [:]], 'sealed.json')
             } catch (KlumModelException invalid) {
                 rawFailure = invalid
             }
-            assert sealed.getInstanceAttribute('configuration').is(before)
+            assert sealedBuilder.getInstanceAttribute('configuration').is(before)
             try {
-                sealed.setConfiguration([:])
+                sealedBuilder.setConfiguration([:])
             } catch (KlumModelException invalid) {
                 ordinaryFailure = invalid
             }
-            assert sealed.getInstanceAttribute('configuration').is(before)
+            assert sealedBuilder.getInstanceAttribute('configuration').is(before)
             assert service.events == events
         }
 
