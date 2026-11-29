@@ -14,7 +14,7 @@ Use `@Struct.RawData` for an external configuration subtree on an exact `Map<Str
 one-payload `@Builder.Method` with that exact parameter type. The marker also composes through domain annotations.
 `@Builder.Method` remains the Builder-projection decision; this payload needs no `@Struct.Operation`.
 
-(See: `RawDataTest#'carries an external configuration tree through one explicit operation'`.)
+(See: [`RawDataDocumentaryTest#'carries an external configuration tree through one explicit operation'`](../../klum-ast/src/test/groovy/com/blackbuild/klum/ast/runtime/internal/RawDataDocumentaryTest.groovy).)
 
 ```groovy
 import com.blackbuild.klum.ast.Builder

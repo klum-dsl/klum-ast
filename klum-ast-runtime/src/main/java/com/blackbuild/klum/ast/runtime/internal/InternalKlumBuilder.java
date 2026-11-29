@@ -452,6 +452,11 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
     }
 
     public void setInstanceAttribute(String name, Object value) {
+        $setInstanceAttribute(name, value);
+    }
+
+    /** Shared property writer; generated Builders retain a final bridge independent of authored helper names. */
+    protected void $setInstanceAttribute(String name, Object value) {
         assertMutable();
         Field schemaField = DslHelper.getField(modelType, name).orElse(null);
         Object normalized = schemaField != null ? normalizeForField(schemaField, value) : value;

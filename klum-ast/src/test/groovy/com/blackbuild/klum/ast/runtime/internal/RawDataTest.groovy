@@ -33,8 +33,6 @@ import groovyjarjarasm.asm.MethodVisitor
 import groovyjarjarasm.asm.Opcodes
 import org.codehaus.groovy.control.MultipleCompilationErrorsException
 import spock.lang.Issue
-import spock.lang.Tag
-import spock.lang.See
 
 @Issue('1132')
 class RawDataTest extends AbstractDSLSpec {
@@ -70,26 +68,6 @@ class RawDataTest extends AbstractDSLSpec {
     }
 
     def cleanup() { artifacts?.close() }
-
-    @Tag('documentary')
-    @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#bounded-raw-data')
-    def 'carries an external configuration tree through one explicit operation'() {
-        given:
-        def service = schema()
-        def data = ['server.port': '8080', enabled: false, retry: 0,
-                    nested: [values: [null, [:], [], 42G, 1.25G]]]
-
-        when:
-        def model = service.Create.FromStruct([configuration: data, settings: data])
-
-        then:
-        model.configuration == data
-        model.received == data
-        model.configuration.retry.getClass() == BigInteger
-        model.configuration.nested.values[4].getClass() == BigDecimal
-        model.configuration.keySet().toList() == data.keySet().toList()
-        service.events == ['settings']
-    }
 
     def 'empty supplied Map replaces initializer and method invokes once; omission preserves it: #marker'() {
         given:
@@ -128,6 +106,51 @@ class RawDataTest extends AbstractDSLSpec {
         model.configuration['a.b'].list == [false, null]
         !model.configuration['a.b'].is(model.configuration['$ref'])
         !model.configuration['a.b'].list.is(model.configuration['$ref'].list)
+    }
+
+    def 'copies realistic alternating nesting without retaining source containers'() {
+        given:
+        def service = schema()
+        def tree = [leaf: 'value']
+        64.times { tree = [children: [tree]] }
+        def source = tree
+
+        when:
+        def copied
+        service.Create.With {
+            delegate.applyStruct([configuration: tree])
+            copied = delegate.getInstanceAttribute('configuration')
+        }
+
+        then:
+        64.times {
+            assert copied.getClass() == LinkedHashMap
+            assert copied.children.getClass() == ArrayList
+            assert !copied.is(source)
+            assert !copied.children.is(source.children)
+            copied = copied.children[0]
+            source = source.children[0]
+        }
+        copied == [leaf: 'value']
+    }
+
+    def 'traverses a sequential List by iteration rather than indexed access'() {
+        given:
+        def service = schema()
+        def sequential = new LinkedList<Object>() {
+            @Override Object get(int index) { throw new AssertionError('indexed access to sequential List') }
+        }
+        1000.times { sequential.add([value: it]) }
+
+        when:
+        def copied = service.Create.FromStruct([configuration: [rows: sequential]]).configuration.rows
+
+        then:
+        copied.getClass() == ArrayList
+        copied.size() == 1000
+        copied.first() == [value: 0G]
+        copied.last() == [value: 999G]
+        !copied.first().is(sequential.peekFirst())
     }
 
     def 'canonicalizes only exact supported finite numeric representations'() {

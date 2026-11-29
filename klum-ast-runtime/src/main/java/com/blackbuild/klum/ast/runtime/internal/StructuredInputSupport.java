@@ -42,18 +42,14 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /** Implementation bridge in the existing non-exported internal package. No metadata leaves this class. */
 public final class StructuredInputSupport {
@@ -352,7 +348,7 @@ public final class StructuredInputSupport {
                     Object copied = value(entry, entry.payload(), input, path).materialize();
                     Invocation invocation = new Invocation(source, path, entry, null);
                     invocation.recordInvocation(builder);
-                    builder.setInstanceAttribute(invocation.fieldName(), copied);
+                    builder.$setInstanceAttribute(invocation.fieldName(), copied);
                 }
                 case OWNED_OBJECT -> {
                     if (!(input instanceof Map)) throw bad(entry, path, "domain Map for " + entry.payload().type().getName(), input, null);
@@ -549,58 +545,34 @@ public final class StructuredInputSupport {
             };
         }
 
-        private record RawStep(Object input, String path, Consumer<Object> accept, boolean exit) { }
-
-        /** Explicit stack keeps caller depth out of the JVM call stack; ancestry rejects cycles, never aliases. */
         private Object rawData(Entry entry, Object input, String path) {
             if (!(input instanceof Map<?, ?>)) throw bad(entry, path, "RawData root Map with String keys", input, null);
-            Object[] result = new Object[1];
-            Deque<RawStep> work = new ArrayDeque<>();
-            List<Object> entered = new ArrayList<>();
-            work.push(new RawStep(input, path, value -> result[0] = value, false));
-            try {
-                while (!work.isEmpty()) {
-                    RawStep step = work.pop();
-                    Object current = step.input();
-                    if (step.exit()) {
-                        visiting.remove(current);
-                        continue;
-                    }
-                    if (current instanceof Map<?, ?> || current instanceof List<?>) {
-                        enter(current, step.path(), entry.contract(), entry.externalName());
-                        entered.add(current);
-                        work.push(new RawStep(current, step.path(), null, true));
-                        copyRawContainer(entry, step, work);
-                    } else {
-                        step.accept().accept(rawLeaf(entry, current, step.path()));
-                    }
-                }
-                return result[0];
-            } finally { entered.forEach(visiting::remove); }
+            return rawValue(entry, input, path);
         }
 
-        private void copyRawContainer(Entry entry, RawStep step, Deque<RawStep> work) {
-            if (step.input() instanceof Map<?, ?> map) {
-                Map<String, Object> copy = new LinkedHashMap<>();
-                step.accept().accept(copy);
-                List<RawStep> children = new ArrayList<>();
-                for (Map.Entry<?, ?> item : map.entrySet()) {
-                    if (!(item.getKey() instanceof String key)) {
-                        throw bad(entry, step.path(), "String RawData key", item.getKey(), null);
-                    }
-                    children.add(new RawStep(item.getValue(), pointer(step.path(), key), value -> copy.put(key, value), false));
+        private Object rawValue(Entry entry, Object input, String path) {
+            if (!(input instanceof Map<?, ?> || input instanceof List<?>)) return rawLeaf(entry, input, path);
+            enter(input, path, entry.contract(), entry.externalName());
+            try {
+                if (input instanceof Map<?, ?> map) return rawMap(entry, map, path);
+                List<Object> copy = new ArrayList<>();
+                int index = 0;
+                for (Object item : (List<?>) input) {
+                    copy.add(rawValue(entry, item, pointer(path, Integer.toString(index++))));
                 }
-                for (int index = children.size() - 1; index >= 0; index--) work.push(children.get(index));
-            } else {
-                List<?> list = (List<?>) step.input();
-                List<Object> copy = new ArrayList<>(Collections.nCopies(list.size(), null));
-                step.accept().accept(copy);
-                for (int index = list.size() - 1; index >= 0; index--) {
-                    int position = index;
-                    work.push(new RawStep(list.get(index), pointer(step.path(), Integer.toString(index)),
-                            value -> copy.set(position, value), false));
+                return copy;
+            } finally { visiting.remove(input); }
+        }
+
+        private Map<String, Object> rawMap(Entry entry, Map<?, ?> input, String path) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> item : input.entrySet()) {
+                if (!(item.getKey() instanceof String key)) {
+                    throw bad(entry, path, "String RawData key", item.getKey(), null);
                 }
+                copy.put(key, rawValue(entry, item.getValue(), pointer(path, key)));
             }
+            return copy;
         }
 
         // RawData requires the exact represented binary value; valueOf would substitute a rounded decimal spelling.
