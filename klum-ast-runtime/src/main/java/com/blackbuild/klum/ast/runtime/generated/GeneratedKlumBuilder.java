@@ -72,8 +72,9 @@ public abstract class GeneratedKlumBuilder<M> extends InternalKlumBuilder<M> {
     }
 
     /** Direct property assignment retains ordinary normalization and mutation guards. */
+    @Override
     protected final void $setInstanceAttribute(String name, Object value) {
-        super.setInstanceAttribute(name, value);
+        super.$setInstanceAttribute(name, value);
     }
 
     protected final <T> T $setSingleField(String fieldOrMethodName, T value) {

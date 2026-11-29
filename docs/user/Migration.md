@@ -1034,3 +1034,10 @@ Recompile and package root, inherited and participating owned Schemas with match
 The shared [metadata protocol](#structured-input-metadata-protocol) requires explicitly retained field policies and numeric
 facts. Older or incomplete contracts are rejected; no mixed-version fallback remains. See the
 [field policy example and limits](Json-Schema.md#field-constraint-projection).
+
+## Bounded raw-data opt-in
+
+[RawData structured payloads](Structured-Input.md#bounded-raw-data) require matched annotations, compiler, runtime and
+schema-generator plugin artifacts, plus recompiled participating Schema hierarchies. The minimal #1132 R1 vertical adds
+explicit whole-value Map replacement; unmarked `Map<String, Object>` and ordinary Builder Map population retain their
+existing behavior. R2/R3 broader boundary and packaging/adopter qualification remains pending.

@@ -74,6 +74,8 @@ public final class GeneratedInput {
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.METHOD)
     public @interface Field {
+        /** Paired with a whole-value selection; absence retains the old typed grammar. */
+        boolean rawData() default false;
         /** Explicit completeness of the selected scalar, exact List/Set-element or String-keyed Map-value converter association (zero or one). */
         int converterCount() default -1;
         /** Explicit finite association count; stripping the association must fail closed. */
@@ -109,6 +111,8 @@ public final class GeneratedInput {
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.METHOD)
     public @interface Operation {
+        /** Paired with RAW_DATA_OPERATION; never inferred from Object signatures. */
+        boolean rawData() default false;
         /** Compiler-owned OPERATION, COMMAND, VIRTUAL_OBJECT or excluded LIFECYCLE role; must agree with the exact public signature. */
         String role();
         /** Original one-payload parameter facts. Unknown historical/unsupported facts retain count -1. */

@@ -344,6 +344,12 @@ public final class StructuredInputSupport {
                 return;
             }
             switch (entry.role()) {
+                case RAW_DATA_PROPERTY -> {
+                    Object copied = value(entry, entry.payload(), input, path).materialize();
+                    Invocation invocation = new Invocation(source, path, entry, null);
+                    invocation.recordInvocation(builder);
+                    builder.$setInstanceAttribute(invocation.fieldName(), copied);
+                }
                 case OWNED_OBJECT -> {
                     if (!(input instanceof Map)) throw bad(entry, path, "domain Map for " + entry.payload().type().getName(), input, null);
                     Domain child = domain(entry.payload().type(), input, path, directPosition(entry));
@@ -510,6 +516,7 @@ public final class StructuredInputSupport {
             if ((input instanceof Map || input instanceof List) && visiting.containsKey(input))
                 throw bad(entry, path, ACYCLIC_INPUT, input, null);
             return switch (payload.kind()) {
+                case RAW_DATA -> new Scalar(rawData(entry, input, path));
                 case SCALAR -> scalar(entry, payload.type(), input, path);
                 case ENUM -> enumValue(entry, payload.type(), input, path);
                 case LIST -> {
@@ -536,6 +543,51 @@ public final class StructuredInputSupport {
                 }
                 case NESTED_OBJECT, EMPTY_OBJECT -> throw bad(entry, path, "a compiler-recorded owned relationship", input, null);
             };
+        }
+
+        private Object rawData(Entry entry, Object input, String path) {
+            if (!(input instanceof Map<?, ?>)) throw bad(entry, path, "RawData root Map with String keys", input, null);
+            return rawValue(entry, input, path);
+        }
+
+        private Object rawValue(Entry entry, Object input, String path) {
+            if (!(input instanceof Map<?, ?> || input instanceof List<?>)) return rawLeaf(entry, input, path);
+            enter(input, path, entry.contract(), entry.externalName());
+            try {
+                if (input instanceof Map<?, ?> map) return rawMap(entry, map, path);
+                List<Object> copy = new ArrayList<>();
+                int index = 0;
+                for (Object item : (List<?>) input) {
+                    copy.add(rawValue(entry, item, pointer(path, Integer.toString(index++))));
+                }
+                return copy;
+            } finally { visiting.remove(input); }
+        }
+
+        private Map<String, Object> rawMap(Entry entry, Map<?, ?> input, String path) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> item : input.entrySet()) {
+                if (!(item.getKey() instanceof String key)) {
+                    throw bad(entry, path, "String RawData key", item.getKey(), null);
+                }
+                copy.put(key, rawValue(entry, item.getValue(), pointer(path, key)));
+            }
+            return copy;
+        }
+
+        // RawData requires the exact represented binary value; valueOf would substitute a rounded decimal spelling.
+        @SuppressWarnings("java:S2111")
+        private Object rawLeaf(Entry entry, Object input, String path) {
+            if (input == null || input instanceof String || input instanceof Boolean) return input;
+            Class<?> type = input.getClass();
+            if (!NUMBERS.contains(type)) throw bad(entry, path, "RawData String, Boolean, null or finite exact number", input, null);
+            if (type == BigInteger.class || type == BigDecimal.class) return input;
+            if (type == Byte.class || type == Short.class || type == Integer.class || type == Long.class) {
+                return BigInteger.valueOf(((Number) input).longValue());
+            }
+            double value = ((Number) input).doubleValue();
+            if (!Double.isFinite(value)) throw bad(entry, path, "finite RawData number", input, null);
+            return new BigDecimal(value);
         }
 
         private Value scalar(Entry entry, Class<?> type, Object input, String path) {

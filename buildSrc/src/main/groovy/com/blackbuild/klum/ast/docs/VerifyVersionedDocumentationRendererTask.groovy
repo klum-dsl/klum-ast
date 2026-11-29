@@ -568,30 +568,13 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
                 'publication must not decide release identity from runner-local Git refs')
         assertTrue(releaseWorkflow.indexOf('needs: [validate-release-input, verify-release-identity-available, verify-release-ci, stage-pending-documentation]') <
                 releaseWorkflow.indexOf('publishCompleteKlumAstProduct'), 'artifact publication must remain unreachable before pending documentation success')
-        int pluginPortalJobStart = releaseWorkflow.indexOf('  verify-public-gradle-plugins:\n')
-        int mavenCentralJobStart = releaseWorkflow.indexOf('  await-public-maven-product:\n')
-        assertTrue(pluginPortalJobStart > publishStageStart && mavenCentralJobStart > pluginPortalJobStart,
-                'public availability proof must follow protected publication, with Plugin Portal before Maven Central')
-        String pluginPortalJob = releaseWorkflow.substring(pluginPortalJobStart, mavenCentralJobStart)
-        String mavenCentralJob = releaseWorkflow.substring(mavenCentralJobStart)
-        assertContains(pluginPortalJob, 'needs: publish',
-                'Plugin Portal proof must remain unreachable until protected publication succeeds')
-        assertContains(pluginPortalJob, '-p release/plugin-consumer verifyPublicPlugins',
-                'Plugin Portal proof must use the isolated plugin-only consumer fixture')
-        assertTrue(!pluginPortalJob.contains('SONATYPE_') && !pluginPortalJob.contains('SIGNING_') && !pluginPortalJob.contains('GRADLE_PUBLISH_'),
-                'Plugin Portal proof must not receive publishing credentials')
-        assertContains(mavenCentralJob, 'needs: verify-public-gradle-plugins',
-                'Maven Central polling must start only after Plugin Portal proof succeeds')
-        assertContains(mavenCentralJob, '-p release/maven-consumer verifyPublicMavenProduct',
-                'Maven Central polling must use the isolated Maven-only consumer fixture')
-        assertContains(mavenCentralJob, 'sleep 600',
-                'Maven Central polling must wait ten minutes between attempts on the same runner')
-        assertContains(mavenCentralJob, 'for attempt in $(seq 1 12)',
-                'Maven Central polling must have a finite number of attempts')
-        assertContains(mavenCentralJob, 'timeout-minutes: 125',
-                'Maven Central polling must have a bounded runner timeout')
-        assertTrue(!mavenCentralJob.contains('SONATYPE_') && !mavenCentralJob.contains('SIGNING_') && !mavenCentralJob.contains('GRADLE_PUBLISH_'),
-                'Maven Central polling must not receive publishing credentials')
+        assertTrue(!releaseWorkflow.contains('  verify-public-gradle-plugins:') &&
+                !releaseWorkflow.contains('  await-public-maven-product:') && !releaseWorkflow.contains('sleep '),
+                'REL-1 must end without public registry polling or an idle runner')
+        assertContains(releaseWorkflow, '  publication-receipt:',
+                'REL-1 must retain a publication handoff after protected publication')
+        assertContains(releaseWorkflow, 'outcome: "published; public availability proof pending"',
+                'publication success must not claim public availability or a completed release')
 
         String pluginConsumerSettings = new File(repositoryDirectory.get().asFile, 'release/plugin-consumer/settings.gradle').text
         String mavenConsumerSettings = new File(repositoryDirectory.get().asFile, 'release/maven-consumer/settings.gradle').text

@@ -60,6 +60,40 @@ class KlumJsonSchemaGenerationTest extends Specification {
     File trap
     boolean packagedPlugin
 
+    @Issue('1132')
+    def 'projects one recursive RawData grammar with isolated outer metadata in Groovy #generation'() {
+        given:
+        fixture(generation, false, false, false, false, false, false, false, false, false, false, null, false, true)
+        new File(consumer, 'build.gradle').append("\nklumSchema.jsonSchema.rootTypes.set(['example.RawService'])\n")
+
+        when:
+        run('generateKlumJsonSchema')
+        def schema = document('example.RawService')
+        def root = schema.'$defs'.'example.RawService_DSL$Builder'
+        def data = schema.'$defs'.'klum::RawDataValue'
+        File validation = new File(System.getProperty('schemaValidationDirectory'))
+        validation.mkdirs()
+        new File(validation, "raw-data-g${generation}.schema.json").bytes = output('example.RawService').bytes
+
+        then:
+        root.required == ['configuration']
+        root.properties.configuration == [type: 'object', additionalProperties: ['$ref': '#/$defs/klum%3A%3ARawDataValue'],
+                description: 'External configuration.', deprecated: true, examples: ['{enabled: false}']]
+        root.properties.settings == [type: 'object', additionalProperties: ['$ref': '#/$defs/klum%3A%3ARawDataValue'],
+                description: 'Alternate settings.', examples: ['{retry: 0}']]
+        data.keySet() == ['anyOf'] as Set
+        data.anyOf*.type == ['object', 'array', 'string', 'boolean', 'number', 'null']
+        data.anyOf[0].additionalProperties == ['$ref': '#/$defs/klum%3A%3ARawDataValue']
+        data.anyOf[1].items == ['$ref': '#/$defs/klum%3A%3ARawDataValue']
+        schema.'$defs'.size() == 2
+        !trap.exists()
+        !new File(producer, 'schema/src').exists()
+        schema.'x-klum-unsupported' == [:]
+
+        where:
+        generation << ['3', '4', '5']
+    }
+
     @Issue('1129')
     def 'emits one bounded integer and String alternative from the shared resolved family with Groovy #generation'() {
         given:
@@ -2662,7 +2696,7 @@ import com.blackbuild.klum.ast.Key
         consumer.mkdirs()
     }
 
-    private void fixture(String generation, boolean defaults = false, boolean constraints = false, boolean p2 = false, boolean decimals = false, boolean projection = false, boolean naming = false, boolean literals = false, boolean examples = false, boolean patterns = false, boolean compositions = false, String presence = null, boolean scalarAlternatives = false) {
+    private void fixture(String generation, boolean defaults = false, boolean constraints = false, boolean p2 = false, boolean decimals = false, boolean projection = false, boolean naming = false, boolean literals = false, boolean examples = false, boolean patterns = false, boolean compositions = false, String presence = null, boolean scalarAlternatives = false, boolean rawData = false) {
         packagedPlugin = generation == '5'
         initializeFixtureDirectories()
         String groovy = notation(System.getProperty("gdslGroovy$generation"))
@@ -3046,6 +3080,9 @@ import java.lang.annotation.*
         if (!presence) {
             publishApi('Inherited region documentation.')
         }
+        if (rawData) {
+            rawDataSources()
+        }
         if (scalarAlternatives) {
             scalarAlternativeSources()
         }
@@ -3061,6 +3098,27 @@ import java.lang.annotation.*
             new File(producer, 'owned/build/classes').deleteDir()
         }
         writeConsumer(generation, defaults, patterns)
+    }
+
+    private void rawDataSources() {
+        new File(producer, 'build.gradle').append("\nsubprojects { dependencies { implementation files(${notation(System.getProperty('schemaValidationApi'))}) } }\n")
+        writeSource('schema/src/main/groovy/example/RawService.groovy', """
+package example
+import com.blackbuild.klum.ast.*
+import jakarta.validation.constraints.Size
+import java.lang.annotation.*
+@Struct.RawData @Retention(RetentionPolicy.RUNTIME)
+@Target([ElementType.FIELD, ElementType.METHOD]) @interface Configuration {}
+@DSL class RawService {
+    static { new File('${trap.absolutePath}').text = 'initialized'; throw new AssertionError('RawData initialized') }
+    /** External configuration. */
+    @Struct.RawData @Struct.Required @Deprecated @Struct.Examples(['{enabled: false}']) @Size(min=2, max=4)
+    Map<String, Object> configuration
+    /** Alternate settings. */
+    @Configuration @Struct.Examples(['{retry: 0}']) @Builder.Method
+    void settings(@Size(min=3) Map<String, Object> value) { throw new AssertionError('operation executed') }
+}
+""")
     }
 
     private void scalarAlternativeSources() {

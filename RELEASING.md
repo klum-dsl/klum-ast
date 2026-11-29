@@ -30,8 +30,9 @@ persisted checkout credential; it cannot push tags or create a GitHub release re
 Maven publications are signed and staged through the configured Sonatype endpoint. Plugin
 markers and plugin publication use the Gradle Plugin Portal. A maintainer creates the immutable
 tag and GitHub release record only after the credential-free public proof succeeds. These systems
-cannot provide one cross-registry transaction: a failure after any remote operation burns the
-version rather than permitting a retry in place.
+cannot provide one cross-registry transaction: partial, inconsistent or invalid publication burns the
+version rather than permitting publication repair in place. Local read-only observation failures follow
+the controlled [proof recovery procedure](#controlled-read-only-proof-recovery); they do not by themselves establish invalid publication.
 
 The mutable `gitPublishPush` wiki path is deliberately not part of the protected artifact
 workflow. [ADR 0013](docs/adr/0013-versioned-documentation-and-javadocs.md) gives #456 the
@@ -331,12 +332,124 @@ remote immutable-version checks, public resolve-back, REL-2 and independent cons
 retain their existing ordering and ownership. See the [REL-B evidence](docs/implementation/issue-903-rel-b-evidence.md)
 for harmless execution fixtures and the separate production graph probe; never rehearse a real release.
 
-After publication, the same protected release run proves public availability without retaining release
-credentials: it resolves the three plugin markers from the Plugin Portal once, then polls the complete
-Maven product from Maven Central every ten minutes for at most two hours. The Maven poll keeps one
-unprivileged runner for its bounded wait; it does not start a new runner for each check. A failed Portal
-check or exhausted Maven poll burns the public version and reaches no tag, GitHub release, exact public
-documentation, or alias.
+After protected publication succeeds, REL-1 ends with **published; public availability proof pending**.
+It retains `publication-receipt-<run>.<attempt>/publication.json` and a job summary binding stage, version,
+full source SHA, dispatch line, workflow SHA and receipt run/attempt. The latter identifies this handoff, not the original publish-job
+attempt if only the receipt job is retried. A green REL-1 means publication
+succeeded; it does **not** mean a completed release. The receipt supplies no CI/Sonar or protected-operation
+authorization. REL-1 runs no public resolver, poll or idle wait.
+If receipt upload fails after successful publication, the version is still used: retain the successful
+publish-job evidence and recover the same receipt fields from that run with maintainer review. Never
+rerun publication to recreate a receipt.
+
+### Local public availability proof
+
+An agent or maintainer now performs the first public availability proof locally. Use a trusted POSIX
+host (macOS or Linux), Node.js 20+, JDK 17, Git, tar and public network access. No GitHub, signing,
+Sonatype or Portal credentials are required. Download and inspect the receipt from the successful
+REL-1 run; confirm its stage/version/SHA/line against that authorized run. The file is an identity
+handoff, not a signature or independent attestation of publication.
+
+From a **clean checkout of the exact published source SHA**, run the repository command with explicit
+inputs (the receipt and new output directory must be outside the checkout; their parent must exist):
+
+```shell
+node .github/scripts/prove-public-availability.cjs \
+  --stage candidate \
+  --version <X.Y.Z-rc.N> \
+  --commit <full-40-character-published-source-SHA> \
+  --receipt /absolute/path/to/publication.json \
+  --timeout-seconds 7200 \
+  --poll-seconds 600 \
+  --output /absolute/path/to/new-public-availability-proof
+```
+
+For a final use `--stage final --version <X.Y.Z>` with its own exact SHA and receipt. Select JDK 17
+through `JAVA_HOME` before starting. Before any registry attempt, the command checks Node.js 20+,
+macOS/Linux, Git, tar and Bash, and checks the effective Java executable's VM properties plus its
+`javac` executable for JDK 17. It pins that verified Java home for all isolated wrapper/consumer processes.
+`preflight.log` indexes the retained per-command `preflight-*.log` diagnostics; prerequisite failure is recorded as `local-preflight`,
+and a wrapper bootstrap failure as `toolchain-preparation`, with no Maven availability attempt charged.
+The command rejects mismatched identities, a dirty or different
+checkout, an existing output directory, nonpositive/nonfinite bounds, timeouts over two hours and
+intervals longer than the timeout. It reads only committed wrapper/consumer files from that SHA into
+an isolated temporary workspace. It first runs the **unchanged committed wrapper** with `--version`
+in a disposable preparation project/home. The wrapper downloads and verifies its exact configured
+distribution using its existing integrity mechanisms; no version, URL or checksum configuration is changed.
+Only that workspace's installed `wrapper/dists` directory is linked into subsequent fresh Gradle homes.
+No ordinary user Gradle home, persistent cache, dependency cache, `gradle.properties`, user init script,
+preparation-project output or prior attempt output is reused. The command checks the committed wrapper's
+existing `GRADLE_USER_HOME` / `wrapper/dists` layout before applying this narrow reuse; other layouts
+fail local preparation rather than silently sharing additional state.
+
+Each Portal/Maven attempt gets a fresh project, `HOME`, JVM `user.home` and `GRADLE_USER_HOME` containing
+only the isolated distribution link. Dependency-resolution state starts empty for every attempt. Ambient
+Gradle properties, JVM injection variables, tokens and credentials are not passed to the consumers.
+There is no composite build, local repository, `mavenLocal` or build cache in this proof.
+
+The command first resolves **all three Plugin Portal markers once**, using `release/plugin-consumer`
+with the Portal as its only plugin repository. Failure stops immediately. Only after that succeeds
+does it poll `release/maven-consumer` for the **complete eight-coordinate Maven product**, including
+BOM resolution, with Maven Central as its only product repository. The committed consumer's complete-product
+task and evidence contract are authoritative; the monitor requires its successful execution and evidence
+without a second artifact list or a cardinality-only completeness assertion. Each attempt uses exact
+`-PreleaseVersion`, `--refresh-dependencies`, `--no-build-cache`, `--no-daemon` and `--rerun-tasks`.
+The interval is the wait after a failed Maven attempt. Local preflight, source export, initial wrapper
+preparation, all attempts and waits share one deadline. Both elapsed time and an absolute `deadlineAt`
+bound the proof, so a resumed host cannot accept late success. The resolver process group is terminated at that deadline; no successful proof is accepted after expiry.
+An offline Gradle 8.14.4 hold-task probe also confirmed that its single-use daemon exits after client disconnect.
+
+Retain the entire output directory: `public-availability.json` binds the receipt identity, bounds,
+start/finish times, original absolute deadline, failure phase, toolchain command/result, attempt commands/results,
+logs and successful consumer evidence. The identity-bound record is written with an incomplete outcome
+before local preparation, then replaced atomically with the final record; a host failure can leave that
+incomplete record and partial logs, never a successful proof. Only
+`public-availability-proved` permits the next manual record step; it is **not** REL-2's promotion
+proof. Nonzero exit, timeout, interruption or missing evidence leaves no successful proof and blocks
+tag/release creation. Retain the incident evidence and apply the controlled read-only recovery rules below.
+Partial, inconsistent or invalid publication, or confirmed published-product identity mismatch or incompatibility,
+still burns the version. An interrupted host may leave only partial logs: absence of a complete successful
+record is never permission to proceed.
+The monitor performs no GitHub write, tag/release creation, protected operation or publication. It
+is a bounded foreground command, not a daemon or scheduled poller.
+
+#### Controlled read-only proof recovery
+
+A local prerequisite or toolchain failure, process interruption, host failure or temporary connectivity failure
+alone does not disqualify an otherwise valid immutable publication. The authorized agent or maintainer may restart
+this **read-only proof** under these conditions; the command does not resume a prior process or enforce recovery authorization:
+
+1. Inspect the failed/incomplete record and logs. Preserve every earlier output directory, record and log unchanged.
+   Confirm that the publication is not partial, inconsistent or invalid and that no product incompatibility or
+   identity mismatch has been confirmed. An unexplained resolver failure is not evidence of a successful product;
+   retain the blocked state while investigating rather than inferring a local-only cause.
+2. Bind the restart to the **same successful REL-1 publication receipt**, including its receipt identity, stage,
+   exact version and full source SHA. Use the same exact committed wrapper/fixtures and clean checkout. Correct
+   local prerequisites where needed; do not rerun REL-1, republish, repair a registry, overwrite artifacts or change
+   any release identity.
+3. Retain the **original `deadlineAt`** from the first identity-bound proof record, including time spent in local
+   preflight/preparation. Argument or receipt rejection before that record creates no new observation window and
+   erases no earlier window. For recovery within the original window, rerun the existing command with a new output
+   directory and a positive `--timeout-seconds` strictly below its remaining time, leaving margin for command launch;
+   select `--poll-seconds` no greater than that timeout. The new invocation prepares its own private toolchain and
+   fresh public-resolution state and repeats **both** Portal and Maven verification. Never copy earlier consumer
+   evidence into it. Before accepting success, verify its recorded `deadlineAt` is no later than the authorized
+   absolute deadline and its successful completion is within that window. A later per-invocation deadline does not
+   extend authorization, even when the command exits successfully.
+4. An **expired, exhausted or unprovable original window requires explicit maintainer/Hive disposition** before
+   another observation attempt: reject the version, or authorize a specified additional bounded read-only window
+   with an absolute deadline. The same launch-margin and record checks apply to that window; each invocation
+   remains bounded to at most 7200 seconds. Do not silently restart the polling clock. Approval of this recovery
+   policy is not authorization for additional observation time on an individual release.
+5. Record the reason, operator/authorization, original deadline, any explicitly authorized additional window and
+   all old/new evidence paths in the release audit alongside the publication receipt. The latest success must be a
+   complete `public-availability-proved` record for that exact identity **inside its authorized window**, with both
+   channels' evidence. Only then may the maintainer create the annotated tag and GitHub release. REL-2's independent
+   exact-source public proof, protected Pages promotion and independent external-consumer qualification remain required.
+
+This is a maintainer-controlled restart using the existing interface, not an automatic recovery engine or permission
+to repair an immutable publication. Publication defects and confirmed product failures retain the burned-version policy
+in the [failure table](#failure-and-recovery).
 
 After that proof succeeds, the maintainer creates the release record as an explicit, separate action:
 an **annotated** `v<version>` tag at the exact authorized SHA and a non-draft GitHub release targeting
@@ -379,15 +492,19 @@ that source commit; do not relabel, replace, or promote it.
 
 ## Public resolve-back evidence
 
-The protected publication run separates its first public proof into two isolated fixtures. It executes
-[release/plugin-consumer](release/plugin-consumer) once with the Plugin Portal as its **only** plugin
-repository, so marker resolution cannot fall back to Maven Central. Only after that succeeds does it poll
-[release/maven-consumer](release/maven-consumer), whose only repository is Maven Central, for every
-published Maven module. The manually dispatched `resolve` job then performs the combined
+The local command above separates the first public proof into two isolated fixtures:
+[release/plugin-consumer](release/plugin-consumer) checks the Plugin Portal without Maven Central
+fallback, then [release/maven-consumer](release/maven-consumer) polls the complete Maven product
+from Maven Central. The local output retains both channels' logs and consumer evidence. Keep it
+with the release audit record, together with REL-1's published-pending receipt.
+
+The manually dispatched REL-2 `resolve` job independently performs the combined
 [release/consumer](release/consumer) recheck with an empty `GRADLE_USER_HOME` before documentation
-promotion. All fixtures forbid composite builds, `mavenLocal`, and local repositories, and retain their
-evidence as workflow artifacts. A release is incomplete until this proof and an authorized maintainer's
-equivalent clean external-consumer evidence from a different machine or network pass as required by ADR 0012.
+promotion. Its immutable workflow proof, not the local record, is the only proof passed to Pages.
+All fixtures forbid composite builds, `mavenLocal`, and local repositories. A release is incomplete
+until REL-2 and an authorized maintainer's equivalent clean external-consumer evidence from a
+different machine or network pass as required by ADR 0012. The local availability command does not
+replace that independent consumer qualification.
 
 `com.blackbuild.convention.groovy` is an intentional third public marker. The fixture proves
 it alongside the Schema and Model plugin IDs; this is one complete product validation, not a
@@ -405,11 +522,13 @@ not change the general next-version recovery rule below.
 | Input, clean-checkout, version, tests, or environment approval fails | Fix before publication and obtain authorization again. | The unused version may be reused only if no tag or public artifact exists. |
 | Signing or Sonatype staging fails before release | Abort/drop the staging repository using the registry's protected operation; retain the incident evidence. | Use the next RC number if a tag or any artifact was created. |
 | Maven Central succeeds but Plugin Portal fails | Stop. Do not delete, overwrite, or republish Maven coordinates. Record the partial RC as failed/superseded. | Correct the cause and issue `rc.N+1`; do not repair a different registry under the old version. |
-| Plugin Portal proof fails or Maven Central polling expires | Stop and record the immutable RC or final incident; do not create a tag, release, exact public documentation, or alias. | For an RC, correct the cause and use `rc.N+1`; do not repair the old version in place. |
+| Partial, inconsistent or invalid publication; confirmed published-product identity mismatch or incompatibility | Record the RC or final as failed/superseded; no tag, release, exact public documentation or alias. | The version is burned. For an RC use `rc.N+1`; never repair or republish the old identity. |
+| Local prerequisite/toolchain failure, process/host interruption or temporary connectivity failure | Retain all records/logs; no tag or release without complete successful proof. Correct the local environment or observation cause. | Authorized read-only restart under [controlled proof recovery](#controlled-read-only-proof-recovery), same receipt/stage/version/SHA, new output and fresh state, within the original deadline. Local failure alone does not burn the version. |
+| Availability deadline exhausted, expired or unprovable | Stop; retain the blocked state and all evidence. | Explicit maintainer/Hive disposition: reject the version or authorize a specified additional bounded read-only window. No silent clock reset or publication retry. |
 | Manual tag or GitHub release validation fails | Stop before dispatching, correct it only if no public artifact identity has been misrepresented, and revalidate the exact annotated tag, SHA, and stage flag. | Never substitute a lightweight tag, a branch name, or a mismatched release record. |
 | Documentation promotion is interrupted | For a transient failure, use GitHub's retry for the same **REL-2: Verify public release** run only when it retains the same successful proof identity and exact stage/version/SHA. For a merged workflow correction before any public exact tree or promotion record exists, dispatch a fresh REL-2 run with the same stage/version/source even when its required tag/release record already exists. | Never replace or repair a mismatched promotion record. A fresh proof is a different immutable identity and may start only an unrecorded promotion. |
 | Versioned documentation/Javadoc destination is unavailable or its pending stage rejects a valid identity | Do not authorize artifact publication. Retain the sanitized `pending-rejected` evidence when the protected stage reached an accepted identity. | Correct the cause and follow the immutable next-version rule; never overwrite a pending or rejected Pages path. |
-| RC consumer resolve-back fails | Mark that RC rejected/superseded and preserve the evidence. | Any substantive change requires `rc.N+1`. |
+| Independent RC external-consumer qualification fails (after the local availability proof and REL-2) | Mark that RC rejected/superseded and preserve the evidence. | Any substantive change requires `rc.N+1`. |
 | Final remote verification fails | Treat the final as an incident; it is not an RC retry. | Do not remove published artifacts. A tag may be deleted only by explicit human decision when no artifact was ever published. |
 
 Never print, copy, or diagnose secret values. Do not run publication tasks locally, use
