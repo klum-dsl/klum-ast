@@ -18,9 +18,9 @@ K0, not final feature coverage. The immutable characterization commit
 findings in the #1033 plan without retaining the 25-case matrix. That is an evidence-retention decision, not a
 precedent for deleting delivered regressions called “characterization”.
 
-The practical near-term opportunities are small and separately reviewable:
+The remaining near-term opportunities are small and separately reviewable:
 
-1. finish the #1146 evidence-only conversion;
+1. test the bounded publication-preparation reuse hypothesis below without weakening either consumer contract;
 2. review the small set of explicitly ignored, superseded expectations one issue at a time, retaining a rejection
    test where that is the supported contract.
 
@@ -37,7 +37,7 @@ timings.
 | --- | --- | --- |
 | Baseline | each applicable module's `test` task, Groovy 3 | normal coverage and Sonar's Jacoco input |
 | Compatibility | `groovy4Tests` and `groovy5Tests` source sets and reports | each compiles Groovy tests and fixtures against a distinct Groovy/Spock runtime; `verifyTestLaneIsolation` rejects cross-lane output/classpath reuse |
-| Artifact qualification | separate annotation-propagation tasks for G3/G4/G5 | deliberately excluded from the ordinary suite because they consume real packaged artifacts, not source-only classes |
+| Artifact qualification | separate `annotationPropagationArtifactsGroovy3/4/5` tasks select `AnnotationPropagationQualificationTest` | that shipping matrix is deliberately excluded from the ordinary suites; the distinct `AnnotationPropagationArtifactTest` remains in the ordinary lanes |
 | Plugin/consumer | Gradle TestKit and JAR-only consumers in `klum-ast-gradle-plugin` and test support | tests published/plugin/binary/module-path contracts that source-level unit tests cannot establish |
 | Hosted | PR and push workflows run `check`, then the three annotation-artifact tasks, publish JUnit/compatibility evidence, verify landing routes, and authenticate Sonar | required result and exact hosted environment evidence |
 
@@ -58,11 +58,12 @@ but a raw three-lane count does not measure redundant coverage.
 | `LifecycleParticipantConsumerTest` | Retained G3 JUnit XML recorded 68.04 seconds; it creates real separately compiled domain, annotation, Schema, and consumer artifacts. | Retain. It protects Java/Groovy authoring, binary replacement defenses, static/dynamic consumers, and distinct module contracts. |
 | Lifecycle consumer setup | #895 measured 36 fewer subprocess launches per lane and mean focused-suite reductions of 15.0%/6.5%/10.3% after lane-local immutable domain archives. | Retain the test and current reuse. This is evidence that a prior consolidation preserved scenarios rather than deleting coverage. |
 | Scalar-alternative consumer fixture | `StructuredScalarAlternativeConsumerTest` compiles and strips fresh JAR-only parent/child/consumer artifacts, runs classpath and named-module consumers, projects JSON Schema, and corrupts contracts. Six historical JARs total about 491 KiB. | Retain. The fixed old binaries prove mixed historical/new reader behavior; regenerating them in the normal test would destroy that boundary. |
-| Annotation-propagation artifact tasks | Explicitly excluded from ordinary G3/G4/G5 and run as three dedicated CI tasks. | Retain. This avoids conflating source test compilation with actual artifact propagation; it is not a duplicate task. |
+| Annotation-propagation qualification matrix | `AnnotationPropagationQualificationTest` is excluded from ordinary G3/G4/G5 and selected by three dedicated CI tasks. | Retain. This qualifies the shipping artifacts separately from ordinary-lane tests; it is not a duplicate task. |
 
 `TemplateScopePublishedConsumerTest` previously exposed an active-root nested-publication seam. The current source
 captures an isolated source archive and rebuilds from `isolatedPublicationProject`; #895's later delivery established
-that correction. The test remains a distinct published-consumer contract, not an open consolidation candidate.
+that correction. The published-consumer contract remains distinct; only equivalent publication preparation is a
+candidate for the bounded tracer below.
 
 ## Cost-driven follow-up
 
@@ -70,7 +71,10 @@ This follow-up used the retained local #1033 K0 qualification XML, associated wi
 `d67e99d20015e4756ecab75520ae8117ceefc50a`, systematically rather than selecting recognizable test names. At audit
 time it was available at `/private/tmp/klum-1033-k0/klum-ast/build/test-results/{test,groovy4Tests,groovy5Tests}`:
 228 class reports in each lane, 684 reports and 10,703 recorded test cases in total. A temporary XML aggregation script
-summed the JUnit `testsuite` times. This is **not wall-clock time**: Gradle tasks, lanes, subprocesses, and nested
+summed the JUnit `testsuite` times. These ordinary task reports include `AnnotationPropagationArtifactTest`
+(2/3/3 cases and 1.973/4.526/4.773 s), not the separate `AnnotationPropagationQualificationTest` shipping matrix,
+which is excluded from those tasks. The reported totals therefore need no adjustment. This is **not wall-clock time**:
+Gradle tasks, lanes, subprocesses, and nested
 builds may overlap, and XML time can include work below a test case. It is a ranked source of where recurring work is
 recorded, not a saving estimate or a basis for removing a lane.
 
@@ -103,7 +107,7 @@ named-module and consumer processes; this does not make the G3 baseline or eithe
 | 14 | `StructuredOwnedSequenceTest` | 3.767 / 4.471 / 4.047 | 12.285 (1.24%) | Owned sequence admission. |
 | 15 | `OverwriteStrategyTest` | 3.781 / 4.040 / 3.828 | 11.649 (1.17%) | Overwrite strategy semantics. |
 | 16 | `TransformSpec` | 3.657 / 3.856 / 3.765 | 11.278 (1.14%) | Transformation behavior. |
-| 17 | `AnnotationPropagationArtifactTest` | 1.973 / 4.526 / 4.773 | 11.272 (1.14%) | Artifact-propagation boundary. |
+| 17 | `AnnotationPropagationArtifactTest` | 1.973 / 4.526 / 4.773 | 11.272 (1.14%) | Ordinary-lane propagation regression; not the dedicated shipping matrix. |
 | 18 | `StructuredKeyedSequenceTest` | 3.278 / 3.968 / 3.816 | 11.062 (1.12%) | Keyed sequence admission. |
 | 19 | `StructuredLiteralAlternativeTest` | 3.405 / 3.475 / 3.641 | 10.521 (1.06%) | Literal alternative admission. |
 | 20 | `SchemaReflectionTest` | 3.154 / 3.413 / 3.706 | 10.273 (1.04%) | Schema reflection. |
@@ -165,7 +169,7 @@ caching mandate.
 | `StructuredInput*ProbeTest` cohort in the Jackson module (#932/#529) | Each probes a different integration boundary: managed/ordinary dispatch, edge naming/key/order cases, schema projection, and tree qualification. | **Retain**. | Medium-high. A future #1113/#1114 delivery may consolidate shared fixtures, but no same-failure-mode replacement was demonstrated. |
 | Superseded `@Ignore` expectations in `TransformSpec`, `DefaultValuesSpec`, `TemplatesSpec`, `BoundTemplatesSpec`, `ValidationSpec`, `OwnerReferencesSpec`, `LifecycleSpec`, and `MutatorsSpec` | Reasons name removed or intentionally unsupported behavior; several live beside the corresponding rejection control. They are skipped but still compiled in all applicable lanes. | **Investigate further** (low priority). | Medium. For each one, verify its neighboring active rejection catches the original historical failure, then either remove the stale positive expectation or rewrite it into a clear rejection test. Do not bulk-delete ignores. |
 | `ValidationSpec`'s `@PendingFeature` for #406 | It records an unimplemented, still-open lifecycle-only validation API boundary, rather than superseded behavior. | **Retain pending #406**. | High. It needs no cleanup decision until #406 resolves; do not fold it into an ignored-expectation review. |
-| `TemplateScopePublishedConsumerTest` (#658/#895) | Publishes an isolated fixture and runs consumers on G3/G4/G5; it uniquely verifies Maven metadata, BOM constraints, and published consumer resolution. | **Retain**. | High. Current source-capture isolation is already delivered; no publication-topology follow-up is proposed here. |
+| `TemplateScopePublishedConsumerTest` (#658/#895) | Publishes an isolated fixture and runs consumers on G3/G4/G5; it uniquely verifies Maven metadata, BOM constraints, and published consumer resolution. | **Retain**. | High for the test contract. The bounded tracer above concerns preparation only and must preserve source-capture isolation. |
 | `scalar-alternative-artifacts/historical*-g[345].jar` (#1129) | Fixed historical artifacts are hash-checked and not regenerated during ordinary test execution. They exercise old producer/new reader and fail-closed mixed hierarchy behavior under JAR-only clients. | **Retain**. | High. Deleting them would reduce historical binary compatibility to source-level imitation. |
 
 ### Candidate evidence ledger
