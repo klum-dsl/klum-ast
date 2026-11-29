@@ -2,6 +2,11 @@
 
 ## Features
 
+- Retain concrete completed Model Class and immediate authoritative incoming Schema declaration on stored validation
+  results, including early Builder findings, through Optional readers. Preserve honest absence and original LINK target
+  context without rerunning validation or reconstructing paths. See [stored result context](docs/user/Validation.md#stored-result-context)
+  ([#1151](https://github.com/klum-dsl/klum-ast/issues/1151)); issue origins and Bean constraint facts remain separate work.
+
 - Add the minimal explicit `@Struct.RawData` compiler/runtime/schema vertical for exact `Map<String, Object>` fields and
   one-payload Builder methods. Copy bounded acyclic data trees with exact numeric values, replace supplied Maps including
   empty Maps, and emit one recursive JSON Schema definition. Use matched artifacts and recompiled Schemas. R2 qualifies

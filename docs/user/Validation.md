@@ -130,6 +130,60 @@ Any failed validation is represented by a `KlumValidationIssue`, all
 issues of a single object are collected in a `KlumValidationResult`. The result is stored in the completed object's Model
 companion and is accessed through `KlumObjectSupport.of(object).getValidation().getResult()` rather than through a proxy.
 
+## Stored result context
+
+Framework-created results retain the concrete completed Model class and, when authoritative metadata exists, its immediate
+incoming owning Schema declaration. These readers work on a saved result after the lifecycle or validation callback ends,
+including results that started with only early Builder findings. They do not rerun validators or read Model values.
+
+Java consumers can handle each absent fact independently:
+
+```java
+import com.blackbuild.klum.ast.runtime.KlumObjectSupport;
+import com.blackbuild.klum.ast.runtime.KlumSchemaRelationship;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult;
+import java.util.Optional;
+
+KlumValidationResult result = KlumObjectSupport.of(worker).getValidation().getResult();
+Optional<Class<?>> modelType = result.getModelType();
+Optional<KlumSchemaRelationship> incoming = result.getOwningRelationship();
+incoming.ifPresent(declaration -> {
+    Class<?> declaringSchema = declaration.getDeclaringClass();
+    String member = declaration.getName();
+});
+```
+
+For example, an early warning on `SpecialWorker` can retain `SupplierBase#worker` after construction. The concrete Model
+class and the Schema declaring its incoming field are separate facts.
+
+(See: `ValidationResultContextTest#'early-only findings gain completed context before validation and remain readable after completion'`.)
+
+```groovy
+// After Supplier.Create.With { worker {} } completes:
+def result = KlumObjectSupport.of(supplier.worker).validation.result
+assert result.modelType.orElseThrow() == SpecialWorker
+assert result.owningRelationship.orElseThrow().declaringClass == SupplierBase
+assert result.owningRelationship.orElseThrow().name == 'worker'
+```
+
+The same calls are available to `@CompileStatic` Groovy consumers. The incoming declaration identifies only one owning
+field, independently of `@Owner` values, map keys, indices and construction paths. It identifies the original declaring
+Schema for inherited fields. LINK attachment preserves the target's original context.
+
+An empty incoming declaration means **unknown**, including roots and copied placements without an authoritative claim;
+it does not prove root status. `new KlumValidationResult(path)` retains empty Model type and declaration. Provisional
+Builder results also have empty completed context until materialization transfers them. A Model without a stored result
+still returns `null` from `getValidation().getResult()`; reading creates no result.
+
+This context describes the result's Model and incoming edge. It does not identify the origin or declaring field of an
+individual issue, and free-form reporter member text supplies no such authority. Messages, causes, sorting, severity,
+suppression and validation execution retain their existing behavior. No complete ownership path or presentation policy
+is supplied.
+
+Java serialization retains these facts within the same KlumAST version with compatible available Schema definitions.
+The stored facts contain no live Builder/session, Model value or reflection handle. The relationship read view is restored
+from the declaration; historical streams and Schema evolution are outside this contract.
+
 ## Domain-defined relationship constraints
 
 A Schema library can define a runtime-retained field annotation with `@RelationshipConstraint`. Its two-parameter Groovy

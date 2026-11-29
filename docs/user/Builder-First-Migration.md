@@ -299,6 +299,13 @@ semantic migration.
 Do not broaden this script by guessing package destinations or rewriting unresolved compiler errors. The compilation and
 model checks are the handoff from mechanical edits to the actual migration.
 
+## Reading completed validation context
+
+Use the Optional `KlumValidationResult.getModelType()` and `getOwningRelationship()` readers when attributing a saved
+completed-validation result. Early findings acquire completed context during materialization; a Builder runtime class is
+never published as that Model type. Legacy manually constructed results retain empty context, and an absent incoming
+declaration means unknown. See [stored result context](Validation.md#stored-result-context).
+
 ## External lifecycle type participants
 
 Schema type annotations may now select external mutating lifecycle participants; creators remain field-only.

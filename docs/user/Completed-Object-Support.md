@@ -318,6 +318,11 @@ subtree, including clean results with no issues. Objects without a stored result
 `verify()` uses the configured failure level, while `verify(level)` uses the supplied level. These operations only inspect
 lifecycle results: they do not execute `InstanceValidator`s, create results, or mutate recorded issues.
 
+Each framework-created stored result also exposes `getModelType()` and `getOwningRelationship()` as Optional readers.
+They retain the concrete completed Model Class and its immediate authoritative incoming declaration after capture ends,
+including early Builder findings. Missing incoming metadata means unknown. See [stored result context](Validation.md#stored-result-context)
+for absence, copy/LINK and same-version persistence boundaries.
+
 The facade may also start at a subtree:
 
 ```java
