@@ -191,7 +191,7 @@ Retain deterministic output, consumer classpath tracking and all-or-nothing outp
 ## Tracer bullets and reasoned commit boundaries
 
 K0–K3 are logical reasoning and qualification stages, not mandatory separate PRs. Implementation requires explicit Hive
-assignment, which may cover multiple stages. K0 remains the initial hard proof gate. After it passes, Hive may combine
+assignment, which may cover multiple stages. K0 was the initial hard proof gate and is now satisfied. Hive may combine
 K1 and K2 into one behavioral delivery with distinct reviewable commits to reduce intermediate qualification and
 documentation overhead. Do not publish an otherwise unusable public annotation solely to meet a stage boundary.
 Keep green tests with the code they justify; no failing-contract commit, speculative PendingFeature,
@@ -202,23 +202,36 @@ work. Size the slices as incremental development and qualification of this fixtu
 Apply required checks and documentation gates at actual publication boundaries. Reuse earlier results only where
 repository policy permits; repeat specialized qualification for a concrete change, failure or unresolved concern.
 
-### K0 — neutral ordinary parity and failed-replacement proof
+### K0 — neutral ordinary parity and failed-replacement research result
 
-Dependency: none. Size: **small, hours-scale proof**. Production behavior and Struct admission stay unchanged.
-One self-contained test/evidence commit: add `KeyedProducerCharacterizationTest` beside compiler/runtime integration
-tests, using a neutral child-local two-String source factory and ordinary generated parent calls. Characterize all four
-successful overlays, then ordinary failures against a pre-attached child before any proposed annotation/Struct branch.
+**Satisfied evidence gate.** Production behavior and Struct admission remain unchanged. The complete, deliberately
+research-only characterization is preserved at
+[`d67e99d20015e4756ecab75520ae8117ceefc50a`](https://github.com/klum-dsl/klum-ast/commit/d67e99d20015e4756ecab75520ae8117ceefc50a)
+in `KeyedProducerCharacterizationTest`; it remains retrievable from the reviewed PR #1146 history rather than a
+permanent member of the final suite. It used a neutral child-local two-String factory and ordinary generated parent
+calls at base `8029c6b9fc538a89b219271c900c66be914dce76`. The original executable implementation and its recorded
+qualification remain available through [PR #1146](https://github.com/klum-dsl/klum-ast/pull/1146).
 
-Acceptance: assert Builder identity and Map attachment before/after, other entries/order, allocation/callback events,
-normal owner/defaults/PostApply/PostTree/materialization and validation. Fail before allocation (malformed text), inside
-child configuration after allocation, and in PostCreate/PostApply before producer return. Retain reached effects and
-original causes; distinguish body reconfiguration failure, which can mutate the reused child. Do not assert orphan
-cleanup or no external effects. Run G3/G4/G5 on the neutral characterization and preserve exact revision/results.
+The ordinary reference behavior matched the accepted compact-input target. body→body and compact→body reuse the
+attached Builder; body→compact and compact→compact allocate and attach a replacement. Before a producer returns, a
+failure leaves the prior entry and Builder attached and retains earlier entries/order. Allocations and callbacks already
+reached by that attempted producer are not rolled back. If that failure is caught, the retained child still completes its
+ordinary owner/default/PostTree/materialization/validation lifecycle. This is intentionally different from partial body
+reconfiguration, which reuses and can mutate the attached child before throwing, and from late completed-Model
+validation, where a successfully returned replacement has already attached before validation records the failure.
 
-**Hard gate:** if a failing ordinary producer replaces the existing attached entry, or the successful ordinary matrix
-contradicts the accepted target, return the smallest reproduction to Hive. Do not change ordinary semantics or begin
-K1/K2 to force a pass. Source inspection and prior partial probes do not satisfy K0. No contradiction was established by
-this documentation assignment; K0 remains required before implementation admission proceeds.
+The 25 characterization cases passed in the focused Groovy 3 run and in the affected module's Groovy 3/4/5 suites:
+3,565 baseline tests with 16 existing skips, and 3,569 tests with 15 existing skips in each compatibility lane, with no
+failures or errors. `licenseTest` and `verifyTestLaneIsolation` also passed. These results qualify the retained research
+revision, not this later documentation-only removal.
+
+The full matrix is not itself durable regression coverage. K1 must retain compiler-contract authority, invalid/ambiguous
+declaration rejection and compatible-artifact facts; K2 must retain compact Struct parity for the four overlays,
+pre-return failed replacement/earlier-entry preservation, and Struct-specific attachment/key/session guards. Existing
+ordinary converter, ownership, lifecycle and late-validation tests—including
+`BuilderRelationshipHelpersDocumentaryTest`, `OwnerProvidedDefaultsRuntimeTest`,
+`RelationshipConstraintContainersTest` and `BuilderInputResultProjectionTest`—continue to cover their independent
+framework contracts. No additional standalone ordinary-construction regression has been identified from K0.
 
 ### K1 — explicit source and binary producer authority, retaining rejection
 
@@ -309,7 +322,8 @@ fixture pass as private adopter delivery. Hive reconciles #1033's separate keyed
 
 ## Validation and documentation obligations
 
-For K0 run the focused G3 test, affected compiler module suite and its G4/G5 tests under the risk matrix. K1/K2 change
+K0's recorded G3/G4/G5 evidence above is the immutable ordinary reference; do not rerun it merely to revise this plan.
+K1/K2 change
 compiler/generated/shared contracts: focused compiler/runtime/projector/consumer regressions, affected module suites,
 both compatibility lanes and applicable binary/JPMS/TestKit tests are required. Before feature publication, run standard
 root `./gradlew check` and applicable artifact/module/schema-oracle checks; shared-contract work falls in the full-check
@@ -321,7 +335,6 @@ maintainability findings or explain scoped suppressions. Focused/local success i
 Typical commands after test classes exist (names below are planned, not runnable tests in this docs PR):
 
 ```shell
-./gradlew :klum-ast:test --tests '*KeyedProducerCharacterizationTest'
 ./gradlew :klum-ast:test --tests '*StructuredKeyedProducerTest'
 ./gradlew :klum-ast:groovy4Tests :klum-ast:groovy5Tests
 ./gradlew :klum-ast-gradle-plugin:test --tests '*StructuredKeyedProducerConsumerTest'
@@ -358,11 +371,11 @@ remain dated; this plan neither declares the candidate delivered nor changes a r
 
 | Requirement / issue | Slice and decisive acceptance |
 | --- | --- |
-| #1033 separate keyed ownership, unkeyed F1 unchanged | ADR boundary; K0 ordinary keyed fixture and K2 rejection controls for direct/unkeyed extensions. |
+| #1033 separate keyed ownership, unkeyed F1 unchanged | ADR boundary; K0 immutable ordinary research evidence and K2 rejection controls for direct/unkeyed extensions. |
 | Annotation/fixed roles/exact projection, no inference | K1 smallest sufficient child-owned fact, derived 0/1 roles, existing relationship/key reuse, justified additions only, and exact descriptor/ambiguity corruption tests. |
 | Matching source/binary artifacts and separate API/schema | K1 independent child/parent compile and new-reader integrity; K3 matched Java/static/dynamic JAR consumers, historical body-only/new-reader controls and incomplete-new-contract failures. Old readers with new producer-aware Schemas remain unsupported. |
 | Actual key before attachment and ordinary ownership/lifecycle | K0 reference events; K2 result/key/session guard tests and observed attached identity before insertion. |
-| Four overlays and failed replacement/partial effects | K0 mandatory ordinary proof; K2 Struct parity matrix, original cause/source/pointer and earlier/later operation assertions. |
+| Four overlays and failed replacement/partial effects | K0 immutable ordinary reference; K2 Struct parity matrix, original cause/source/pointer and earlier/later operation assertions. |
 | FromStruct/applyStruct only, Template deferral | K2 both positive entry points and negative compact definition/capture/replay/bypass controls; K3 body Template regressions. |
 | Shared body/String schema fact, branch prose/no storage constraints | K2 real generated-schema oracle and no-execution tests; K3 same-JAR TestKit generation/integrity/output controls. |
 | Documentary/user/migration/CHANGES/quality qualification | K2 executable example/current docs; K3 reciprocal tracker handoff, final docs/evidence and required hosted checks/Sonar. |
@@ -375,16 +388,16 @@ Risks are moderate and concentrated: the exact pre-attachment generated operatio
 new-reader integrity for new producer contracts, callback effects during failed production, Template guard coverage and
 separate module linkage. The architecture map contains old package examples, so implementation must follow actual
 owning source.
-K0 is the first stop condition; K1 encoding/artifact contradictions and unsupported projection/linkage are further
-evidence gates. Report a concrete conflict to Hive instead of broadening grammar, exporting internals or weakening
-contract completeness. No known product decision is reopened by this plan; wire/member details remain engineering
-choices constrained by those gates, not delivered facts.
+K0 supplied the first stop condition and found no contradiction; K1 encoding/artifact contradictions and unsupported
+projection/linkage are further evidence gates. Report a concrete conflict to Hive instead of broadening grammar,
+exporting internals or weakening contract completeness. No known product decision is reopened by this plan; wire/member
+details remain engineering choices constrained by those gates, not delivered facts.
 
 Provisional total: **roughly 2–4 focused engineering days**, excluding hosted queue time, review and consumer coordination,
-assuming K0 passes and the bounded generated operation/contract fits the existing seams. This is an unmeasured planning
-estimate; reassess after K0. The range assumes shared fixture/matrix development and incremental qualification, retaining
-all required checks. K0 or artifact/linkage conflicts require reassessment and, where the accepted contract conflicts,
-a maintainer decision before continuing.
+assuming the now-satisfied K0 evidence and the bounded generated operation/contract fit the existing seams. This is an
+unmeasured planning estimate; reassess at K1. The range assumes shared fixture/matrix development and incremental
+qualification, retaining all required checks. Artifact/linkage conflicts require reassessment and, where the accepted
+contract conflicts, a maintainer decision before continuing.
 Source-only admission is not the accepted final v1; both artifact routes and the full gate
 matrix are required. Stage completion, an open PR, merge, release qualification and downstream adoption
 must be reported separately. **4.3 QoL candidate** is defensible given immediate reuse value, viable workarounds and
