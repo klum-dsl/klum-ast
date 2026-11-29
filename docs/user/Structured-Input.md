@@ -8,6 +8,57 @@ and [`Create.Template.FromStruct`](Templates.md#structured-input-templates) for 
 Parsing remains caller-owned. No JSON/YAML parser, file or URL loading is added. An optional source name is opaque
 nonempty diagnostic text, never a locator or a model key.
 
+## Bounded raw data
+
+Use `@Struct.RawData` for an external configuration subtree on an exact `Map<String, Object>` field or a
+one-payload `@Builder.Method` with that exact parameter type. The marker also composes through domain annotations.
+`@Builder.Method` remains the Builder-projection decision; this payload needs no `@Struct.Operation`.
+
+(See: [`RawDataDocumentaryTest#'carries an external configuration tree through one explicit operation'`](../../klum-ast/src/test/groovy/com/blackbuild/klum/ast/runtime/internal/RawDataDocumentaryTest.groovy).)
+
+```groovy
+import com.blackbuild.klum.ast.Builder
+import com.blackbuild.klum.ast.DSL
+import com.blackbuild.klum.ast.Struct
+
+@DSL class Service {
+    @Struct.RawData Map<String, Object> configuration = [initial: true]
+    @Struct.Ignore Map<String, Object> received
+    @Struct.RawData @Builder.Method
+    void settings(Map<String, Object> value) { received = value }
+}
+
+def data = ['server.port': '8080', enabled: false, retry: 0,
+            nested: [values: [null, [:], [], 42G, 1.25G]]]
+def model = Service.Create.FromStruct([configuration: data, settings: data])
+assert model.configuration == data
+assert model.received == data
+assert Service.Create.FromStruct([configuration: [:]]).configuration == [:]
+assert Service.Create.FromStruct([:]).configuration == [initial: true]
+```
+
+The root must be a Map. Descendants may be Maps with exact String keys, Lists, Strings, Booleans, nested null and
+finite standard numbers. Keys retain their supplied spelling and encounter order, including dots, `$ref` and `<<`.
+Every container occurrence is copied freshly; repeated acyclic containers share no identity. Integral wrappers become
+`BigInteger`; `BigInteger` and `BigDecimal` retain their exact values. Finite Float/Double values become `BigDecimal`
+representing their actual binary value (so `0.1d` need not become decimal `0.1`). Numeric-looking Strings remain Strings.
+Other JVM objects, Classes, unsupported Number implementations, cycles, nonfinite numbers, non-String keys and root
+Lists/scalars/null reject with input paths.
+
+Omission preserves the current Builder value. A supplied Map, including an empty Map, is checked/copied completely before
+one whole-field replacement or one exact authored method call. The method body owns its effects. An invalid payload
+performs no operation of its own; prior operations remain and later operations do not execute. Ordinary Map population,
+Groovy Builder calls, copy/Template overwrite strategies and completed-Model mutability retain their existing contracts.
+
+Generated [JSON Schema](Json-Schema.md#bounded-raw-data) uses one recursive data definition and object-rooted outer
+members. Field Required, authored prose, examples and deprecation stay outside that definition. RawData adds no hard
+constraint projection, parser policy, custom schema fragment or automatic runtime JSON Schema validation. Use matched
+compiler/runtime/schema-plugin artifacts and recompile participating Schemas; mismatched or incomplete contracts reject.
+
+This is the minimal [#1132](https://github.com/klum-dsl/klum-ast/issues/1132) R1 vertical. R2/R3 retain the broader
+annotation/active-Builder/Template/copy boundary corpus and complete artifact/adopter qualification. No general Model
+output/reconstruction or YAML/Jackson behavior is added.
+
 ## Adopt YAML for a Schema
 
 Start with the same Schema used for ordinary Groovy DSL authoring, then decide who owns the root key. That choice

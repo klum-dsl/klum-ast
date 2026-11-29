@@ -58,6 +58,9 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
     private static final String BUILDER = "_DSL$Builder";
     private static final String DIALECT = "https://json-schema.org/draft/2020-12/schema";
     private static final String STRING_TYPE = "string";
+    private static final String ARRAY_TYPE = "array";
+    private static final String BOOLEAN_TYPE = "boolean";
+    private static final String ITEMS = "items";
     private static final String OBJECT_TYPE = "object";
     private static final String PROPERTIES = "properties";
     private static final String ADDITIONAL_PROPERTIES = "additionalProperties";
@@ -215,13 +218,13 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
         if (entry.role() == CompiledBuilderSchema.Role.KEYED_OWNED_MAP)
             value = map(value);
         if (entry.role() == CompiledBuilderSchema.Role.OWNED_SEQUENCE)
-            value = new LinkedHashMap<>(Map.of("type", "array", "items", value));
+            value = new LinkedHashMap<>(Map.of("type", ARRAY_TYPE, ITEMS, value));
         boolean authoredOperation = entry.role() == CompiledBuilderSchema.Role.OPERATION
                 || entry.role() == CompiledBuilderSchema.Role.COMMAND || entry.role() == CompiledBuilderSchema.Role.VIRTUAL_OBJECT;
         appendDescription(value, renderAuthoredDescription(authoredOperation ? entry.documentation() : entry.fieldDocumentation()));
         deprecate(value, entry.sourceDeprecated());
         examples(value, entry.examples());
-        if (!authoredOperation) constrain(entry, value, groupRedefined);
+        if (!authoredOperation && entry.payload().kind() != CompiledBuilderSchema.Kind.RAW_DATA) constrain(entry, value, groupRedefined);
         return value;
     }
 
@@ -429,16 +432,27 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
 
     private Map<String, Object> payload(CompiledBuilderSchema.Payload payload, KeyPosition position, String source) throws ClassNotFoundException {
         return switch (payload.kind()) {
+            case RAW_DATA -> rawData();
             case EMPTY_OBJECT -> new LinkedHashMap<>(Map.of("type", OBJECT_TYPE, PROPERTIES, Map.of(), ADDITIONAL_PROPERTIES, false));
             case SCALAR -> scalar(payload.type());
             case ENUM -> enumeration(payload.type());
-            case LIST -> new LinkedHashMap<>(Map.of("type", "array", "items", payload(payload.item(), KeyPosition.MEMBER, source)));
+            case LIST -> new LinkedHashMap<>(Map.of("type", ARRAY_TYPE, ITEMS, payload(payload.item(), KeyPosition.MEMBER, source)));
             case MAP -> map(payload(payload.item(), KeyPosition.MEMBER, source));
             case NESTED_OBJECT -> {
                 String identity = definition(payload.builder(), position, source, null);
                 yield new LinkedHashMap<>(Map.of("$ref", reference(identity)));
             }
         };
+    }
+
+    private Map<String, Object> rawData() {
+        // Generated Builder identities always end in _DSL$Builder (optionally ::keyless), so this is disjoint.
+        String identity = "klum::RawDataValue";
+        Map<String, Object> ref = Map.of("$ref", reference(identity));
+        definitions.computeIfAbsent(identity, ignored -> Map.of("anyOf", List.of(
+                map(ref), Map.of("type", ARRAY_TYPE, ITEMS, ref), Map.of("type", STRING_TYPE),
+                Map.of("type", BOOLEAN_TYPE), Map.of("type", "number"), Map.of("type", "null"))));
+        return map(ref);
     }
 
     private static Map<String, Object> map(Map<String, Object> values) {
@@ -459,7 +473,7 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
         String name = type.getName();
         String jsonType = switch (name) {
             case "java.lang.String", "java.lang.CharSequence" -> STRING_TYPE;
-            case "boolean", "java.lang.Boolean" -> "boolean";
+            case BOOLEAN_TYPE, "java.lang.Boolean" -> BOOLEAN_TYPE;
             case "float", "double", "java.lang.Float", "java.lang.Double", "java.math.BigDecimal" -> "number";
             default -> "integer";
         };

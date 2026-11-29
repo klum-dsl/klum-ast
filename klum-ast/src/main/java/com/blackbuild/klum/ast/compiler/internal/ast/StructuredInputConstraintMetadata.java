@@ -23,6 +23,7 @@
  */
 package com.blackbuild.klum.ast.compiler.internal.ast;
 
+import com.blackbuild.klum.ast.Struct;
 import com.blackbuild.klum.ast.Struct.ConstraintDescription;
 import com.blackbuild.klum.ast.Struct.ConstraintProjection;
 import com.blackbuild.klum.ast.Struct.ConstraintProjection.Policy;
@@ -75,6 +76,12 @@ final class StructuredInputConstraintMetadata {
         Set<String> visited = new HashSet<>();
         return field.getAnnotations().stream().map(AnnotationNode::getClassNode)
                 .anyMatch(type -> carriesMarker(type, Required.class.getName(), visited));
+    }
+
+    static boolean rawData(AnnotatedNode node) {
+        Set<String> visited = new HashSet<>();
+        return node.getAnnotations().stream().map(AnnotationNode::getClassNode)
+                .anyMatch(type -> carriesMarker(type, Struct.RawData.class.getName(), visited));
     }
 
     private static boolean carriesMarker(ClassNode type, String marker, Set<String> visited) {

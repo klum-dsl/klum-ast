@@ -509,8 +509,8 @@ annotation or Jackson mapping rule. Broader copying work remains [#1117](https:/
 
 Interpretation and JSON Schema consume the same validated compiler-owned admission fact and exact target type.
 Generated Draft 2020-12 schema uses one reusable recursive tree definition with `anyOf` branches for object/array/string/
-boolean/integer/number/null; the member itself remains object-rooted. Integer also satisfies number, so `oneOf` would
-be incorrect. Keep authored Javadoc, deprecation, documentary metadata and existing field `@Struct.Required` at the outer
+boolean/number/null; the member itself remains object-rooted. The number branch includes integers; no separate integer
+branch is needed. Keep authored Javadoc, deprecation, documentary metadata and existing field `@Struct.Required` at the outer
 member/use site, never on the shared recursive definition. Add no recursive constraint interpretation, Size projection,
 custom nested schema fragment or automatic runtime JSON Schema gate.
 

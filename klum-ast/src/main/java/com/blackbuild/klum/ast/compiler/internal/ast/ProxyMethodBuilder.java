@@ -123,8 +123,10 @@ public final class ProxyMethodBuilder extends AbstractMethodBuilder<ProxyMethodB
                 methodName,
                 args(args)
         );
-        if (isGeneratedBuilderHook())
-            callExpression.setMethodTarget(MethodAstHelper.findMatchingMethod(targetType, methodName, getProxyArgumentTypes()));
+        if (isGeneratedBuilderHook()) {
+            // Keep the exported generated-code owner even when an internal superclass declares the same hook.
+            callExpression.setMethodTarget(MethodAstHelper.bestMatch(targetType.getDeclaredMethods(methodName), getProxyArgumentTypes()));
+        }
         if (!returnType.equals(ClassHelper.VOID_TYPE))
             return returnS(callExpression);
         else

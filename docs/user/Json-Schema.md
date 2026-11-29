@@ -977,3 +977,16 @@ authoritative, and malformed or missing required metadata fails before replacing
 Schema validation describes structural grammar; it does not predict execution order, side effects or successful
 construction. The interpreter validates and invokes operations in supplied Map/List order and stops on the first
 encountered failure, retaining earlier effects. See [order and failures](Structured-Input.md#order-and-failures).
+
+## Bounded raw data
+
+An explicit [RawData payload](Structured-Input.md#bounded-raw-data) projects as an object whose additional properties
+reference one shared recursive definition. That definition uses `anyOf` for object/array/string/boolean/number/null.
+The number branch admits both integers and decimals. Root Lists/scalars/null remain outside the
+member grammar. Outer field Required, Javadoc, examples and deprecation do not decorate the shared definition.
+RawData does not project Size or recursive/container-element constraints. It adds no runtime schema gate.
+
+`KlumJsonSchemaGenerationTest#'projects one recursive RawData grammar with isolated outer metadata in Groovy #generation'`
+and `validate_raw_data_schema.py` qualify actual emitted documents. JVM classes, cycle rejection, numeric canonicalization,
+copy isolation, encounter order and replacement semantics require runtime tests and cannot be expressed by this schema.
+The broader #1132 R2/R3 qualification remains pending.

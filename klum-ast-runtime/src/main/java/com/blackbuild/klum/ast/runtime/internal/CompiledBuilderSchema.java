@@ -49,8 +49,8 @@ final class CompiledBuilderSchema {
     private final Map<String, Entry> entries;
     private final List<Rejection> rejections;
 
-    enum Role { PROPERTY, OWNED_OBJECT, OWNED_SEQUENCE, KEYED_OWNED_MAP, LITERAL_ALTERNATIVE_MAP, VIRTUAL_OBJECT, OPERATION, COMMAND }
-    enum Kind { SCALAR, ENUM, LIST, MAP, NESTED_OBJECT, EMPTY_OBJECT }
+    enum Role { RAW_DATA_PROPERTY, PROPERTY, OWNED_OBJECT, OWNED_SEQUENCE, KEYED_OWNED_MAP, LITERAL_ALTERNATIVE_MAP, VIRTUAL_OBJECT, OPERATION, COMMAND }
+    enum Kind { RAW_DATA, SCALAR, ENUM, LIST, MAP, NESTED_OBJECT, EMPTY_OBJECT }
 
     /** Owned types use stable Class references; data-container items are finite, recursively immutable shapes. */
     record Payload(Kind kind, Class<?> type, Class<?> builder, String keyType, Payload item) { }
