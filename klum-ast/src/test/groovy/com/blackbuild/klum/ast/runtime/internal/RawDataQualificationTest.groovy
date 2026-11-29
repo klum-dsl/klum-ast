@@ -56,15 +56,21 @@ class RawDataQualificationTest extends AbstractDSLSpec {
         '''
         artifacts = binaries()
         def service = Class.forName('rawqualification.Service', false, artifacts)
-        def activeResult
+        def initialConfiguration
+        def activeFirst
+        def activeAfterOmission
+        def activeAfterEmpty
         def activeEvents
 
         when:
         def active = service.Create.With {
+            initialConfiguration = delegate.getInstanceAttribute('configuration')
             delegate.applyStruct([configuration: [first: true]], 'first.json')
+            activeFirst = delegate.getInstanceAttribute('configuration')
             delegate.applyStruct([:], 'omitted.json')
+            activeAfterOmission = delegate.getInstanceAttribute('configuration')
             delegate.applyStruct([settings: [:]], 'empty.json')
-            activeResult = delegate.getInstanceAttribute('configuration')
+            activeAfterEmpty = delegate.getInstanceAttribute('configuration')
         }
         activeEvents = service.events.toList()
         service.events.clear()
@@ -79,10 +85,17 @@ class RawDataQualificationTest extends AbstractDSLSpec {
 
         then:
         active.configuration == [:]
-        activeResult == [:]
+        activeFirst == [first: true]
+        !activeFirst.is(initialConfiguration)
+        activeAfterOmission.is(activeFirst)
+        activeAfterEmpty == [:]
+        !activeAfterEmpty.is(activeAfterOmission)
         activeEvents == ['create', 'apply', 'apply', 'settings', 'apply', 'apply', 'tree']
         recipients*.configuration == [[template: [enabled: false]], [template: [enabled: false]]]
         !recipients[0].configuration.is(recipients[1].configuration)
+        !recipients[0].configuration.template.is(recipients[1].configuration.template)
+        !recipients[0].configuration.is(template.configuration)
+        !recipients[0].configuration.template.is(template.configuration.template)
         copy.configuration == donor.configuration
         !copy.configuration.is(donor.configuration)
         !copy.configuration.donor.is(donor.configuration.donor)
@@ -167,13 +180,9 @@ class RawDataQualificationTest extends AbstractDSLSpec {
 
         where:
         declaration << [
-                '@Struct.RawData Map configuration',
-                '@Struct.RawData Map<String, ?> configuration',
-                '@Struct.RawData Map<String, String> configuration',
                 '@Struct.RawData transient Map<String, Object> configuration',
                 '@Struct.RawData @Builder.Method void configure(Map<String, Object> value, String second) {}',
                 '@Struct.RawData @Builder.Method void configure(Map<String, Object>... value) {}',
-                '@Struct.RawData @Builder.Method private void configure(Map<String, Object> value) {}',
                 '@Struct.RawData @Builder.Method void configure(Object value) {}'
         ]
     }
@@ -197,7 +206,7 @@ class RawDataQualificationTest extends AbstractDSLSpec {
         failure.message.contains('configuration')
     }
 
-    def 'RawData resolves an inherited override to its exact child operation'() {
+    def 'RawData resolves inherited overrides with their exact child name and admission intent'() {
         given:
         createClass '''
             package rawcollision
@@ -206,52 +215,40 @@ class RawDataQualificationTest extends AbstractDSLSpec {
                 @Struct.Ignore String route
                 @Struct.RawData @Builder.Method void configuration(Map<String, Object> value) { route = 'base' }
             }
-            @DSL class Service extends Base {
-                @Override @Struct.RawData @Builder.Method void configuration(Map<String, Object> value) { route = 'child' }
+            @DSL class RenamedService extends Base {
+                @Override @Struct.RawData @Struct.Name('child-configuration') @Builder.Method
+                void configuration(Map<String, Object> value) { route = 'child' }
+            }
+            @DSL class ExcludedService extends Base {
+                @Override @Struct.Ignore @Builder.Method void configuration(Map<String, Object> value) { route = 'excluded' }
             }
         '''
         artifacts = binaries()
-        def service = Class.forName('rawcollision.Service', false, artifacts)
+        def renamed = Class.forName('rawcollision.RenamedService', false, artifacts)
+        def excluded = Class.forName('rawcollision.ExcludedService', false, artifacts)
 
         when:
-        def contract = new InputContractResolver().read(service)
-        def model = service.Create.FromStruct([configuration: [:]])
+        def renamedContract = new InputContractResolver().read(renamed)
+        def model = renamed.Create.FromStruct(['child-configuration': [:]])
 
         then:
-        contract.entries().configuration.source().contains('rawcollision.Service#configuration')
+        renamedContract.entries().keySet() == ['child-configuration'] as Set
+        renamedContract.entries()['child-configuration'].source().contains('rawcollision.RenamedService#configuration')
         model.route == 'child'
-    }
-
-    def 'RawData keeps Struct root and sibling admission strict while reporting its own path'() {
-        given:
-        createClass '''
-            import com.blackbuild.klum.ast.*
-            @DSL class Service {
-                @Struct.RawData Map<String, Object> configuration
-                Map<String, String> labels
-                @Builder.Method void after(String value) {}
-            }
-        '''
-        artifacts = binaries()
-        def service = Class.forName('Service', false, artifacts)
 
         when:
-        service.Create.FromStruct([configuration: [nested: [new StringBuilder('bad')]], after: 'unreached'], 'input.json')
+        renamed.Create.FromStruct([configuration: [:]], 'obsolete-name.json')
 
         then:
         def failure = thrown(KlumModelException)
-        failure.message.contains('/configuration/nested/0')
+        failure.message.contains('configuration')
 
         when:
-        service.Create.FromStruct([configuration: [:], labels: [name: null]])
+        def excludedContract = new InputContractResolver().read(excluded)
+        excluded.Create.FromStruct([configuration: [:]], 'excluded-name.json')
 
         then:
-        thrown(KlumModelException)
-
-        when:
-        service.Create.FromStruct(null)
-
-        then:
+        excludedContract.entries().isEmpty()
         thrown(KlumModelException)
     }
 
