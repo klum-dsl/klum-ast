@@ -2,15 +2,24 @@
 
 Status: implemented plan for the 2026-08-07 amendment to [ADR 0012](../adr/0012-shared-prerelease-channel-policy.md)
 
+Amended: 2026-11-29 (local availability proof and published-pending REL-1 handoff)
+
 Issues: [#488](https://github.com/klum-dsl/klum-ast/issues/488) and [#456](https://github.com/klum-dsl/klum-ast/issues/456)
 
 ## Decision and trust boundary
 
-`release.yml` publishes an exact candidate/final only after the #456 pending documentation handoff. Once the protected
-publication job exits, two unprivileged jobs prove availability: `release/plugin-consumer` resolves the three markers
-from the Plugin Portal only, then `release/maven-consumer` polls Maven Central for the full Maven product every ten
-minutes for at most two hours. Neither job has a protected environment or publishing, signing, Pages, or repository-write
-authority.
+`release.yml` publishes an exact candidate/final only after the #456 pending documentation handoff and the
+[ADR 0030](../adr/0030-exact-sha-ci-proof-reuse.md) exact-SHA CI/Sonar preflight/recheck. Under the 2026-11-29
+amendment, protected publication ends with a `published; public availability proof pending` receipt and no runner
+polling. The original 2026-08-07 implementation ran two unprivileged post-publish jobs; that execution placement is
+superseded, while their complete product boundary and release-record ordering are preserved.
+
+A credential-free foreground local command, documented in [RELEASING.md](../../RELEASING.md#local-public-availability-proof),
+uses the exact committed wrapper/fixtures: `release/plugin-consumer` resolves the three Portal markers once, then
+`release/maven-consumer` polls Maven Central for the full eight-coordinate product. Explicit stage/version/SHA must
+match the successful REL-1 receipt and clean checkout. Every attempt uses fresh home/cache/project directories.
+One finite deadline covers execution and waits, kills stuck consumer process groups, and produces a local success
+or failure record with logs/evidence. No local credential, GitHub write or publication operation is added.
 
 After those checks succeed, the maintainer explicitly creates the annotated `v<version>` tag at the authorized SHA and a
 matching non-draft GitHub release (`prerelease` for a candidate). This is intentionally not an environment gate inside a
@@ -36,6 +45,7 @@ The workflow verifies the retained successful proof and already-promoted documen
 
 ## Validation
 
-Run `./gradlew verifyVersionedDocumentationRenderer`, YAML parsing, shell syntax checks for workflow `run` blocks, and
-`git diff --check`. The release-workflow changes do not alter Groovy runtime/build behavior, so documentation/workflow
-checks are proportionate; the root `check` remains an optional final confidence gate.
+The original 2026-08-07 implementation used renderer/workflow checks. For the 2026-11-29 executable tooling
+and release topology change, follow the current release-risk tier: full root `./gradlew check`, focused
+`ReleaseCiWorkflowTest`, `node --test .github/scripts/prove-public-availability.test.cjs`, workflow YAML/shell
+checks and `git diff --check`. These use harmless fixtures only; never rehearse or dispatch a real release.

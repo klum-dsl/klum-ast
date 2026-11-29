@@ -4,6 +4,8 @@ Date: 2026-07-19
 
 Amended: 2026-08-07 (public release-record ordering and availability proof)
 
+Amended: 2026-11-29 (local public availability proof; no runner wait after protected publication)
+
 Status: Accepted
 
 Related work: [#488 — Audit, document, and improve the release and publishing process](https://github.com/klum-dsl/klum-ast/issues/488),
@@ -69,11 +71,17 @@ annotated Git tag and a matching GitHub release record. The record is created on
 resolved the complete product, never before publication and never after the independent external-consumer check. For
 an RC the GitHub release is a prerelease.
 
-The required order is: protected artifact publication; an unprivileged Plugin Portal marker check; bounded
-unprivileged Maven Central resolve-back polling; maintainer creation of the exact annotated tag and matching GitHub
-release; a manually dispatched verification workflow that validates that record before its credential-free proof and
-protected documentation promotion; then independent external-consumer validation against that normal public surface.
-The Portal check is isolated from Maven Central, and the Maven polling has a documented finite timeout. The maintainer
+The required order is: protected artifact publication ending with a published-pending receipt; a credential-free
+local agent or maintainer Plugin Portal marker check; bounded local Maven Central resolve-back polling; maintainer
+creation of the exact annotated tag and matching GitHub release; a manually dispatched verification workflow that
+validates that record before its credential-free proof and protected documentation promotion; then independent external-consumer validation against that normal public surface.
+REL-1 ends after publication without public polling or an idle runner. Its truthful state is
+`published; public availability proof pending`, not a completed release. The local command binds the exact version,
+stage and source SHA to that publication receipt, uses fresh caches and public-only consumer fixtures, and retains
+both channels' evidence. The Portal check is isolated from Maven Central; the Maven polling has an explicit finite
+wall-clock timeout and interval, including consumer execution. Timeout/failure burns the published version and blocks
+record creation. This monitor has no credentials, GitHub write, tag/release or publication authority. REL-2 remains
+an independent exact-source-line clean public proof and protected Pages promotion gate. The maintainer
 supplies only stage, version, and source SHA to verification; it does not copy a proof identity into another dispatch.
 The record is deliberately a visible human action, not a hidden obligation inside an environment approval. A failed
 availability proof creates neither a tag, a release record, nor public documentation/aliases; it never promotes a
