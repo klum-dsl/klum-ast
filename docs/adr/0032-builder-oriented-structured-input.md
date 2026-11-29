@@ -2,6 +2,7 @@
 
 Date: 2026-10-31. Category-B public API clarification: 2026-11-01.
 Category-B bounded raw-data extension: 2026-11-28 (accepted direction; implementation pending).
+Category-B keyed owned-Map compact-producer extension: 2026-11-28 (accepted direction; proof and implementation pending).
 Category-B finite scalar-alternative extension: 2026-11-27 (accepted direction; implementation and artifact qualification recorded below).
 
 Status: **Accepted; repository delivery reconciled on 2026-11-06 at `7cd6043c7089fcc592e130eba6d0eaf5a6fbfcb5`.**
@@ -10,7 +11,9 @@ finite explicit alias groups, exact String converter Sets and CharSequence conve
 source. See the [final #1015 inventory](../implementation/issue-1015-struct-final-inventory.md) for evidence and retained
 boundaries. Earlier local-only and pending-merge wording below records slice-time qualification and is superseded for
 repository delivery status; it does not establish a release or current adopter qualification. Scalar owned-child
-String producers remain deferred post-4.2 under #1033. Other grammar requires its own accepted slice.
+String producers remain deferred post-4.2 under #1033, with the separately accepted
+[keyed owned-Map increment](#keyed-owned-map-compact-producers--1033) planned below; unkeyed F1 remains bounded.
+Other grammar requires its own accepted slice.
 The separately accepted [#1129 Integer/String extension](#finite-integerstring-operation-alternatives--1129)
 is implemented through U1/U2, with final U3 artifact qualification and documentation recorded in
 [U3 evidence](../implementation/issue-1129-u3-evidence.md). The earlier delivery status does not assign it a release;
@@ -522,6 +525,132 @@ ScHelm dependency. [#952](https://github.com/klum-dsl/klum-ast/issues/952) retai
 [#1113](https://github.com/klum-dsl/klum-ast/issues/1113) completed-Model projection/reconstruction and
 [#1114](https://github.com/klum-dsl/klum-ast/issues/1114) YAML parsing/emission. None is a prerequisite merely by adjacency.
 No dependency, release placement, production implementation or issue closure follows from this planning change.
+
+### Keyed owned-Map compact producers — #1033
+
+Date: 2026-11-28. Status: **Accepted v1 contract; ordinary failure proof, implementation and qualification pending.**
+Authority: maintainer-confirmed PLAN-1033 decisions following the
+[keyed ScHelm adopter request](https://github.com/klum-dsl/klum-ast/issues/1033#issuecomment-7238951935).
+The [implementation plan](../implementation/issue-1033-keyed-map-compact-producers.md) records the exact source base,
+evidence limits, encoding proposal and gated slices. The issue's original unkeyed F1 investigation is retained;
+this is a separately qualified keyed slice owned by the same issue. The issue remains open and tracker reconciliation
+is separate. This decision grants no implementation, milestone or release authorization.
+
+This is a Category-B extension of this ADR under [ADR 0034](0034-bounded-structured-authoring.md). It retains
+compiler-owned admission, exact generated dispatch, the existing construction engine, positional identity and ordered
+partial effects. It needs no successor ADR: there is no conflicting ownership, lifecycle or inspection architecture.
+The conditional String-to-owned-child discussion below is superseded only for this accepted, still unimplemented slice.
+F1 establishes no keyed equivalence and acquires no new direct-child or Template admission.
+
+V1 admits compact String values alongside body Maps only in concrete owned `Map<String, T>` relationships with ordinary
+String `@Key` identity. Outer literal String keys are exact; no coercion, normalization or inner identity is allowed,
+even when the inner key equals the outer key. Exclude keyMapping, Lists/Sets, direct keyed children, polymorphic aliases,
+generic/abstract targets, arbitrary argument spreading and general scalar-owned relations.
+
+The child-local source-visible factory opts in with **`@Struct.KeyedProducer`**, with exactly two String parameters:
+outer key first, compact payload second. There are no positional attributes. It is distinct from `@Struct.Operation`,
+which continues to select Builder operations. The compiler must validate one exact eligible Builder-producing projection;
+the marker neither infers one from the signature nor repairs an opaque Model-producing path. Missing, ambiguous or
+incompatible projections reject. This illustrative future Schema/Model syntax is not currently executable:
+
+```groovy
+import com.blackbuild.klum.ast.DSL
+import com.blackbuild.klum.ast.Field
+import com.blackbuild.klum.ast.Key
+import com.blackbuild.klum.ast.Struct
+
+@DSL class Workload {
+    @Field(members = 'secretEnv') Map<String, SecretEnv> secretEnv
+}
+
+@DSL class SecretEnv {
+    @Key String variable
+    String secret
+    String key
+
+    @Struct.KeyedProducer
+    static SecretEnv fromRef(String variable, String text) {
+        String[] parts = text.split('#', -1)
+        if (parts.length != 2 || parts[0].trim().isEmpty() || parts[1].trim().isEmpty()) {
+            throw new IllegalArgumentException('expected nonblank role#entry')
+        }
+        SecretEnv.Create.With(variable, secret: parts[0], key: parts[1])
+    }
+}
+
+def model = Workload.Create.FromStruct([secretEnv: [
+    ODL_KEY: 'platform#encryptionKey',
+    OTHER_KEY: [secret: 'platform', key: 'anotherKey']
+]], 'workload.yaml')
+assert model.secretEnv.ODL_KEY.variable == 'ODL_KEY'
+```
+
+The delimiter/grammar is owned by the producer, not KlumAST. Ordinary source factory calls outside construction remain
+Model-producing; the compiler's eligible projection produces an unsealed same-session child Builder. Runtime invokes
+only the exact generated operation, validates the actual produced key equals the outer key **before attachment**, and
+then uses ordinary ownership/Map attachment. Calling an already-attaching parent converter and checking afterward is
+insufficient. Preserve active-thread/session/mutation guards, defaults, callback ordering, Owner, materialization and
+completed-Model validation. Completed, sealed, foreign-session or otherwise ineligible results reject; no nested root
+lifecycle, reflection discovery, registry, overload retry, synthetic closure or second allocation engine is introduced.
+
+Both same-compilation source-visible producers and separately compiled producers from matching new compiler artifacts
+are eligible. Treat the producer as a child-owned capability with one authoritative compiled fact selecting the exact
+validated projection. Resolve it with the existing owned-Map relationship's child type and ordinary key semantics.
+Reuse those facts; additional parent association or completeness metadata needs a demonstrated correctness or linkage
+requirement. The fixed key/payload positions 0/1 follow from the closed contract and need no separate transport unless
+an existing linkage requirement proves otherwise. K1 establishes the smallest sufficient representation through
+executable source-free and integrity evidence; this decision prescribes no metadata layout. Downstream consumption
+does not require producer source, and absent authority never permits signature inference.
+
+Apply the matched compiler/runtime/plugin policy used by [#1129](../implementation/issue-1129-struct-scalar-alternatives.md#metadata-and-compatibility-proposal):
+historical body-only Schemas retain their supported behavior with new readers; incomplete or inconsistent new producer
+contracts fail closed in new readers with recompile/upgrade guidance; matched new artifacts support the complete compact
+contract. New producer-aware Schemas on old runtime/projector artifacts are unsupported. Old readers may interpret them
+as body-only; demonstrating rejection by those readers is not required. Add no redundant metadata, protocol bump,
+runtime-floor negotiation, decoder or generated machinery solely to enforce rejection in that unsupported combination.
+Retain protocol 1 unless a concrete correctness problem in a supported configuration requires reconsideration; return
+that conflict to Hive before broadening the protocol. Metadata and any generated callable additions remain generated ABI,
+requiring source-free, binary, Java/static/dynamic Groovy 3/4/5 and applicable JPMS qualification.
+
+Compact input is limited to ordinary `Create.FromStruct` and active ordinary Builder `applyStruct`. Defer
+`Template.FromStruct`, Template definition/capture/replay and every compact Template shorthand; `applyStruct` is no
+bypass. Existing nested-body Template behavior remains independent.
+
+| Earlier input → later input at the same literal key | Accepted ordinary parity |
+| --- | --- |
+| body → body | Reuse/configure the existing child. |
+| compact → body | Reuse/configure the compact-created child. |
+| body → compact | Create and replace with a newly produced child. |
+| compact → compact | Create and replace again. |
+
+A failed compact producer must not replace the attached entry. Earlier successful entries remain and the existing child
+at that key stays attached. **First prove this target against ordinary keyed Builder behavior with a neutral
+characterization; return any contradiction to Hive before implementing admission.** Source ordering alone is not that
+proof. This is entry/attachment survivorship, not unchanged object state, rollback or a side-effect-free attempt:
+reached allocations, callbacks and external effects may remain. Traverse supplied order and stop at the first reached
+failure. Root failure returns no Model; a caught applyStruct failure may leave partial Builder state. Keep original
+causes, source labels and escaped entry pointers; late lifecycle/validation keeps ordinary attribution.
+
+The same validated compiled fact controls runtime admission and JSON Schema. Under Map `additionalProperties`, emit
+a narrow union of the existing keyless body and String. Producer-authored documentation/examples may describe the String
+branch. Do not transplant storage-field constraints, claim producer String-grammar validation, execute user code during
+generation or add an automatic runtime schema gate. Reusable parameter-constraint transport/projection remains future
+work under its own authority; #1129's scalar family and #981's C1 are not permission to import it here.
+
+No input execution plan, Builder or source-presence history becomes serialized; normal completed-Model and Template
+serialization remains independent. This input-only increment defines no compact output formatter, output annotation,
+preferred spelling or reconstruction guarantee (#1113); YAML decoding/emission remains #1114. #1129 scalar alternatives,
+#1132 RawData and broader #952 grammar are boundaries, not implementation scope.
+
+Consequences: an opt-in can remove repeated parent helpers, but its cross-module generated contract and pre-attachment
+identity fence require independent proof and consumer qualification. Reject implicit two-String discovery, treating
+compact replacement as body merge, schema-only unions, storage-constraint inheritance and speculative mixed-toolchain
+compatibility. **4.3 QoL planning candidate** records immediate adopter value and viable nested-body/parent-helper
+workarounds; it is neither a quick win nor a release commitment. The plan estimates the remaining work without scheduling it.
+K0–K3 are logical reasoning and qualification stages. K0 remains the initial hard gate; after it passes, Hive may combine
+K1/K2 into one behavioral delivery with distinct reviewable commits. Avoid publishing an otherwise unusable annotation
+to satisfy a stage boundary. Extend the shared fixture/matrix incrementally and apply publication gates to the actual
+delivery, repeating specialized qualification only for a concrete change, failure or unresolved concern.
 
 ### Scalar converters, scopes and commands
 
