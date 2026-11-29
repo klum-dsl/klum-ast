@@ -228,3 +228,17 @@ Builder-dispatch, sealed/lifecycle, breadcrumb and JPMS package-boundary filters
 and all **7 existing JPMS package-boundary cases**. The three source-free schema fixtures passed (Groovy 3/4/5);
 the independent actual-output oracle passed **3 schemas, 9 accepted and 24 rejected documents**. Logs:
 `/private/tmp/klum-1132-refine-regressions-final.log` and `/private/tmp/klum-1132-refine-regressions.log`.
+
+The first full-tier run at `c9876d646076289ff259120a09b28078ff3db53a` exposed a genuine Groovy-4 direct-linkage
+regression in existing `JpmsPackageBoundaryTest` (line 496), despite the focused Groovy-3 pass. Adding the internal hook
+gave inherited method lookup two matching signatures; preserved fixture bytecode showed `Parent$Builder.setCount`
+using invokedynamic instead of the required declared GeneratedKlumBuilder bridge. The failed run was stopped before
+source edits; it is not qualification evidence (`/private/tmp/klum-1132-refine-full-check.log`). No assertion was weakened.
+
+The compiler now selects declared methods only inside its existing recognized generated-hook branch, using the existing
+best-match/overload matcher. Every recognized hook is declared on GeneratedKlumBuilder. General method/hierarchy
+resolution is unchanged. This keeps the established exported bytecode owner explicit; it adds no compatibility layer.
+Independent Standards and Specification reviewers approved this focused correction. The distinguishing follow-up
+`test`, `groovy4Tests` and `groovy5Tests`, each filtered to RawData and existing JPMS package-boundary tests, passed
+**55 cases per generation, no failures/skips**, including direct linkage, relationship/property assignment, converter
+arguments and guard scenarios (`/private/tmp/klum-1132-refine-hook-compat.log`).
