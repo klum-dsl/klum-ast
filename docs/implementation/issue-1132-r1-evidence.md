@@ -157,3 +157,23 @@ suppression besides the one intentional numeric-constructor rule is added.
 Full local and genuine hosted follow-up results, the final head and finding disposition are recorded in the consolidated
 PR follow-up comment. The new CI/Sonar result must be checked separately; the original failed quality gate is not reused
 as success. No merge, issue change, or R2/R3 expansion is authorized by this maintenance follow-up.
+
+### Observed hosted repair and base refresh
+
+At `a0a1cd1069ea7a0b570716365ad41a72d9602dd9`, full local `check` passed in 18m 13s. Hosted run
+`46203964464` passed build, annotation artifacts, JUnit, compatibility, landing and trusted Sonar verification. Sonar's gate
+passed with A reliability/security/maintainability, 90.5% coverage, 0% duplication and all hotspots reviewed. The original
+13 findings are resolved. One new S1192 finding requested the existing FIELD_MEMBER constant in the extracted helper;
+the follow-up replaces only that identical String literal with the constant.
+
+Final qualification of that run rejected `Live base tip differs from PR merge evidence`: master advanced from the
+assignment base to `bb8f9f2f3455739bb14099fdda0b9fbaf4efdda1` while qualification was running. The base delta consists of
+merged planning PR #1142 and qualification-policy PR #1143, as inspected above; it changes no R1 compiler/runtime/projector
+implementation or its tests. Retain the independent reviewed commits and request fresh merge qualification. No stale run
+is claimed as a successful final qualification, and no gate or policy is bypassed.
+
+The constant-only follow-up passed the full runtime Groovy-3 suite and focused RawData/compiled-reader/compiler consumer
+regressions in 54s, plus diff/documentation checks. A second root run and compatibility lanes are unnecessary for this
+identical constant substitution; the preceding full local and hosted product checks remain separately dated evidence.
+Fresh full hosted qualification on the new head/current base remains required. Final results are recorded in the same
+consolidated PR follow-up comment rather than producing transient PR-body edits.

@@ -965,7 +965,7 @@ final class BuilderContractReader {
 
         private void fieldFact(String member, Object value) {
             switch (member) {
-                case "rawData" -> literal.fieldRawData = rawDataCapability(value, literal.fieldRawData, "field");
+                case "rawData" -> literal.fieldRawData = rawDataCapability(value, literal.fieldRawData, FIELD_MEMBER);
                 case VALUE -> literal.field = (String) value;
                 case SOURCE_DEPRECATED -> literal.sourceDeprecated = (Boolean) value;
                 case SOURCE_DOCUMENTATION -> sourceDocumentation(value);
