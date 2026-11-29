@@ -28,6 +28,7 @@ import com.blackbuild.klum.ast.runtime.KlumBuilder
 import com.blackbuild.klum.ast.runtime.KlumBuilderSupport
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
 import com.blackbuild.klum.ast.runtime.KlumSchemaRelationship
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult
 import java.util.Optional
 
 @CompileStatic
@@ -58,6 +59,12 @@ class StaticReader {
         assert relationship.orElseThrow().getAnnotation(Binding) == binding
         assert binding.orElseThrow().value() == 'inherited'
         assert !structure.getOwningRelationshipAnnotation(Deprecated).present
+        KlumValidationResult result = support.validation.result
+        Optional<Class<?>> modelType = result.modelType
+        Optional<KlumSchemaRelationship> incoming = result.owningRelationship
+        assert modelType.orElseThrow() == model.getClass()
+        assert incoming.orElseThrow() == relationship.orElseThrow()
+        assert support.validation.result.is(result)
     }
 }
 
@@ -75,6 +82,9 @@ class DynamicReader {
         def structure = KlumObjectSupport.of(model).structure
         assert structure.getOwningRelationshipAnnotation(Binding).orElseThrow().value() == 'inherited'
         assert structure.owningRelationship.orElseThrow().name == 'child'
+        def saved = KlumObjectSupport.of(model).validation.result
+        assert saved.modelType.orElseThrow().is(model.class)
+        assert saved.owningRelationship.orElseThrow() == structure.owningRelationship.orElseThrow()
         assert !structure.getOwningRelationshipAnnotation(Deprecated).present
     }
 }

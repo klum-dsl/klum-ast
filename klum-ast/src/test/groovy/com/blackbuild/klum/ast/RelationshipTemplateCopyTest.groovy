@@ -117,6 +117,7 @@ class RelationshipTemplateCopyTest extends AbstractDSLSpec {
         donorKind << ['Model', 'Template', 'Map']
     }
 
+    @Issue(['856', '1151'])
     def 'a standalone copy of a child has no donor declaration'() {
         given:
         schema()
@@ -130,6 +131,10 @@ class RelationshipTemplateCopyTest extends AbstractDSLSpec {
         result.value == 'source'
         KlumObjectSupport.of(result).structure.owningRelationship.empty
         retained(source.child).name == 'child'
+        def resultContext = KlumObjectSupport.of(result).validation.result
+        resultContext.modelType.orElseThrow().is(nodeType)
+        resultContext.owningRelationship.empty
+        KlumObjectSupport.of(source.child).validation.result.owningRelationship.orElseThrow().name == 'child'
     }
 
     def 'same-session Builder copying and nested merge retain the recipient claim and replay once'() {

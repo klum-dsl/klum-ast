@@ -63,6 +63,8 @@ public class Main {
             StaticWriter.read(root);
             DynamicWriter.read(root);
             JavaProbe.require(KlumObjectSupport.of(root).getStructure().getOwningRelationship().isEmpty(), "Root absence");
+            JavaProbe.require(KlumObjectSupport.of(root).getValidation().getResult().getModelType().orElseThrow() == Root.class, "Root result concrete Class");
+            JavaProbe.require(KlumObjectSupport.of(root).getValidation().getResult().getOwningRelationship().isEmpty(), "Root result declaration absent");
             JavaProbe.require(KlumObjectSupport.of(root).getStructure().getOwningRelationshipAnnotation(Binding.class).isEmpty(), "Root annotation absence");
         }
         JavaProbe.require(JavaProbe.reads == 3 && StaticReader.getReads() == 3 && DynamicReader.getReads() == 3, "All live readers ran");

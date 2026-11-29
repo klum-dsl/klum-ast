@@ -33,6 +33,22 @@ import spock.lang.Specification
 
 class KlumValidationResultTest extends Specification {
 
+    @Issue("1151")
+    def "legacy results expose absent context without changing stored issues"() {
+        given:
+        def result = new KlumValidationResult("external")
+        def issue = new KlumValidationIssue("external", "member", "reported", null, Validate.Level.WARNING)
+
+        when:
+        result.addIssue(issue)
+
+        then:
+        result.modelType.empty
+        result.owningRelationship.empty
+        result.issues.first().is(issue)
+        result.message == "external:\n- WARNING #member: reported"
+    }
+
     def "empty validation result"() {
         when:
         def result = new KlumValidationResult("path")

@@ -46,7 +46,11 @@ public final class KlumSchemaRelationship {
         resolveField();
     }
 
-    static Optional<KlumSchemaRelationship> fromDeclaration(SchemaRelationshipDeclaration declaration) {
+    /**
+     * Internal cross-package linkage for retained declaration readers; not a client construction API.
+     * The declaration type remains internal and no Model value is read.
+     */
+    public static Optional<KlumSchemaRelationship> fromDeclaration(SchemaRelationshipDeclaration declaration) {
         return Optional.ofNullable(declaration).map(KlumSchemaRelationship::new);
     }
 

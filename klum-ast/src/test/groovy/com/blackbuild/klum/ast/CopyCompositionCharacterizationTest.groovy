@@ -175,6 +175,7 @@ class CopyCompositionCharacterizationTest extends AbstractDSLSpec {
         'ADD_MISSING'    | ['same', 'added'] | 'initial'    | true
     }
 
+    @Issue(['856', '1151'])
     def 'repeated #kind recipes within and across containers preserve alias identity and independent copy calls'() {
         given:
         schema()
@@ -197,6 +198,9 @@ class CopyCompositionCharacterizationTest extends AbstractDSLSpec {
         !first.nodes[0].is(source)
         KlumObjectSupport.of(first.nodes[0]).structure.owningRelationship.empty
         KlumObjectSupport.of(second.nodes[0]).structure.owningRelationship.empty
+        def saved = KlumObjectSupport.of(first.nodes[0]).validation.result
+        saved.modelType.orElseThrow().is(getClass('Node'))
+        saved.owningRelationship.empty
         kind != 'Template' || (first.nodes[0].replays == 1 && second.nodes[0].replays == 1)
 
         where:

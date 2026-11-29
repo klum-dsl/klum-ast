@@ -195,6 +195,7 @@ class BuilderRelationshipLifetimeTest extends AbstractDSLSpec {
         50         | true
     }
 
+    @Issue(['856', '1151'])
     def 'sealed LINK adapters read original target declarations and external root absence'() {
         given:
         schema()
@@ -229,6 +230,11 @@ class BuilderRelationshipLifetimeTest extends AbstractDSLSpec {
         instance.linkedRoot.is(rootTarget)
         declarations.every { it == KlumObjectSupport.of(targetGraph.consumer).structure.owningRelationship.orElseThrow() }
         KlumObjectSupport.of(instance.linked).structure.owningRelationship.orElseThrow().name == 'consumer'
+        def saved = KlumObjectSupport.of(targetGraph.consumer).validation.result
+        KlumObjectSupport.of(instance.linked).validation.result.is(saved)
+        saved.modelType.orElseThrow().is(targetGraph.consumer.class)
+        saved.owningRelationship.orElseThrow().name == 'consumer'
+        KlumObjectSupport.of(instance.linkedRoot).validation.result.owningRelationship.empty
         failureOf { view.owningRelationship } instanceof KlumModelException
     }
 
