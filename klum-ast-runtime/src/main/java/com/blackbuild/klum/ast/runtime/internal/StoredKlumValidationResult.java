@@ -24,11 +24,8 @@
 package com.blackbuild.klum.ast.runtime.internal;
 
 import com.blackbuild.klum.ast.runtime.KlumSchemaRelationship;
-import com.blackbuild.klum.ast.runtime.KlumSchemaException;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult;
 
-import java.io.IOException;
-import java.io.ObjectInputStream;
 import java.util.Optional;
 
 /** Lifecycle-owned result context; public readers retain the legacy result contract. */
@@ -37,8 +34,6 @@ final class StoredKlumValidationResult extends KlumValidationResult {
 
     private Class<?> modelType;
     private SchemaRelationshipDeclaration owningRelationship;
-    private transient KlumSchemaRelationship relationshipView;
-    private transient KlumSchemaException relationshipFailure;
 
     StoredKlumValidationResult(String breadcrumbPath) {
         super(breadcrumbPath);
@@ -47,7 +42,6 @@ final class StoredKlumValidationResult extends KlumValidationResult {
     void captureCompletedContext(Class<?> completedType, SchemaRelationshipDeclaration declaration) {
         modelType = completedType;
         owningRelationship = declaration;
-        restoreRelationshipView();
     }
 
     @Override
@@ -57,23 +51,6 @@ final class StoredKlumValidationResult extends KlumValidationResult {
 
     @Override
     public Optional<KlumSchemaRelationship> getOwningRelationship() {
-        if (relationshipFailure != null)
-            throw relationshipFailure;
-        return Optional.ofNullable(relationshipView);
-    }
-
-    private void restoreRelationshipView() {
-        try {
-            relationshipView = KlumSchemaRelationship.fromDeclaration(owningRelationship).orElse(null);
-        } catch (KlumSchemaException exception) {
-            // Preserve the existing read-time error for an explicit unresolvable declaration,
-            // including otherwise readable same-version streams. Reads create no context state.
-            relationshipFailure = exception;
-        }
-    }
-
-    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
-        input.defaultReadObject();
-        restoreRelationshipView();
+        return KlumSchemaRelationship.fromDeclaration(owningRelationship);
     }
 }

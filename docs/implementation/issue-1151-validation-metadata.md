@@ -3,8 +3,8 @@
 Status: **V1 result context implemented following separate maintainer approval; V2–V4 remain future slices**.
 V1 exposes `KlumValidationResult.getModelType(): Optional<Class<?>>` and
 `getOwningRelationship(): Optional<KlumSchemaRelationship>`. Lifecycle capture uses an internal result subtype, retaining
-serializable declaration facts and a transient read view. Other exact names, producer seams and encoding choices below
-remain proposals; this document does not authorize later implementation. The [ADR 0006 extension](../adr/0006-completed-object-support.md#stored-validation-metadata-extension--1151)
+only serializable Model Class and declaration facts; the relationship read view is resolved on demand. Other exact names,
+producer seams and encoding choices below remain proposals; this document does not authorize later implementation. The [ADR 0006 extension](../adr/0006-completed-object-support.md#stored-validation-metadata-extension--1151)
 is the decision source. Related [#1151](https://github.com/klum-dsl/klum-ast/issues/1151); future delivery uses `Related #1151`,
 without automatic closure. There is no 4.3 release commitment.
 

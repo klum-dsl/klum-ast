@@ -86,6 +86,19 @@ class ValidationResultContextTest extends AbstractDSLSpec {
         getClass('WorkerBase').validationRuns == 1
         KlumObjectSupport.of(supplier).validation.result.modelType.orElseThrow().is(supplier.class)
         KlumObjectSupport.of(supplier).validation.result.owningRelationship.empty
+
+        when: 'repeated relationship reads consume only retained declaration facts'
+        def declarations = (1..3).collect { saved.owningRelationship.orElseThrow() }
+
+        then:
+        declarations.every {
+            it.declaringClass.is(getClass('SupplierBase')) && it.name == 'worker'
+        }
+        declarations.toSet().size() == 1
+        KlumObjectSupport.of(supplier.worker).validation.result.is(saved)
+        saved.issues.size() == 1
+        saved.issues.first().is(originalIssue)
+        getClass('WorkerBase').validationRuns == 1
     }
 
     def 'completed inherited field failures retain immediate collection declarations without occurrences'() {

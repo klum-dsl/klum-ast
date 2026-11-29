@@ -181,8 +181,8 @@ suppression and validation execution retain their existing behavior. No complete
 is supplied.
 
 Java serialization retains these facts within the same KlumAST version with compatible available Schema definitions.
-The stored facts contain no live Builder/session, Model value or reflection handle. The relationship read view is restored
-from the declaration; historical streams and Schema evolution are outside this contract.
+The stored facts contain no live Builder/session, Model value or reflection handle. The relationship read view is resolved
+from the retained declaration on each read; historical streams and Schema evolution are outside this contract.
 
 ## Domain-defined relationship constraints
 
