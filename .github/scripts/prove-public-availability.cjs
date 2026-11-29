@@ -26,7 +26,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {execFileSync, spawn} = require('node:child_process');
+const {execFileSync, spawn, spawnSync} = require('node:child_process');
 const {performance} = require('node:perf_hooks');
 const {setTimeout: delay} = require('node:timers/promises');
 
@@ -81,10 +81,26 @@ function validate(root, opts) {
   return receipt;
 }
 
-function exportSource(root, sha, destination) {
+function remainingTime(deadline) {
+  return Math.min(deadline.elapsed - performance.now(), deadline.utc - Date.now());
+}
+
+function retainRecord(output, record, initial = false) {
+  const file = path.join(output, 'public-availability.json');
+  const next = initial ? file : `${file}.tmp`;
+  fs.writeFileSync(next, JSON.stringify(record, null, 2) + '\n', {flag: 'wx'});
+  if (!initial) fs.renameSync(next, file);
+}
+
+function exportSource(root, sha, destination, deadline) {
+  const timeout = () => {
+    const remaining = Math.floor(remainingTime(deadline));
+    if (remaining <= 0) throw new Error('Public availability deadline expired during source preparation.');
+    return remaining;
+  };
   const archive = execFileSync('git', ['-C', root, 'archive', sha, 'gradlew', 'gradle/wrapper',
-    'release/plugin-consumer', 'release/maven-consumer'], {timeout: 30000});
-  execFileSync('tar', ['-xf', '-', '-C', destination], {input: archive, timeout: 30000});
+    'release/plugin-consumer', 'release/maven-consumer'], {timeout: timeout()});
+  execFileSync('tar', ['-xf', '-', '-C', destination], {input: archive, timeout: timeout()});
 }
 
 function cleanEnvironment(home, gradleHome) {
@@ -93,27 +109,14 @@ function cleanEnvironment(home, gradleHome) {
     .map(k => [k, process.env[k]])), HOME: home, GRADLE_USER_HOME: gradleHome, TMPDIR: home};
 }
 
-async function resolveChannel(template, workspace, output, channel, attempt, opts, deadline, record, signal) {
+async function runCommand(cwd, env, command, logFile, deadline, signal) {
   signal.throwIfAborted();
-  const spec = CHANNELS[channel];
-  const name = `${channel}-${attempt}`;
-  const cwd = path.join(workspace, name);
-  fs.cpSync(template, cwd, {recursive: true});
-  const home = path.join(cwd, 'home');
-  fs.mkdirSync(home);
-  const command = ['gradlew', '--refresh-dependencies', '-p', `release/${spec.project}`, spec.task,
-    `-PreleaseVersion=${opts.version}`, `-Duser.home=${home}`, '--no-build-cache', '--no-daemon', '--rerun-tasks'];
-  const entry = {channel, attempt, command: ['bash', ...command], log: `${name}.log`, outcome: 'failed'};
-  record.attempts.push(entry);
-  const remaining = deadline - performance.now();
+  const remaining = remainingTime(deadline);
   if (remaining <= 0) throw new Error('Public availability deadline expired.');
-  console.log(`Resolving ${channel}, attempt ${attempt}; ${Math.ceil(remaining / 1000)} seconds remain.`);
-  const log = fs.openSync(path.join(output, entry.log), 'wx');
-  let child;
+  const log = fs.openSync(logFile, 'wx');
   try {
-    child = spawn('bash', command, {cwd, env: cleanEnvironment(home, path.join(home, 'gradle')),
-      detached: true, stdio: ['ignore', log, log]});
-    await new Promise((resolve, reject) => {
+    const child = spawn(command[0], command.slice(1), {cwd, env, detached: true, stdio: ['ignore', log, log]});
+    return await new Promise((resolve, reject) => {
       const kill = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; } };
       const interrupt = () => { kill(); reject(new Error('Public availability proof interrupted.')); };
       const timer = setTimeout(() => { kill(); reject(new Error('Public availability deadline expired.')); }, remaining);
@@ -121,11 +124,91 @@ async function resolveChannel(template, workspace, output, channel, attempt, opt
       const cleanup = () => { clearTimeout(timer); signal.removeEventListener('abort', interrupt); };
       child.once('error', error => { cleanup(); reject(error); });
       child.once('exit', code => { cleanup(); resolve(code); });
-    }).then(code => { entry.exitCode = code; });
+    });
   } finally {
     fs.closeSync(log);
   }
-  if (entry.exitCode !== 0 || performance.now() >= deadline) return false;
+}
+
+function prerequisites(home, deadline, output) {
+  const log = path.join(output, 'preflight.log');
+  fs.writeFileSync(log, `Node.js ${process.versions.node}; platform ${process.platform}\n`, {flag: 'wx'});
+  if (!['linux', 'darwin'].includes(process.platform) || Number(process.versions.node.split('.')[0]) < 20)
+    throw new Error('Local prerequisites require macOS/Linux and Node.js 20+. See preflight.log.');
+  const env = cleanEnvironment(home, path.join(home, 'gradle'));
+  const check = (executable, args) => {
+    const remaining = Math.floor(remainingTime(deadline));
+    if (remaining <= 0) throw new Error('Public availability deadline expired during local preflight.');
+    const result = spawnSync(executable, args, {env, encoding: 'utf8', timeout: Math.min(10000, remaining)});
+    const diagnostics = `${result.stdout || ''}${result.stderr || ''}`;
+    fs.appendFileSync(log, `${executable} ${args.join(' ')}\n${diagnostics}${result.error?.message || ''}\n`);
+    if (result.error || result.status !== 0)
+      throw new Error(`Local prerequisite execution failed: ${executable}. See preflight.log.`);
+    return diagnostics;
+  };
+  for (const tool of ['git', 'tar', 'bash']) check(tool, ['--version']);
+  const java = env.JAVA_HOME ? path.join(env.JAVA_HOME, 'bin/java') : 'java';
+  // Stable VM properties establish the selected JDK; no dependency-resolution log classification.
+  const properties = check(java, [`-Duser.home=${home}`, '-XshowSettings:properties', '-version']);
+  const javaHome = properties.match(/^\s*java\.home\s*=\s*(.+)$/m)?.[1].trim();
+  if (!/^\s*java\.specification\.version\s*=\s*17\s*$/m.test(properties) || !javaHome)
+    throw new Error('The effective Java executable must be JDK 17. See preflight.log.');
+  const compiler = check(path.join(javaHome, 'bin/javac'), ['--version']);
+  if (!/^javac 17(?:[.\s]|$)/m.test(compiler))
+    throw new Error('The effective Java home must include the JDK 17 compiler. See preflight.log.');
+  return javaHome;
+}
+
+async function prepareToolchain(root, workspace, output, opts, deadline, record, signal) {
+  const home = path.join(workspace, 'toolchain-home');
+  fs.mkdirSync(home);
+  record.phase = 'local-preflight';
+  const javaHome = prerequisites(home, deadline, output);
+  record.javaHome = javaHome;
+  const template = path.join(workspace, 'source');
+  fs.mkdirSync(template);
+  exportSource(root, opts.commit, template, deadline);
+  const configuration = fs.readFileSync(path.join(template, 'gradle/wrapper/gradle-wrapper.properties'), 'utf8');
+  for (const [key, value] of Object.entries({distributionBase: 'GRADLE_USER_HOME', zipStoreBase: 'GRADLE_USER_HOME',
+    distributionPath: 'wrapper/dists', zipStorePath: 'wrapper/dists'})) {
+    if (!configuration.split(/\r?\n/).includes(`${key}=${value}`))
+      throw new Error(`Isolated toolchain reuse requires committed ${key}=${value}.`);
+  }
+  record.phase = 'toolchain-preparation';
+  const cwd = path.join(workspace, 'toolchain-project');
+  fs.cpSync(template, cwd, {recursive: true});
+  const gradleHome = path.join(home, 'gradle');
+  const env = {...cleanEnvironment(home, gradleHome), JAVA_HOME: javaHome};
+  const command = ['bash', 'gradlew', '--version', '--no-daemon', `-Duser.home=${home}`];
+  record.toolchain = {command, log: 'toolchain.log'};
+  const exitCode = await runCommand(cwd, env, command, path.join(output, 'toolchain.log'), deadline, signal);
+  record.toolchain.exitCode = exitCode;
+  if (exitCode !== 0) throw new Error('Gradle wrapper toolchain preparation failed. See toolchain.log.');
+  const distributions = path.join(gradleHome, 'wrapper/dists');
+  if (!fs.statSync(distributions).isDirectory()) throw new Error('The wrapper did not prepare its distribution directory.');
+  return {source: template, javaHome, distributions};
+}
+
+async function resolveChannel(template, workspace, output, channel, attempt, opts, deadline, record, signal, toolchain) {
+  signal.throwIfAborted();
+  const spec = CHANNELS[channel];
+  const name = `${channel}-${attempt}`;
+  const cwd = path.join(workspace, name);
+  fs.cpSync(template, cwd, {recursive: true});
+  const home = path.join(cwd, 'home');
+  fs.mkdirSync(home);
+  const gradleHome = path.join(home, 'gradle');
+  fs.mkdirSync(path.join(gradleHome, 'wrapper'), {recursive: true});
+  fs.symlinkSync(toolchain.distributions, path.join(gradleHome, 'wrapper/dists'), 'dir');
+  const command = ['gradlew', '--refresh-dependencies', '-p', `release/${spec.project}`, spec.task,
+    `-PreleaseVersion=${opts.version}`, `-Duser.home=${home}`, '--no-build-cache', '--no-daemon', '--rerun-tasks'];
+  const entry = {channel, attempt, command: ['bash', ...command], log: `${name}.log`, outcome: 'failed'};
+  record.attempts.push(entry);
+  console.log(`Resolving ${channel}, attempt ${attempt}.`);
+  entry.exitCode = await runCommand(cwd, {...cleanEnvironment(home, gradleHome), JAVA_HOME: toolchain.javaHome},
+    ['bash', ...command], path.join(output, entry.log), deadline, signal);
+  if (remainingTime(deadline) <= 0) throw new Error('Public availability deadline expired.');
+  if (entry.exitCode !== 0) return false;
   const evidence = spec.evidence(opts.version);
   if (evidence.some(p => !fs.existsSync(path.join(cwd, 'release', spec.project, p))))
     throw new Error(`Successful ${channel} process omitted its required consumer evidence.`);
@@ -137,13 +220,7 @@ async function resolveChannel(template, workspace, output, channel, attempt, opt
     fs.copyFileSync(path.join(cwd, 'release', spec.project, file), target);
   }
   entry.evidence = evidence.map(p => `${name}/${p}`);
-  if (channel === 'maven') {
-    const product = fs.readFileSync(path.join(cwd, 'release', spec.project, evidence[0]), 'utf8')
-      .trim().split('\n').filter(line => line.startsWith('com.blackbuild.klum.ast:'));
-    // Seven JARs; the eighth coordinate is the BOM resolved by the consumer's platform dependency.
-    if (product.length !== 7 || product.some(line => !line.endsWith(`:${opts.version}`)))
-      throw new Error('Maven evidence must contain every product artifact at the exact requested version.');
-  }
+  if (remainingTime(deadline) <= 0) throw new Error('Public availability deadline expired.');
   entry.outcome = 'publicly-resolved';
   return true;
 }
@@ -163,20 +240,25 @@ async function prove(root, opts) {
   const interrupt = () => controller.abort(new Error('Public availability proof interrupted.'));
   process.once('SIGINT', interrupt);
   process.once('SIGTERM', interrupt);
-  const deadline = performance.now() + opts['timeout-seconds'] * 1000;
+  const budget = opts['timeout-seconds'] * 1000;
+  const deadline = {elapsed: performance.now() + budget, utc: Date.now() + budget};
+  record.deadlineAt = new Date(deadline.utc).toISOString();
+  record.phase = 'local-preflight';
+  retainRecord(output, {...record, outcome: 'public-availability-incomplete'}, true);
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'klum-public-proof-'));
   try {
-    const template = path.join(workspace, 'source');
-    fs.mkdirSync(template);
-    exportSource(root, opts.commit, template);
-    if (!await resolveChannel(template, workspace, output, 'portal', 1, opts, deadline, record, controller.signal))
+    const toolchain = await prepareToolchain(root, workspace, output, opts, deadline, record, controller.signal);
+    const template = toolchain.source;
+    record.phase = 'public-resolution';
+    if (!await resolveChannel(template, workspace, output, 'portal', 1, opts, deadline, record, controller.signal, toolchain))
       throw new Error('Plugin Portal proof failed.');
-    for (let attempt = 1; performance.now() < deadline; attempt++) {
-      if (await resolveChannel(template, workspace, output, 'maven', attempt, opts, deadline, record, controller.signal)) {
+    for (let attempt = 1; remainingTime(deadline) > 0; attempt++) {
+      if (await resolveChannel(template, workspace, output, 'maven', attempt, opts, deadline, record, controller.signal, toolchain)) {
+        if (remainingTime(deadline) <= 0) throw new Error('Public availability deadline expired.');
         record.outcome = 'public-availability-proved';
         return record;
       }
-      const remaining = deadline - performance.now();
+      const remaining = remainingTime(deadline);
       if (remaining > 0) await delay(Math.min(opts['poll-seconds'] * 1000, remaining), undefined, {signal: controller.signal});
     }
     throw new Error('Public availability deadline expired.');
@@ -185,7 +267,7 @@ async function prove(root, opts) {
     throw error;
   } finally {
     record.finishedAt = new Date().toISOString();
-    fs.writeFileSync(path.join(output, 'public-availability.json'), JSON.stringify(record, null, 2) + '\n', {flag: 'wx'});
+    retainRecord(output, record);
     process.off('SIGINT', interrupt);
     process.off('SIGTERM', interrupt);
     fs.rmSync(workspace, {recursive: true, force: true});
@@ -196,7 +278,7 @@ async function prove(root, opts) {
 if (require.main === module) {
   const root = path.resolve(__dirname, '../..');
   Promise.resolve().then(() => prove(root, options(process.argv.slice(2)))).catch(error => {
-    console.error(`${error.message} Do not create a tag/release after failed proof; a published version is burned. See RELEASING.md.`);
+    console.error(`${error.message} Do not create a tag/release after failed proof; see RELEASING.md for the required disposition.`);
     process.exitCode = 1;
   });
 }

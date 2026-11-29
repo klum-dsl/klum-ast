@@ -364,26 +364,45 @@ node .github/scripts/prove-public-availability.cjs \
 ```
 
 For a final use `--stage final --version <X.Y.Z>` with its own exact SHA and receipt. Select JDK 17
-through `JAVA_HOME` before starting. The command rejects mismatched identities, a dirty or different
+through `JAVA_HOME` before starting. Before any registry attempt, the command checks Node.js 20+,
+macOS/Linux, Git, tar and Bash, and checks the effective Java executable's VM properties plus its
+`javac` executable for JDK 17. It pins that verified Java home for all isolated wrapper/consumer processes.
+Diagnostics are retained in `preflight.log`; prerequisite failure is recorded as `local-preflight`,
+and a wrapper bootstrap failure as `toolchain-preparation`, with no Maven availability attempt charged.
+The command rejects mismatched identities, a dirty or different
 checkout, an existing output directory, nonpositive/nonfinite bounds, timeouts over two hours and
 intervals longer than the timeout. It reads only committed wrapper/consumer files from that SHA into
-an isolated temporary workspace, with a fresh project and empty `GRADLE_USER_HOME` and `HOME` for
-every channel/attempt, including an isolated JVM `user.home`. Ambient Gradle properties, user init scripts, JVM injection variables, tokens
-and credentials are not passed to the consumers. There is no composite build, local repository,
-`mavenLocal`, build cache or prior project output in this proof.
+an isolated temporary workspace. It first runs the **unchanged committed wrapper** with `--version`
+in a disposable preparation project/home. The wrapper downloads and verifies its exact configured
+distribution using its existing integrity mechanisms; no version, URL or checksum configuration is changed.
+Only that workspace's installed `wrapper/dists` directory is linked into subsequent fresh Gradle homes.
+No ordinary user Gradle home, persistent cache, dependency cache, `gradle.properties`, user init script,
+preparation-project output or prior attempt output is reused. The command checks the committed wrapper's
+existing `GRADLE_USER_HOME` / `wrapper/dists` layout before applying this narrow reuse; other layouts
+fail local preparation rather than silently sharing additional state.
+
+Each Portal/Maven attempt gets a fresh project, `HOME`, JVM `user.home` and `GRADLE_USER_HOME` containing
+only the isolated distribution link. Dependency-resolution state starts empty for every attempt. Ambient
+Gradle properties, JVM injection variables, tokens and credentials are not passed to the consumers.
+There is no composite build, local repository, `mavenLocal` or build cache in this proof.
 
 The command first resolves **all three Plugin Portal markers once**, using `release/plugin-consumer`
 with the Portal as its only plugin repository. Failure stops immediately. Only after that succeeds
 does it poll `release/maven-consumer` for the **complete eight-coordinate Maven product**, including
-BOM resolution, with Maven Central as its only product repository. It checks that the resulting
-Maven evidence contains all seven product JARs at the requested version (the BOM is resolved as a platform). Each attempt uses exact
+BOM resolution, with Maven Central as its only product repository. The committed consumer's complete-product
+task and evidence contract are authoritative; the monitor requires its successful execution and evidence
+without a second artifact list or a cardinality-only completeness assertion. Each attempt uses exact
 `-PreleaseVersion`, `--refresh-dependencies`, `--no-build-cache`, `--no-daemon` and `--rerun-tasks`.
-The interval is the wait after a failed Maven attempt; attempts and wrapper downloads share one
-wall-clock deadline. The resolver process group is terminated at that deadline; no successful proof is accepted after expiry.
+The interval is the wait after a failed Maven attempt. Local preflight, source export, initial wrapper
+preparation, all attempts and waits share one deadline. Both elapsed time and an absolute `deadlineAt`
+bound the proof, so a resumed host cannot accept late success. The resolver process group is terminated at that deadline; no successful proof is accepted after expiry.
 An offline Gradle 8.14.4 hold-task probe also confirmed that its single-use daemon exits after client disconnect.
 
 Retain the entire output directory: `public-availability.json` binds the receipt identity, bounds,
-start/finish times, attempt commands/results, logs and successful consumer evidence. Only
+start/finish times, original absolute deadline, failure phase, toolchain command/result, attempt commands/results,
+logs and successful consumer evidence. The identity-bound record is written with an incomplete outcome
+before local preparation, then replaced atomically with the final record; a host failure can leave that
+incomplete record and partial logs, never a successful proof. Only
 `public-availability-proved` permits the next manual record step; it is **not** REL-2's promotion
 proof. Nonzero exit, timeout, interruption or missing evidence leaves no successful proof and blocks
 tag/release creation. Treat the published version as burned, retain the incident evidence and follow

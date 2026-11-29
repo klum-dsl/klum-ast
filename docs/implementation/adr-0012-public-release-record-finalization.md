@@ -17,9 +17,12 @@ superseded, while their complete product boundary and release-record ordering ar
 A credential-free foreground local command, documented in [RELEASING.md](../../RELEASING.md#local-public-availability-proof),
 uses the exact committed wrapper/fixtures: `release/plugin-consumer` resolves the three Portal markers once, then
 `release/maven-consumer` polls Maven Central for the full eight-coordinate product. Explicit stage/version/SHA must
-match the successful REL-1 receipt and clean checkout. Every attempt uses fresh home/cache/project directories.
-One finite deadline covers execution and waits, kills stuck consumer process groups, and produces a local success
-or failure record with logs/evidence. No local credential, GitHub write or publication operation is added.
+match the successful REL-1 receipt and clean checkout. Local prerequisite checks verify the effective JDK 17 before any registry attempt. The unchanged wrapper prepares
+its exact configured distribution once with `--version` in an isolated project/home. Only its `wrapper/dists`
+cache is linked into each fresh attempt home; dependency caches, properties, init state and outputs are never
+shared. The consumer remains the complete-product authority. One finite deadline covers preflight, preparation,
+execution and waits, kills stuck consumer process groups, and produces a local success or phase-specific failure
+record with logs/evidence. An identity-bound incomplete record and absolute deadline are retained before preparation. No local credential, GitHub write or publication operation is added.
 
 After those checks succeed, the maintainer explicitly creates the annotated `v<version>` tag at the authorized SHA and a
 matching non-draft GitHub release (`prerelease` for a candidate). This is intentionally not an environment gate inside a

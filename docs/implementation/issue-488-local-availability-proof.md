@@ -94,3 +94,46 @@ release-history rewrite or unrelated issue update is included.
 
 No real release rehearsal is part of validation. Hosted CI/Sonar results must be read at the delivered PR head;
 local checks do not attest to external publication or complete a release.
+
+
+## Focused review remediation
+
+Reviewed baseline: `6caca3f626be37bed05bbf2d5c50a26a0d8ceeee` (draft PR #1149). Reviewed history is preserved.
+The original validation above describes that baseline; the following checks describe the additive remediation.
+
+- **P2 distribution reuse:** prepare the exact committed wrapper once with `--version` in a separate disposable
+  project/home. Share only its `wrapper/dists` directory through a link in each fresh attempt home. The wrapper
+  JAR, version, distribution URL and integrity configuration are unchanged; dependency caches, properties,
+  init-script state and project outputs are never shared. No user cache or persistent shared cache is consulted.
+  The command deliberately supports the committed standard wrapper cache layout, failing local preparation for
+  a changed layout instead of introducing cache-path configuration.
+- **P2 local preflight:** check supported host/Node and Git/tar/Bash, read stable VM properties from the effective
+  Java executable, require its JDK 17 compiler and pin that Java home for subsequent commands. Preflight and
+  wrapper preparation have separate failure phases/logs and cannot count as unsuccessful Maven attempts.
+  Source export, preparation, consumer execution and waits share one deadline, bounded by elapsed and absolute
+  clocks. An incomplete identity/deadline record is retained before preparation and finalized atomically.
+- **P3 completeness:** remove the redundant seven-line/version check and its synthetic artifact list. The existing
+  committed consumer owns complete product verification and evidence; monitor success still requires its zero
+  exit and all required evidence. The unchanged workflow contract checks the eight Maven coordinates (including
+  the BOM) and three Portal markers. No second product manifest is introduced.
+- **P3 test inputs:** bound release fixture inputs to the three consumer source trees' Gradle files, excluding
+  `build` and `.gradle`. Monitor scripts, workflow definitions, runbook and exact wrapper inputs remain declared.
+- The existing process-group cancellation implementation was extracted for reuse by wrapper preparation without
+  changing its lifecycle. Reuse the original real offline Gradle cancellation evidence; do not repeat that probe.
+
+Focused evidence:
+
+- **13 monitor tests passed**, including shared-distribution/fresh-product-cache assertions across Portal/Maven
+  retries, wrong Java version, missing compiler, preparation failure/timeout, retained incomplete record and
+  absolute deadline expiry; existing identity, isolation, interruption and required-evidence regressions remain.
+- A one-off offline probe used the **committed wrapper JAR** with a tiny synthetic local Gradle distribution and
+  checksum. After preparation, the distribution ZIP was deleted: Portal and two Maven-style launches still reused
+  the installed distribution while each had an empty product cache. A clean install with a wrong checksum failed.
+  This verifies the real wrapper mechanism without accessing a registry or copying ordinary user caches. Probe:
+  `/private/tmp/rel-poll-wrapper-reuse-probe.py`; output: `/private/tmp/rel-poll-wrapper-reuse-probe.log`.
+- Focused `ReleaseCiWorkflowTest`, renderer and actual test-input inspection passed together in **23s** (43 tasks).
+  The input probe planted transient `.gradle` and `build` Gradle files; neither appeared in the declared input set.
+  Both temporary files were removed. Log: `/private/tmp/rel-poll-remediation-focused.log`.
+- The current no-recovery rule was explicit in the original maintainer-approved assignment and ADR 0012. A concrete
+  observation-versus-publication recovery alternative has been sent to Hive for approval before policy changes.
+  This section records that request rather than assuming authorization; the strict normative rule is unchanged here.
