@@ -30,6 +30,13 @@
   bytecode. See [migration guidance](docs/user/Migration.md#named-module-helper-repair)
   ([#1137](https://github.com/klum-dsl/klum-ast/issues/1137)).
 
+## Release tooling
+
+- End protected REL-1 publication with a published-pending receipt. Move bounded Portal/Maven Central availability
+  proof to an explicit credential-free local command, so propagation no longer holds an Actions runner. Manual
+  tag/release creation still follows proof; independent REL-2 and consumer qualification remain required. See
+  [release procedure](RELEASING.md#local-public-availability-proof) ([#488](https://github.com/klum-dsl/klum-ast/issues/488)).
+
 ## Documentation
 
 - Document existing Jackson in-memory effective-value projection, with executable examples of a named reconstruction

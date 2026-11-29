@@ -86,6 +86,16 @@ test {
     systemProperty 'klum.portalPlugin', portalPlugin.absolutePath
 
     inputs.files(rootProject.file('.github/scripts/verify-release-ci.cjs'),
+            rootProject.file('.github/scripts/prove-public-availability.cjs'),
+            rootProject.file('.github/scripts/prove-public-availability.test.cjs'),
+            rootProject.file('RELEASING.md'),
+            rootProject.file('gradlew'),
+            rootProject.file('gradle/wrapper/gradle-wrapper.jar'),
+            rootProject.file('gradle/wrapper/gradle-wrapper.properties'),
+            rootProject.fileTree('release') {
+                include 'consumer/**/*.gradle', 'plugin-consumer/**/*.gradle', 'maven-consumer/**/*.gradle'
+                exclude '**/build/**', '**/.gradle/**'
+            },
             rootProject.fileTree('.github/workflows'))
     systemProperty 'klum.repositoryRoot', rootProject.projectDir.absolutePath
 

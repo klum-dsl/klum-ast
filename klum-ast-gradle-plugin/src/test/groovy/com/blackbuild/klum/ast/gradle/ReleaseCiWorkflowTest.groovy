@@ -179,6 +179,104 @@ class ReleaseCiWorkflowTest extends Specification {
         pullRequest.find { it.name == 'Confirm selected validation' }.if == 'always()'
     }
 
+    @Issue('488')
+    def 'REL-1 ends with a truthful receipt and no public registry wait'() {
+        given:
+        Map receipt = release.jobs['publication-receipt']
+        List publicationSteps = release.jobs.publish.steps
+
+        expect:
+        release.jobs.keySet() == ['validate-release-input', 'verify-release-identity-available',
+                'verify-release-ci', 'stage-pending-documentation', 'publish', 'publication-receipt'] as Set
+        release.jobs.publish.needs == ['validate-release-input', 'verify-release-identity-available',
+                'verify-release-ci', 'stage-pending-documentation']
+        receipt.needs == 'publish'
+        !receipt.containsKey('if')
+        !receipt.environment
+        receipt.permissions == [contents: 'read']
+        receipt.'timeout-minutes' == 5
+        receipt.steps.size() == 2
+        receipt.steps[0].run.contains('outcome: "published; public availability proof pending"')
+        receipt.steps[0].env.EXPECTED_COMMIT == '${{ inputs.commit }}'
+        receipt.steps[0].env.RELEASE_STAGE == '${{ inputs.stage }}'
+        receipt.steps[0].env.RELEASE_VERSION == '${{ inputs.version }}'
+        receipt.steps[0].env.SOURCE_BRANCH == '${{ github.ref_name }}'
+        receipt.steps[0].run.contains('$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT')
+        receipt.steps[0].run.contains('$GITHUB_STEP_SUMMARY')
+        receipt.steps[1].with.name == 'publication-receipt-${{ github.run_id }}.${{ github.run_attempt }}'
+        receipt.steps[1].with.'if-no-files-found' == 'error'
+        !receipt.toString().contains('secrets.')
+        !release.toString().contains('sleep ')
+        !release.toString().contains('seq 1 12')
+        !release.toString().contains('release/maven-consumer')
+        !release.toString().contains('release/plugin-consumer')
+        publicationSteps.any { it.name == 'Require every protected credential before publication' }
+        publicationSteps.any { it.name == 'Recheck the pending documentation handoff' }
+        publicationSteps.any { it.name == 'Recheck remote release identity availability' }
+        publicationSteps.last().env.keySet() == ['KLUM_AST_RELEASE_AUTHORIZED',
+                'ORG_GRADLE_PROJECT_sonatypeUsername', 'ORG_GRADLE_PROJECT_sonatypePassword',
+                'ORG_GRADLE_PROJECT_signingKey', 'ORG_GRADLE_PROJECT_signingPassword',
+                'GRADLE_PUBLISH_KEY', 'GRADLE_PUBLISH_SECRET'] as Set
+    }
+
+    @Issue('488')
+    def 'REL-2 independently validates the manual record before a fresh proof and Pages promotion'() {
+        given:
+        Map proof = readWorkflow('verify-public-release.yml')
+        Map resolve = proof.jobs.resolve
+        String policy = new File(root, 'RELEASING.md').text
+
+        expect:
+        proof.jobs['validate-release-record'].needs == 'validate-identity'
+        resolve.needs == ['validate-identity', 'validate-release-record']
+        resolve.steps.find { it.name == 'Resolve the complete public product with clean caches' }.run
+                .contains('-p release/consumer verifyPublicProduct')
+        resolve.steps.find { it.name == 'Resolve the complete public product with clean caches' }.env
+                .GRADLE_USER_HOME == '${{ runner.temp }}/gradle-user-home'
+        proof.jobs['promote-public-documentation'].needs == 'resolve'
+        proof.jobs['promote-public-documentation'].with.proof_run == '${{ needs.resolve.outputs.proof_run }}'
+        !resolve.toString().contains('publication-receipt')
+        policy.indexOf('### Local public availability proof') < policy.indexOf('After that proof succeeds')
+        policy.replaceAll(/\s+/, ' ').contains('Only `public-availability-proved` permits the next manual record step')
+    }
+
+    @Issue('488')
+    def 'isolated consumers retain all public coordinates and Portal markers without local fallback'() {
+        given:
+        String maven = new File(root, 'release/maven-consumer/build.gradle').text
+        String portal = new File(root, 'release/plugin-consumer/settings.gradle').text
+        Set coordinates = (maven =~ /com\.blackbuild\.klum\.ast:([a-z-]+):/).collect { it[1] } as Set
+        Set markers = (portal =~ /id "([a-z.-]+)" version releaseVersion/).collect { it[1] } as Set
+        List settings = ['maven-consumer', 'plugin-consumer'].collect {
+            new File(root, "release/$it/settings.gradle").text
+        }
+
+        expect:
+        coordinates ==
+                ['klum-ast-bom', 'klum-ast-annotations', 'klum-ast', 'klum-ast-runtime',
+                 'klum-ast-test-support', 'klum-ast-jackson', 'klum-ast-bean-validation', 'klum-ast-gradle-plugin'] as Set
+        markers ==
+                ['com.blackbuild.klum-ast-schema', 'com.blackbuild.klum-ast-model', 'com.blackbuild.convention.groovy'] as Set
+        settings[0].count('mavenCentral()') == 1
+        !settings[0].contains('gradlePluginPortal()')
+        settings[1].count('gradlePluginPortal()') == 1
+        !settings[1].contains('mavenCentral()')
+        settings.every { !it.contains('mavenLocal') && !it.contains('includeBuild') && !it.contains('url') }
+    }
+
+    @Issue('488')
+    def 'local public availability monitor handles failures deadlines and clean consumer isolation'() {
+        when:
+        Process process = new ProcessBuilder('node', '--test', '--test-reporter=tap', '.github/scripts/prove-public-availability.test.cjs')
+                .directory(root).redirectErrorStream(true).start()
+        String output = process.inputStream.text
+        int result = process.waitFor()
+
+        then:
+        result == 0
+        output.contains('# fail 0')
+    }
+
     Map readWorkflow(String name) {
         new Yaml().load(new File(root, '.github/workflows/' + name).text) as Map
     }
