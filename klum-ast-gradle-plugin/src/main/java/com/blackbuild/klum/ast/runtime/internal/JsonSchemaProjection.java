@@ -451,7 +451,7 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
         Map<String, Object> ref = Map.of("$ref", reference(identity));
         definitions.computeIfAbsent(identity, ignored -> Map.of("anyOf", List.of(
                 map(ref), Map.of("type", ARRAY_TYPE, ITEMS, ref), Map.of("type", STRING_TYPE),
-                Map.of("type", BOOLEAN_TYPE), Map.of("type", "integer"), Map.of("type", "number"), Map.of("type", "null"))));
+                Map.of("type", BOOLEAN_TYPE), Map.of("type", "number"), Map.of("type", "null"))));
         return map(ref);
     }
 

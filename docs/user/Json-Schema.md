@@ -981,8 +981,8 @@ encountered failure, retaining earlier effects. See [order and failures](Structu
 ## Bounded raw data
 
 An explicit [RawData payload](Structured-Input.md#bounded-raw-data) projects as an object whose additional properties
-reference one shared recursive definition. That definition uses `anyOf` for object/array/string/boolean/integer/number/null;
-integers also satisfy number, so `oneOf` would reject valid integer leaves. Root Lists/scalars/null remain outside the
+reference one shared recursive definition. That definition uses `anyOf` for object/array/string/boolean/number/null.
+The number branch admits both integers and decimals. Root Lists/scalars/null remain outside the
 member grammar. Outer field Required, Javadoc, examples and deprecation do not decorate the shared definition.
 RawData does not project Size or recursive/container-element constraints. It adds no runtime schema gate.
 

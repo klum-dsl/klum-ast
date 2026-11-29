@@ -82,7 +82,7 @@ class KlumJsonSchemaGenerationTest extends Specification {
         root.properties.settings == [type: 'object', additionalProperties: ['$ref': '#/$defs/klum%3A%3ARawDataValue'],
                 description: 'Alternate settings.', examples: ['{retry: 0}']]
         data.keySet() == ['anyOf'] as Set
-        data.anyOf*.type == ['object', 'array', 'string', 'boolean', 'integer', 'number', 'null']
+        data.anyOf*.type == ['object', 'array', 'string', 'boolean', 'number', 'null']
         data.anyOf[0].additionalProperties == ['$ref': '#/$defs/klum%3A%3ARawDataValue']
         data.anyOf[1].items == ['$ref': '#/$defs/klum%3A%3ARawDataValue']
         schema.'$defs'.size() == 2

@@ -114,8 +114,9 @@ remain data, never reference/tag/execution instructions. Maps preserve supplied 
 for unordered callers; Lists preserve element order. Each encountered container is copied, including repeated acyclic
 containers at multiple placements. Detect cycles with the active ancestry identity set, not a global seen set that rejects
 valid repetition or preserves aliases. Reject self-cycles, Map/List mutual cycles and a back-edge into the enclosing domain
-input; retain source/member/index/key diagnostics. Consider an explicit traversal stack to avoid unsafe recursion without
-introducing a public depth quota. Duplicate detection and parser marks cannot be recovered after parsing into a Map.
+input; retain source/member/index/key diagnostics. Use a straightforward recursive copier with ancestry cleanup in
+try/finally; qualify realistic nesting and sequential Lists without a public depth quota. Duplicate detection and parser
+marks cannot be recovered after parsing into a Map.
 
 Canonical numeric results are BigInteger/BigDecimal with exact values, no numeric-looking String conversion, arbitrary
 Number execution or NaN/infinity. A narrow implementation recommendation is exact integer-wrapper to BigInteger and
@@ -151,7 +152,7 @@ all RawData uses in the generated document; do not mutate it with member metadat
       "anyOf": [
         {"type": "object", "additionalProperties": {"$ref": "#/$defs/RawDataValue"}},
         {"type": "array", "items": {"$ref": "#/$defs/RawDataValue"}},
-        {"type": "string"}, {"type": "boolean"}, {"type": "integer"},
+        {"type": "string"}, {"type": "boolean"},
         {"type": "number"}, {"type": "null"}
       ]
     }
@@ -162,8 +163,8 @@ all RawData uses in the generated document; do not mutate it with member metadat
 ```
 
 This is a payload illustration, not a new root document format or a fixed public definition name. The outer member remains
-object-rooted; directly referencing the all-value union would wrongly admit root Lists/scalars/null. Use anyOf because an
-integer is also a JSON Schema number. Keep existing surrounding closed domain-body shapes and optional member semantics.
+object-rooted; directly referencing the all-value union would wrongly admit root Lists/scalars/null. The number branch
+also admits integers, so no separate integer branch is needed. Keep existing surrounding closed domain-body shapes and optional member semantics.
 Multiple fields/methods share the recursive definition but keep their own Javadoc, deprecation and documentary examples
 on their outer use. Existing field Struct.Required affects its surrounding domain object's required list; it does not
 make nested keys required or establish runtime presence validation. It does not gain method placement.
@@ -205,7 +206,7 @@ Focused acceptance: direct field and one method without Operation; mixed nested 
 '8080', false, zero, exact BigInteger/BigDecimal, nested null and empty containers. Assert root Map-only grammar; one
 invocation/replacement for nonempty and empty; omitted field preserves initializer; caller and repeated-container aliases
 are absent. Invalid deep leaf and a cycle reject before this call, with a correct path and retained earlier effects.
-Generate and validate actual recursive schema (integer accepted despite number overlap), root type and two members with
+Generate and validate actual recursive schema (integers admitted by number), root type and two members with
 different outer prose/deprecation/examples/Required facts. Verify no recursive constraint assertions or initialization.
 Retain typed-map/unmarked Object/null and basic single-route/scalar-alternative controls. Run focused Groovy 3 tests for
 compiler/runtime consumers plus plugin tests while iterating. R2/R3 expand the acceptance corpus and establish the complete

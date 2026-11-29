@@ -40,7 +40,7 @@ for generation in (3, 4, 5):
     validator = Draft202012Validator(document)
     tree = {"literal.dotted.key": "8080", "false": False, "zero": 0,
             "huge": 123456789012345678901234567890, "exact": Decimal("1.234567890123456789E+200"),
-            "rows": [{"$ref": "literal", "<<": []}, None, {}, [], True]}
+            "rows": [{"$ref": "literal", "<<": [], "integers": [1, -2, 123456789012345678901234567890]}, None, {}, [], True]}
     for instance in ({"configuration": {}}, {"configuration": tree}, {"configuration": tree, "settings": tree}):
         assert validator.is_valid(instance), (generation, instance, list(validator.iter_errors(instance)))
         accepted += 1
@@ -49,8 +49,8 @@ for generation in (3, 4, 5):
                      {"configuration": {}, "unknown": {}}):
         assert not validator.is_valid(instance), (generation, instance)
         rejected += 1
-    # The recursive union remains integer/number-overlapping and contains no member assertions/prose.
+    # The number branch also admits integers; the recursive union contains no member assertions/prose.
     value = document["$defs"]["klum::RawDataValue"]
-    assert [branch["type"] for branch in value["anyOf"]] == ["object", "array", "string", "boolean", "integer", "number", "null"]
+    assert [branch["type"] for branch in value["anyOf"]] == ["object", "array", "string", "boolean", "number", "null"]
     assert "description" not in value and "minProperties" not in str(document)
 print(f"RawData Draft 2020-12: 3 schemas; {accepted} accepted, {rejected} rejected")

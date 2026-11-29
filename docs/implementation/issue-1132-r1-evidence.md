@@ -19,13 +19,13 @@ fact. No parallel descriptor or Model-field admission reflection is added.
 One normalized RAW_DATA kind drives interpretation and projection. Field execution records one invocation and uses
 existing guarded internal attribute assignment; it never calls generated Map population. Authored operations retain the
 exact public signature. Argument checking/copy completes before either operation. Empty Maps replace, omission preserves,
-and earlier operations survive failure. Copying uses an explicit traversal stack and the existing ancestry identity set,
+and earlier operations survive failure. Copying uses recursion with try/finally cleanup of the existing ancestry identity set,
 rejecting cycles while making every repeated acyclic container occurrence independent. Numeric wrappers are admitted by
 exact class: integral wrappers become BigInteger; BigInteger/BigDecimal retain their values; finite Float/Double become
 BigDecimal from their represented binary value. Arbitrary Number implementations are not executed for conversion.
 
 Projection emits object-rooted members and one deterministic collision-safe `klum::RawDataValue` recursive definition.
-The definition uses object/array/string/boolean/integer/number/null under anyOf. Outer prose, deprecation, examples and
+The definition uses object/array/string/boolean/number/null under anyOf. Outer prose, deprecation, examples and
 field Required remain local; hard RawData constraints, including Size, are not lowered. Projection fixtures throw on
 Schema initialization/operation execution and pass without executing either.
 
@@ -41,7 +41,7 @@ Schema initialization/operation execution and pass without executing either.
 - Independent oracle (`jsonschema==4.23.0`):
   `python klum-ast-gradle-plugin/src/test/resources/validate_raw_data_schema.py klum-ast-gradle-plugin/build/schema-validation`.
   **3 actual generated Draft 2020-12 schemas; 9 accepted and 24 rejected documents.** Decimal values are decoded exactly;
-  nested integers remain valid despite the integer/number overlap. Missing Required, root Lists/scalars/null and unknown
+  nested integers remain valid through the number branch. Missing Required, root Lists/scalars/null and unknown
   outer members reject. No production validator or handwritten replacement schema is used.
 
 ## Minimal real mixed-artifact evidence
@@ -78,7 +78,7 @@ or an independent-review claim. Standards review flattened a nested conditional,
 branch, added branch braces and expanded annotation Javadoc. Specification review confirms whole-field replacement,
 shared admission/projection, exact numbers, nested null and paired fail-closed facts; no remaining R1 finding.
 
-`RawDataTest#'carries an external configuration tree through one explicit operation'` carries Issue 1132, the documentary
+`RawDataDocumentaryTest#'carries an external configuration tree through one explicit operation'` carries Issue 1132, the documentary
 tag and a See link to [Structured Input](../user/Structured-Input.md#bounded-raw-data). That page, annotation Javadoc,
 [JSON Schema](../user/Json-Schema.md#bounded-raw-data), [migration navigation](../user/Migration.md#bounded-raw-data-opt-in)
 and CHANGES describe the implemented slice and pending qualification. Existing sidebar entries already expose these pages.
@@ -177,3 +177,54 @@ regressions in 54s, plus diff/documentation checks. A second root run and compat
 identical constant substitution; the preceding full local and hosted product checks remain separately dated evidence.
 Fresh full hosted qualification on the new head/current base remains required. Final results are recorded in the same
 consolidated PR follow-up comment rather than producing transient PR-body edits.
+
+
+## Focused R1 refinement — 2026-11-29
+
+Refinement review point: `85b4713f653f32caea899a5601bf478f7cc87210`; integrated master base:
+`bb8f9f2f3455739bb14099fdda0b9fbaf4efdda1`. Earlier qualification above records the original implementation and Sonar
+follow-ups; the refinement adds commits and preserves that reviewed history.
+
+The RawData copier now uses ordinary recursive Map/List iteration, fresh LinkedHashMap/ArrayList containers and the
+existing ancestry identity set with try/finally cleanup. RawStep, callback sinks, the work deque, exit steps, temporary
+child lists and duplicate ancestry bookkeeping are removed. A 64-level alternating Map/List fixture exercises 128 nested
+containers; a 1,000-element LinkedList fixture throws on indexed access and proves sequential iteration. Existing alias,
+literal-key/order, enclosing-domain back-edge, numeric and invalid-path regressions remain. This is realistic-depth
+qualification, with no unlimited-depth promise or quota subsystem. Exact binary-value BigDecimal normalization and its
+localized `java:S2111` suppression remain unchanged.
+
+`RawDataFieldAssignmentTest` exercises an active Builder with a renamed RawData field and a decoy field matching the
+external name. It compares ordinary property assignment and RawData storage, checks canonical numeric values, observes
+exactly one field attribution event through the existing BreadcrumbCollector for empty and nonempty replacement,
+inspects the same live field value after a caught deep-invalid argument, and checks expired/current-session sealed
+Builders and ordinary lifecycle counts. The fixture also authors a legal Builder helper named `setInstanceAttribute`.
+
+Independent Specification review identified that this helper could intercept the new virtual public-writer call. The
+first distinguishing run compiled the fixture and failed **3 of 6** field-seam cases: the helper ran and the old field
+value remained (`/private/tmp/klum-1132-field-collision-red.log`). The correction shares the existing guarded
+normalization/storage body through the existing-named protected `$setInstanceAttribute` hook; RawData uses that hook.
+GeneratedKlumBuilder retains its declared final bridge and bytecode owner, preserving ordinary assignment and JPMS
+linkage. No public setter, arbitrary-write API, second mutation engine or attribution subsystem is introduced.
+
+The recursive schema now has six branches: object, array, string, boolean, number and null. JSON Schema number admits
+integers without a redundant integer branch; runtime BigInteger/BigDecimal canonicalization is unchanged. Assertions,
+existing schema prose and the independent Python oracle agree. The oracle exercises nested positive/negative integers,
+a nested large integer, a top-level large leaf and exact Decimal values against actual emitted documents.
+
+The independently readable `RawDataDocumentaryTest` now owns the example, Issue 1132, documentary tag and See link;
+Structured Input links reciprocally to its source. CHANGES already describes the same accepted feature contract and
+needs no release-note change. No additional design document is created.
+
+Independent Standards and Specification reviews of the refinement found no remaining issue after the helper-collision
+correction and a minor oracle-comment typo. These were independent source reviews by two review agents; neither ran
+Gradle, and their verdicts do not substitute for execution or hosted qualification. The implementation also received
+Standards/Specification self-review. The focused field tests bring forward only the basic R1 writer seam; broader
+inheritance, marker composition, Template/copy and active-Builder behavior remain R2. Complete new artifact/adopter
+qualification remains R3; the prior minimal real mismatch evidence is retained without repeating its matrix.
+
+Focused refinement validation: `:klum-ast:test` with RawData, structured-input, operation-selection, scalar-alternative,
+Builder-dispatch, sealed/lifecycle, breadcrumb and JPMS package-boundary filters passed **501 tests, no failures/skips**;
+`:klum-ast-runtime:test` passed **116 tests, no failures, one pre-existing skip**. This includes all **48 RawData cases**
+and all **7 existing JPMS package-boundary cases**. The three source-free schema fixtures passed (Groovy 3/4/5);
+the independent actual-output oracle passed **3 schemas, 9 accepted and 24 rejected documents**. Logs:
+`/private/tmp/klum-1132-refine-regressions-final.log` and `/private/tmp/klum-1132-refine-regressions.log`.
