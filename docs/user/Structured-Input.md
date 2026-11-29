@@ -55,9 +55,9 @@ members. Field Required, authored prose, examples and deprecation stay outside t
 constraint projection, parser policy, custom schema fragment or automatic runtime JSON Schema validation. Use matched
 compiler/runtime/schema-plugin artifacts and recompile participating Schemas; mismatched or incomplete contracts reject.
 
-This is the minimal [#1132](https://github.com/klum-dsl/klum-ast/issues/1132) R1 vertical. R2/R3 retain the broader
-annotation/active-Builder/Template/copy boundary corpus and complete artifact/adopter qualification. No general Model
-output/reconstruction or YAML/Jackson behavior is added.
+The R1/R2 [#1132](https://github.com/klum-dsl/klum-ast/issues/1132) qualification covers the bounded grammar,
+declaration identity, active Builder, Template/copy and rejection boundaries. R3 retains complete packaged-artifact,
+JPMS and adopter qualification. No general Model output/reconstruction or YAML/Jackson behavior is added.
 
 ## Adopt YAML for a Schema
 
