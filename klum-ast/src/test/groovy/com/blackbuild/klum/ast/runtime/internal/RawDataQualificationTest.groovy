@@ -85,6 +85,7 @@ class RawDataQualificationTest extends AbstractDSLSpec {
 
         then:
         active.configuration == [:]
+        initialConfiguration == [initial: true]
         activeFirst == [first: true]
         !activeFirst.is(initialConfiguration)
         activeAfterOmission.is(activeFirst)
@@ -96,6 +97,8 @@ class RawDataQualificationTest extends AbstractDSLSpec {
         !recipients[0].configuration.template.is(recipients[1].configuration.template)
         !recipients[0].configuration.is(template.configuration)
         !recipients[0].configuration.template.is(template.configuration.template)
+        !recipients[1].configuration.is(template.configuration)
+        !recipients[1].configuration.template.is(template.configuration.template)
         copy.configuration == donor.configuration
         !copy.configuration.is(donor.configuration)
         !copy.configuration.donor.is(donor.configuration.donor)

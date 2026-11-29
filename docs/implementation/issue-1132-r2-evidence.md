@@ -60,7 +60,8 @@ The existing three-generation
 `KlumJsonSchemaGenerationTest` RawData projection fixture also passes. Its generated schema files are present, but the
 separate Python Draft 2020-12 oracle could not run in this environment because the optional `jsonschema` package is absent;
 the R1 oracle result remains the latest direct independent validation of unchanged projector output and is not represented
-as a new R2 result. Standards and Specification reviews of the final two commits found no remaining findings.
+as a new R2 result. The original R2 review found no remaining findings; the independent remediation re-reviews are
+recorded with the additive follow-up.
 
 Normal exact-head hosted qualification and Sonar remain required. This document does not claim R3's source-free packaged
 consumer, new RawData JPMS, Java/static/dynamic consumer or adopter evidence, and it adds no parser/YAML/Jackson/output,
