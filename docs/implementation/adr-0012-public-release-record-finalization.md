@@ -54,6 +54,34 @@ The exceptional `recover-public-release-record.yml` is read-only. It accepts a f
 when its proof, promotion, deployment, and immutable ledger evidence match exactly, then validates the manually created
 annotated tag and release. It has no release-record environment and no repository-write authority.
 
+## Experimental milestone amendment (2026-11-30)
+
+Related: #488. The maintainer approved KlumAST-local preparation for `4.3.0-m.1`, Maven Central plus Plugin Portal,
+with no publication authority in this preparation. The same REL-1 workflow/publisher/receipt and existing offline
+controls are extended; no second release pipeline, Gradle fixture suite or product manifest is introduced.
+
+- Add `milestone` / positive immutable `X.Y.Z-m.N`, master only, with identical merged source/workflow SHA.
+  Reuse the existing `release-candidate` protected approval/credential environment, no wider token permission.
+- Preserve ordinary exact-SHA push CI/Sonar, preflight and evidence freshness. At each protected Gradle operation,
+  milestone ancestry requires version authorization, the sole complete-product entry and a live same-evidence
+  recheck that authenticates the active existing REL-1 workflow. RC/final retain `check`/renderer prerequisites.
+- Skip milestone pending Pages/handoff and release-side matrix repetition only; retain complete signed Central
+  staging/close/release, classified JARs, metadata and all Portal markers. Receipt remains published-pending.
+- Extend the existing credential-free local resolve-back command for milestone identity; retain both real registry
+  consumers, fresh dependency state, bounded off-runner waiting, proof-before-record and accepted read-only recovery.
+  The matching annotated tag/non-draft experimental prerelease follows complete proof. No milestone REL-2/Pages,
+  branding, freeze, stable/latest aliases or RC promotion; RC/final and ordinary CI rules remain unchanged.
+
+Commit boundaries: (1) bounded protected admission/publisher and existing offline controls; (2) policy/runbook/plan.
+Coverage roles are regression for trust/failure containment and artifact qualification for disposable packaging and
+fixture application. Reuse existing setup and product declarations; retain distinct RC/final prerequisite controls.
+Final qualification is root `check`, focused release regressions, local packaging/consumer rehearsal, YAML/shell,
+Markdown/link and diff checks. No hosted sampling, secret values, protected execution or real publication is permitted.
+Tracker impact: none; no new issue, closure, milestone or curation change. Hive must review the preparation candidate
+before push/PR, and separately authorize any later publication. ScHelm consumption is separately owned and does not
+gate this preparation. The later operator must complete the publication audit; no persistent orchestration evidence
+stream is supplied here. Environment/approval prerequisites are listed in the runbook, without settings mutation.
+
 ## RC.14 recovery
 
 For the prior finalizer failure, first create the exact annotated `v4.0.0-rc.14` tag at

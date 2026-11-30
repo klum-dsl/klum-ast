@@ -1,6 +1,6 @@
 # Releasing KlumAST
 
-This is the KlumAST-local procedure for release candidates (RCs) and finals. It implements
+This is the KlumAST-local procedure for experimental milestones, release candidates (RCs) and finals. It implements
 [ADR 0012](docs/adr/0012-shared-prerelease-channel-policy.md); that ADR is the authority for
 the shared channel vocabulary and immutability rules. This file does not authorize a release.
 Only an explicitly authorized maintainer may approve the protected `release-candidate` or
@@ -45,6 +45,57 @@ a reviewed full commit SHA. Maintainers must review any pin update before author
 use; this is a release gate, not permission to substitute an arbitrary action revision during
 an incident.
 
+## Experimental 4.3 milestone preparation and later publication
+
+The intended first immutable experimental version is **`4.3.0-m.1`**, stage **`milestone`**. Subsequent `m.N`
+numbers must be positive and strictly increasing, with no leading zeros. The operator checks prior publication
+and incident records as well as tags/releases; an untagged burned publication is still used. No overwrite or
+registry repair is permitted. Pin the exact version in every dependency and plugin declaration; never use a
+floating selector or promote a milestone to an RC. The experiment claims neither RC/final feature completeness
+nor compatibility. There is no release/docs-site freeze or ScHelm adoption requirement for this preparation.
+
+This preparation does **not** authorize publication. After the preparation PR is independently reviewed and merged,
+a later separately authorized maintainer must check these prerequisites without printing secret values:
+
+1. Select the full merged `master` SHA, also the exact trusted REL-1 workflow revision. Dispatch from `master` with
+   that identical SHA, explicit `milestone` and exact version. No maintenance, PR, fork, tag or topic-branch path is
+   eligible. Required GitHub identities are repository `40505913`, CI workflow `23237467`, Sonar App `12526` and the
+   existing REL-1 workflow `316955949` at `.github/workflows/release.yml` (metadata checked 2026-11-30).
+2. Ordinary same-repository master **push** CI for that exact SHA must have completed successfully, including
+   authentic Sonar. The existing preflight and immediate recheck retain newest eligible run/latest attempt and
+   changed-evidence rejection. A currently running or failed push run cannot be replaced by local tests or an old run.
+3. The existing `release-candidate` environment must admit `master` and require its maintainer review of the displayed
+   experimental stage/version/SHA. Its required-reviewer and custom branch-policy protections were observed on
+   2026-11-30; recheck them before use. The six named credentials in the trust map must be provisioned by the human
+   owner, with Central namespace/staging permission, valid signing identity and Portal ownership for all three IDs.
+   No environment/settings or credentials are configured by this preparation; no new privileged environment is needed.
+4. Verify the next unused monotonic milestone identity and retain the explicit publication authorization and selected
+   CI evidence in the release audit. No persistent orchestration evidence stream is provided by this preparation;
+   the later operator must supply that audit record and retain the receipt, proof and manual record identities.
+
+The existing REL-1 publisher uses complete signed Maven Central stage/close/release at the configured Central
+compatibility endpoint, then Plugin Portal, then its published-pending receipt. It keeps all eight Maven coordinates,
+matching BOM/plugin metadata, exactly three public markers and all applicable classified JARs. No registry writes,
+production keys, protected dispatch/approval, tag or GitHub release are part of local preparation/rehearsal.
+
+For **milestone only**, the pending-documentation job and handoff check are skipped. Protected operation ancestry
+requires `verifyReleaseVersion`, the sole `publishCompleteKlumAstProduct` entry and `verifyMilestoneReleaseCi`,
+a live read-only recheck of the same CI evidence and active trusted REL-1 run at the matching workflow/source SHA.
+The GitHub reader receives an environment allowlist without registry/signing/Portal credentials. A raw task or
+stage/version/authorization flag alone is insufficient. The release-side full test/renderer matrix is reused from
+ordinary CI rather than repeated. RC/final retain their current Gradle `check`/renderer chain and pending Pages gates;
+ordinary master/PR qualification is unchanged.
+
+After later protected publication, run the [same local availability command](#local-public-availability-proof) with
+`--stage milestone --version 4.3.0-m.1`, the exact source SHA and matching successful receipt. The receipt must bind
+`master` and identical workflow/source SHA. Use fresh isolated dependency state, real Central and Portal only,
+no credentials, `mavenLocal`, composite build or local override, and bounded observation off the hosted runner.
+Publication/product failure burns the version. Observation recovery follows the existing absolute-deadline policy;
+no restart silently grants more time. After complete successful proof, manually create the exact annotated
+`v4.3.0-m.1` tag and matching non-draft **experimental prerelease**. This step is separately authorized.
+Milestones stop there: no pending Pages, branding, REL-2, site deployment or stable/latest/preview/line aliases.
+The RC/final procedure below remains binding for subsequent releases.
+
 ## Before approving an RC or final
 
 1. Confirm an explicit human authorization for this exact stage, version, and full commit SHA
@@ -55,7 +106,7 @@ an incident.
    `release/<major>.<minor>.x` line derived from the requested version, proves the selected SHA is
    an ancestor of that line, and rejects an existing `v<version>` tag or GitHub release.
 3. Verify the expected version: an RC is `X.Y.Z-rc.N` with a new increasing `N`; a final is
-   exactly `X.Y.Z`. Alpha, beta, milestone, and snapshot names are not release channels.
+   exactly `X.Y.Z`. Alpha, beta and snapshot names are not RC/final release channels. Milestones use only the distinct path below.
 4. Confirm `CHANGES.md` remains under the projected final `(unreleased)` heading while RCs
    are evaluated. After accepting the last RC, only the ADR 0012 documentation-only exception
    may date the exact final heading; any substantive source, dependency, signing, publication,
@@ -303,7 +354,8 @@ dependency correction is the REL-B slice of [#903](https://github.com/klum-dsl/k
 Every actual protected signing, Sonatype initialization, protected Maven upload, staging close/release
 and Plugin Portal operation depends on `verifyProtectedReleaseAuthorization`. That task requires
 successful `verifyReleaseVersion`, `verifyVersionedDocumentationRenderer` and the existing root `check`,
-then enforces the `publishCompleteKlumAstProduct` entry. Dependency failure blocks the operation even
+then enforces the `publishCompleteKlumAstProduct` entry. This describes RC/final; the milestone-only
+CI-reuse prerequisite is specified above. Dependency failure blocks the operation even
 with reordered commands, parallel execution or `--continue`. Staging release also requires successful
 close, and Portal publication requires successful Sonatype close/release.
 
@@ -364,7 +416,8 @@ node .github/scripts/prove-public-availability.cjs \
   --output /absolute/path/to/new-public-availability-proof
 ```
 
-For a final use `--stage final --version <X.Y.Z>` with its own exact SHA and receipt. Select JDK 17
+For a final use `--stage final --version <X.Y.Z>` with its own exact SHA and receipt. For an experimental
+milestone use `--stage milestone --version <X.Y.Z-m.N>` with matching master workflow/source identity. Select JDK 17
 through `JAVA_HOME` before starting. Before any registry attempt, the command checks Node.js 20+,
 macOS/Linux, Git, tar and Bash, and checks the effective Java executable's VM properties plus its
 `javac` executable for JDK 17. It pins that verified Java home for all isolated wrapper/consumer processes.
@@ -445,7 +498,8 @@ this **read-only proof** under these conditions; the command does not resume a p
    all old/new evidence paths in the release audit alongside the publication receipt. The latest success must be a
    complete `public-availability-proved` record for that exact identity **inside its authorized window**, with both
    channels' evidence. Only then may the maintainer create the annotated tag and GitHub release. REL-2's independent
-   exact-source public proof, protected Pages promotion and independent external-consumer qualification remain required.
+   exact-source public proof, protected Pages promotion and independent external-consumer qualification remain required
+   for RC/final. Milestones retain their separate experimental endpoint above.
 
 This is a maintainer-controlled restart using the existing interface, not an automatic recovery engine or permission
 to repair an immutable publication. Publication defects and confirmed product failures retain the burned-version policy
@@ -453,11 +507,11 @@ in the [failure table](#failure-and-recovery).
 
 After that proof succeeds, the maintainer creates the release record as an explicit, separate action:
 an **annotated** `v<version>` tag at the exact authorized SHA and a non-draft GitHub release targeting
-that same SHA (`prerelease` for an RC). This is deliberately outside a waiting environment approval:
+that same SHA (`prerelease` for an RC or experimental milestone). This is deliberately outside a waiting environment approval:
 every environment approval remains an approval only, and the record step cannot silently require extra
 work halfway through a running workflow.
 
-Then dispatch [REL-2: Verify public release](.github/workflows/verify-public-release.yml) from the same allowed source line, with
+For RC/final, then dispatch [REL-2: Verify public release](.github/workflows/verify-public-release.yml) from the same allowed source line, with
 only the exact `candidate`/`final` stage, version, and full source SHA. It first rejects a missing,
 lightweight, or wrongly targeted tag and any mismatched/draft/wrong-stage GitHub release. Only then does
 its credential-free `resolve` job re-prove the complete product from clean caches and retain an immutable

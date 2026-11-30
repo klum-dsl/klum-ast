@@ -6,6 +6,8 @@ Amended: 2026-08-07 (public release-record ordering and availability proof)
 
 Amended: 2026-11-29 (local public availability proof; no runner wait after protected publication; approved read-only proof recovery)
 
+Amended: 2026-11-30 (KlumAST-local experimental immutable milestones)
+
 Status: Accepted
 
 Related work: [#488 — Audit, document, and improve the release and publishing process](https://github.com/klum-dsl/klum-ast/issues/488),
@@ -29,13 +31,47 @@ same policy locally; this ADR is the durable shared baseline.
 | --- | --- |
 | Snapshot, development snapshot, immutable snapshot | Developer integration only; never the named remote consumer-validation result. |
 | Central/Nexus staging | Signing and repository-acceptance gate; not an external-consumer channel. |
-| Release candidate (RC) | The sole supported public prerelease channel. Every published product coordinate and applicable plugin marker is publicly resolvable, immutable, and validated by a clean external consumer. |
+| Experimental milestone (KlumAST only) | Immutable opt-in integration experiment, beginning with `4.3.0-m.1`; no RC/final completeness or compatibility claim. |
+| Release candidate (RC) | The supported public release-validation prerelease channel. Every published product coordinate and applicable plugin marker is publicly resolvable, immutable, and validated by a clean external consumer. |
 | Final | The formal release, published and independently re-verified. |
 | Alpha / beta | Unsupported unless a later, explicit cross-repository decision defines their purpose and recovery rules. |
 
 An RC validates its source commit and release configuration; it does not prove that differently versioned final artifacts
 are byte-identical. RCs are short-lived validation artifacts, normally only a small number per release. There is no hard
 cap: an unusually complex release such as KlumAST 4.0 may need more. They are not a long-term production release channel.
+
+### KlumAST experimental milestone stage
+
+The maintainer-approved KlumAST-local stage is `milestone`, with exact `X.Y.Z-m.N` versions and a positive,
+strictly increasing `N` (no zero or leading zero). The intended first version is `4.3.0-m.1`. Select one full
+merged `master` SHA, identical to the trusted REL-1 workflow revision. Successful ordinary same-repository
+exact-SHA master push CI and authentic Sonar are genuine required inputs, under ADR 0030's unchanged newest-run,
+latest-attempt, complete-evidence and immediate protected-recheck policy. The existing protected `release-candidate`
+environment separately approves the explicitly named milestone/version/SHA; this never authorizes an RC or final.
+
+Reuse the existing complete signed Maven Central staging/close/release and three-marker Plugin Portal publisher
+and published-pending receipt. The milestone-only amendment to ADR 0030's local Gradle prerequisites replaces the
+release-side `check`/renderer repetition with a live exact-SHA CI recheck that also authenticates the active existing
+REL-1 workflow and matching source revision. Local stage/version/environment flags alone cannot admit it. Every
+actual protected action still requires the sole complete-product entry, exact version authorization and successful
+prerequisite ancestry. RC/final local dependencies, pending documentation, branding and REL-2 are unchanged.
+Ordinary master/PR CI and its full matrix are unchanged; this is no general reduced-qualification selector.
+
+Milestones have no release or docs-site freeze, pending Pages snapshot, branding gate, REL-2 Pages promotion or
+stable/latest/preview/line alias change. Applicable source, Javadoc and other classified JARs and signatures remain
+part of the real Central product. Only site deployment is omitted. Credential-free local public availability proof
+still resolves the complete exact-version BOM/Maven product and all three Portal markers from real repositories in
+fresh isolated dependency state, off the hosted runner. Only after success may a maintainer create the exact annotated
+tag and matching non-draft GitHub prerelease, explicitly labelled experimental. There is no RC/final feature-completeness
+or compatibility claim, floating selector, overwrite, registry repair or promotion of milestone artifacts into an RC.
+A later RC/final is independently authorized and qualified under its unchanged gates. ScHelm consumption is separately
+owned and does not gate this KlumAST preparation; no cross-repository milestone policy is established.
+
+Publication failure versus observation failure follows the recovery policy below without a silent extra window.
+Partial/inconsistent/invalid milestone publication burns that `m.N`; retain the failed identity and use the next
+increasing number. A successful immutable publication may receive only authorized read-only observation recovery,
+with the same receipt/stage/version/full SHA, every prior record/log and original absolute deadline retained.
+Expired/exhausted/unprovable windows require explicit disposition before another bounded read-only window.
 
 ### Version, promotion, and recovery
 
@@ -70,7 +106,7 @@ remain separate requirements. Local runbooks implement this as a controlled manu
 
 ### Authorization and validation
 
-Every public RC and final release requires explicit human authorization through a protected release path. Ordinary CI
+Every public milestone, RC and final release requires explicit human authorization through a protected release path. Ordinary CI
 performs unprivileged validation. After authorization it may automate release steps, but signing and publishing credentials
 exist only in protected environments and must never be exposed to pull-request/fork workflows or logs. Final authorization
 is separate from RC authorization.
@@ -85,9 +121,9 @@ its six artifacts and two plugin markers; KlumAST proves all Maven artifacts and
 Every version that reaches Maven Central, the Plugin Portal, or another public product registry must have an immutable
 annotated Git tag and a matching GitHub release record. The record is created only after public availability proof has
 resolved the complete product, never before publication and never after the independent external-consumer check. For
-an RC the GitHub release is a prerelease.
+an RC or experimental milestone the GitHub release is a prerelease.
 
-The required order is: protected artifact publication ending with a published-pending receipt; a credential-free
+For RC/final the required order is: protected artifact publication ending with a published-pending receipt; a credential-free
 local agent or maintainer Plugin Portal marker check; bounded local Maven Central resolve-back polling; maintainer
 creation of the exact annotated tag and matching GitHub release; a manually dispatched verification workflow that
 validates that record before its credential-free proof and protected documentation promotion; then independent external-consumer validation against that normal public surface.
