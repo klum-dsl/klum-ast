@@ -6,6 +6,7 @@ Status: **Accepted policy: D1–D6 and O1.**
 Implementation status: **S1 operative guidance, manual decision table and Git regression are recorded in the
 [S1 runbook](../implementation/issue-1127-s1-manual-admission.md). No automated admission or CI behavior change.**
 S2–S6 remain unimplemented; workflow, settings, protection, precheck and Vortex behavior is unchanged.
+The [draft/ready amendment below](#proposed-amendment--draft-preview-and-ready-qualification) is **proposed, not accepted or active**.
 
 Authority: maintainer decisions relayed through KlumAST Hive on 2026-11-28. Related:
 [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). The
@@ -141,6 +142,29 @@ removal may substitute for selected executed checks. All current protection requ
 Policy decisions are settled. Trusted producer mechanism, topology map, wiring, capstone recording and activation are
 future implementation decisions requiring a separately authorized assignment. Master-push and release full producers
 remain unchanged during the first rollout. Do not weaken release proof to admit a reduced PR route.
+
+## Proposed amendment — Draft preview and ready qualification
+
+Prepared 2026-11-30 under #1127; requires maintainer acceptance and separately authorized implementation/activation.
+This explicitly proposes a timing exception to D3's **“Every executable PR”** wording; accepted D3 still governs today.
+Proposed replacement for that first sentence only:
+
+> Every executable PR entering or remaining ready for review retains a complete fresh Groovy 3 baseline with normal
+> coverage and hosted Sonar source analysis before merge qualification. A positively admitted same-repository draft
+> may receive budgeted advisory preview only; promotion starts the applicable complete qualification route even without
+> a source push. Preview supplies no merge qualification and cannot satisfy authoritative required checks.
+
+The [implementation plan's draft/ready section](../implementation/issue-1127-qualification-policy-proposal.md#proposed-draftready-timing-extension)
+owns preview budget, event/race controls, trust prerequisites and rollout. Recommend cheap executed checks without automatic
+Gradle initially; a small focused G3 slice needs separate preparation-inclusive cost evidence. No same-project/required
+Sonar in draft; a separate advisory analysis channel is deferred until independently qualified.
+
+D2's independent conservative minimum still applies to ready qualification; preview is not a reduced authoritative lane
+or worker-selected minimum. All remaining D3 coverage/analysis constraints and D5's full master pushes are retained.
+Existing exact-current-base/head/integration confirmation, genuinely eligible prose routing, metadata-only event routing,
+full merge-group fallback, protections and ADR 0030 exact-head release proof retain their contracts. No topology narrowing,
+proof reuse, capstone change or check/protection migration follows from this amendment. Draft publication does not waive
+another assignment's publication prerequisites.
 
 ## Consequences and alternatives
 
