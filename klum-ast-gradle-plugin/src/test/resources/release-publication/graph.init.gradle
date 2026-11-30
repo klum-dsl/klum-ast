@@ -24,6 +24,8 @@
 import org.gradle.api.GradleException
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import org.gradle.api.publish.maven.tasks.PublishToMavenLocal
+import org.gradle.api.tasks.testing.Test
+import org.gradle.testing.jacoco.tasks.JacocoReport
 import org.gradle.plugins.signing.Sign
 import org.gradle.plugins.signing.signatory.Signatory
 
@@ -75,13 +77,29 @@ gradle.projectsEvaluated {
                 }
             }
             boolean milestone = product.findProperty('release.stage') == 'milestone'
-            def required = [':verifyProtectedReleaseAuthorization', ':verifyReleaseVersion',
-                            ':verifyVersionedDocumentationRenderer', ':check'] +
-                    (milestone ? [':verifyMilestoneReleaseCi'] : [])
+            def required = [':verifyProtectedReleaseAuthorization', ':verifyReleaseVersion'] +
+                    (milestone ? [] : [':verifyVersionedDocumentationRenderer', ':check'])
             operations.each { operation ->
                 Set actual = ancestors(operation, [] as Set)
                 if (!actual.containsAll(required))
                     throw new GradleException("Missing protected prerequisites for ${operation.path}: ${required - actual}")
+            }
+            if (milestone) {
+                def complete = product.tasks.named('publishCompleteKlumAstProduct').get()
+                Set paths = ancestors(complete, [] as Set)
+                def selected = paths.collect { product.tasks.getByPath(it) }
+                def qualification = selected.findAll { task ->
+                    task instanceof Test || task instanceof JacocoReport || task.name == 'check' ||
+                            task.name in ['verifyVersionedDocumentationRenderer', 'renderVersionedDocumentation',
+                                          'preparePendingDocumentationStage'] || (task.name ==~ /(?i).*groovy[45].*test.*/)
+                }
+                assert qualification.empty : "Milestone includes qualification: ${qualification*.path}"
+                assert paths.contains(':klum-ast-gradle-plugin:assemble')
+                assert paths.contains(':klum-ast-gradle-plugin:jar')
+                assert paths.contains(':klum-ast-gradle-plugin:generatePluginVersionMarker')
+                def publications = product.subprojects.findAll { it.tasks.findByName('publishToSonatype') != null }
+                assert publications.every { paths.contains(":${it.name}:publishToSonatype".toString()) }
+                println "Milestone publication ancestry (${paths.size()} tasks): ${paths.sort().join(', ')}"
             }
             assert signingTasks > 0 && uploads > 0
             logger.lifecycle("Verified ${operations.size()} protected operations ($signingTasks signing, $uploads Maven uploads), and ${normal.size()} unsigned development entries.")

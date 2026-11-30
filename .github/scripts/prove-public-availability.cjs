@@ -50,9 +50,9 @@ function options(args) {
     result[key] = args[i + 1];
   }
   if (names.some(n => result[n] === undefined)) throw new Error(`Required options: ${names.join(', ')}`);
-  const pattern = result.stage === 'milestone' ? /^\d+\.\d+\.\d+-m\.[1-9]\d*$/ : result.stage === 'candidate' ? /^\d+\.\d+\.\d+-rc\.[1-9]\d*$/ : /^\d+\.\d+\.\d+$/;
-  if (!['milestone', 'candidate', 'final'].includes(result.stage) || !pattern.test(result.version) || !/^[a-f0-9]{40}$/.test(result.commit))
-    throw new Error('Require an exact milestone/candidate/final version and full lowercase source SHA.');
+  const pattern = result.stage === 'candidate' ? /^\d+\.\d+\.\d+-rc\.[1-9]\d*$/ : /^\d+\.\d+\.\d+$/;
+  if (!['candidate', 'final'].includes(result.stage) || !pattern.test(result.version) || !/^[a-f0-9]{40}$/.test(result.commit))
+    throw new Error('Require an exact candidate/final version and full lowercase source SHA.');
   for (const key of ['timeout-seconds', 'poll-seconds']) {
     if (!/^[1-9]\d*$/.test(result[key]) || !Number.isSafeInteger(Number(result[key])))
       throw new Error(`${key} must be a finite positive integer.`);
@@ -69,8 +69,8 @@ function validate(opts) {
   const line = `release/${opts.version.split('.').slice(0, 2).join('.')}.x`;
   if (receipt.schemaVersion !== 1 || receipt.stage !== opts.stage || receipt.version !== opts.version ||
       receipt.sha !== opts.commit || receipt.outcome !== PENDING ||
-      !(opts.stage === 'milestone' ? ['master'] : ['master', line]).includes(receipt.sourceBranch) || !/^\d+\.\d+$/.test(receipt.receiptRun) ||
-      (!/^[a-f0-9]{40}$/.test(receipt.workflowSha) || (opts.stage === 'milestone' && receipt.workflowSha !== opts.commit)))
+      !['master', line].includes(receipt.sourceBranch) || !/^\d+\.\d+$/.test(receipt.receiptRun) ||
+      !/^[a-f0-9]{40}$/.test(receipt.workflowSha))
     throw new Error('Publication receipt must match the explicit stage, version, source SHA and allowed source line.');
   return receipt;
 }

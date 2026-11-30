@@ -316,26 +316,11 @@ tasks.register("verifyReleaseVersion") {
     }
 }
 
-// This checks CI and claimed run/job context, not the identity of this invoking process.
-// Keep full local prerequisites; protected environments alone grant publication credentials.
-def verifyMilestoneReleaseCi = tasks.register('verifyMilestoneReleaseCi', Exec) {
-    group = 'verification'
-    dependsOn tasks.named('verifyReleaseVersion')
-    // The GitHub reader gets no signing, registry or Portal credentials from the publishing process.
-    setEnvironment(['PATH', 'GH_TOKEN', 'GITHUB_REPOSITORY', 'GITHUB_API_URL', 'GITHUB_SHA',
-                    'GITHUB_WORKFLOW_REF', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'EXPECTED_COMMIT',
-                    'SOURCE_BRANCH', 'CI_RUN_ID', 'CI_RUN_ATTEMPT', 'SONAR_CHECK_ID',
-                    'KLUM_AST_RELEASE_AUTHORIZED'].collectEntries { [(it): System.getenv(it) ?: ''] })
-    environment 'RELEASE_STAGE', releaseStage.getOrElse('')
-    environment 'RELEASE_VERSION', releaseVersion.getOrElse('')
-    commandLine 'node', '.github/scripts/verify-release-ci.cjs', '--milestone-recheck'
-}
-
 def protectedReleaseAuthorization = tasks.register('verifyProtectedReleaseAuthorization') {
     group = 'verification'
-    description = 'Requires local release validation and the complete-product entry before protected operations.'
-    dependsOn tasks.named('verifyReleaseVersion'), tasks.named('verifyVersionedDocumentationRenderer'), tasks.named('check')
-    dependsOn { milestoneRelease.get() ? [verifyMilestoneReleaseCi] : [] }
+    description = 'Requires version authorization and the complete-product entry; RC/final also require qualification.'
+    dependsOn tasks.named('verifyReleaseVersion')
+    dependsOn { milestoneRelease.get() ? [] : [tasks.named('verifyVersionedDocumentationRenderer'), tasks.named('check')] }
     doLast {
         if (!gradle.taskGraph.hasTask(':publishCompleteKlumAstProduct'))
             throw new GradleException('Use publishCompleteKlumAstProduct; individual protected operations are forbidden.')
@@ -359,7 +344,7 @@ def publishGradlePlugins = project(":klum-ast-gradle-plugin").tasks.named("publi
 tasks.register("publishCompleteKlumAstProduct") {
     group = "publishing"
     description = "Publishes the complete protected KlumAST Maven and Gradle Plugin Portal product."
-    dependsOn tasks.named("check")
+    dependsOn { milestoneRelease.get() ? [] : [tasks.named("check")] }
     dependsOn closeSonatypeStagingRepository
     dependsOn publishGradlePlugins
 }

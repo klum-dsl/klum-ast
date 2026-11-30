@@ -40,11 +40,21 @@ jobs:
           RELEASE_STAGE: ${{ inputs.stage }}
           RELEASE_VERSION: ${{ inputs.version }}
           SOURCE_REF: ${{ github.ref }}
+          EXPECTED_COMMIT: ${{ inputs.commit }}
+          WORKFLOW_COMMIT: ${{ github.sha }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_REPOSITORY_ID: ${{ github.repository_id }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
         shell: bash
         run: |
           set -euo pipefail
           if [[ "$RELEASE_STAGE" == milestone && "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-m\.[1-9][0-9]*$ ]]; then
             test "$SOURCE_REF" = refs/heads/master
+            test "$SOURCE_REPOSITORY" = klum-dsl/klum-ast
+            test "$SOURCE_REPOSITORY_ID" = 40505913
+            test "$WORKFLOW_REF" = klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/master
+            [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+            test "$EXPECTED_COMMIT" = "$WORKFLOW_COMMIT"
             echo 'name=release-candidate' >> "$GITHUB_OUTPUT"
           elif [[ "$RELEASE_STAGE" == candidate && "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]*$ ]]; then
             echo 'name=release-candidate' >> "$GITHUB_OUTPUT"
@@ -110,6 +120,7 @@ jobs:
 
   verify-release-ci:
     name: Verify exact-SHA CI and trusted SonarCloud
+    if: inputs.stage != 'milestone'
     needs: validate-release-input
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -133,7 +144,6 @@ jobs:
           EXPECTED_COMMIT: ${{ inputs.commit }}
           SOURCE_BRANCH: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ inputs.version }}
-          RELEASE_STAGE: ${{ inputs.stage }}
         run: node .github/scripts/verify-release-ci.cjs
 
   stage-pending-documentation:
@@ -155,9 +165,11 @@ jobs:
     name: Publish ${{ inputs.stage }} ${{ inputs.version }}
     if: >-
       always() && !cancelled() && needs.validate-release-input.result == 'success' &&
-      needs.verify-release-identity-available.result == 'success' && needs.verify-release-ci.result == 'success' &&
-      ((inputs.stage == 'milestone' && needs.stage-pending-documentation.result == 'skipped') ||
-       (inputs.stage != 'milestone' && needs.stage-pending-documentation.result == 'success'))
+      needs.verify-release-identity-available.result == 'success' &&
+      ((inputs.stage == 'milestone' && needs.verify-release-ci.result == 'skipped' &&
+        needs.stage-pending-documentation.result == 'skipped') ||
+       (inputs.stage != 'milestone' && needs.verify-release-ci.result == 'success' &&
+        needs.stage-pending-documentation.result == 'success'))
     needs: [validate-release-input, verify-release-identity-available, verify-release-ci, stage-pending-documentation]
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -174,6 +186,7 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
       - name: Retain the gate from the approved workflow revision
+        if: inputs.stage != 'milestone'
         env:
           WORKFLOW_COMMIT: ${{ github.sha }}
         shell: bash
@@ -191,11 +204,17 @@ jobs:
           EXPECTED_COMMIT: ${{ inputs.commit }}
           RELEASE_VERSION: ${{ inputs.version }}
           SOURCE_BRANCH: ${{ github.ref_name }}
+          RELEASE_STAGE: ${{ inputs.stage }}
+          WORKFLOW_COMMIT: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
           actual_commit=$(git rev-parse HEAD)
           test "$actual_commit" = "$EXPECTED_COMMIT"
+          if [[ "$RELEASE_STAGE" == milestone ]]; then
+            test "$SOURCE_BRANCH" = master
+            test "$EXPECTED_COMMIT" = "$WORKFLOW_COMMIT"
+          fi
           [[ "$RELEASE_VERSION" =~ ^([0-9]+)\.([0-9]+)\. ]] || exit 1
           maintenance_branch="release/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
           if [[ "$SOURCE_BRANCH" != master && "$SOURCE_BRANCH" != "$maintenance_branch" ]]; then
@@ -295,12 +314,12 @@ jobs:
           [[ "$DOCUMENTATION_DEPLOYMENT_ID" =~ ^[0-9]+\.[0-9]+$ ]]
           [[ "$DOCUMENTATION_PAGE_URL" =~ ^https:// ]]
       - name: Recheck exact-SHA CI and SonarCloud immediately before publication
+        if: inputs.stage != 'milestone'
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_COMMIT: ${{ inputs.commit }}
           SOURCE_BRANCH: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ inputs.version }}
-          RELEASE_STAGE: ${{ inputs.stage }}
           CI_RUN_ID: ${{ needs.verify-release-ci.outputs.run_id }}
           CI_RUN_ATTEMPT: ${{ needs.verify-release-ci.outputs.run_attempt }}
           SONAR_CHECK_ID: ${{ needs.verify-release-ci.outputs.check_id }}
@@ -312,14 +331,6 @@ jobs:
           node "$RUNNER_TEMP/verify-release-ci.cjs" --recheck
       - name: Verify, sign, stage, and publish the complete product
         env:
-          GH_TOKEN: ${{ inputs.stage == 'milestone' && github.token || '' }}
-          EXPECTED_COMMIT: ${{ inputs.stage == 'milestone' && inputs.commit || '' }}
-          SOURCE_BRANCH: ${{ inputs.stage == 'milestone' && github.ref_name || '' }}
-          RELEASE_VERSION: ${{ inputs.stage == 'milestone' && inputs.version || '' }}
-          RELEASE_STAGE: ${{ inputs.stage == 'milestone' && inputs.stage || '' }}
-          CI_RUN_ID: ${{ inputs.stage == 'milestone' && needs.verify-release-ci.outputs.run_id || '' }}
-          CI_RUN_ATTEMPT: ${{ inputs.stage == 'milestone' && needs.verify-release-ci.outputs.run_attempt || '' }}
-          SONAR_CHECK_ID: ${{ inputs.stage == 'milestone' && needs.verify-release-ci.outputs.check_id || '' }}
           KLUM_AST_RELEASE_AUTHORIZED: ${{ inputs.stage }}
           ORG_GRADLE_PROJECT_sonatypeUsername: ${{ secrets.SONATYPE_USERNAME }}
           ORG_GRADLE_PROJECT_sonatypePassword: ${{ secrets.SONATYPE_PASSWORD }}
@@ -327,19 +338,13 @@ jobs:
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$KLUM_AST_RELEASE_AUTHORIZED" != milestone ]]; then
-            unset GH_TOKEN EXPECTED_COMMIT SOURCE_BRANCH RELEASE_VERSION RELEASE_STAGE
-            unset CI_RUN_ID CI_RUN_ATTEMPT SONAR_CHECK_ID
-          fi
-          exec ./gradlew publishCompleteKlumAstProduct \
-            -Prelease.version=${{ inputs.version }} \
-            -Prelease.stage=${{ inputs.stage }}
+        run: >-
+          ./gradlew publishCompleteKlumAstProduct
+          -Prelease.version=${{ inputs.version }}
+          -Prelease.stage=${{ inputs.stage }}
 
   publication-receipt:
-    name: Published; public availability proof pending
+    name: Record publication outcome
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -347,7 +352,7 @@ jobs:
       contents: read
 
     steps:
-      - name: Record the publication handoff without claiming a completed release
+      - name: Record the stage-specific publication outcome
         env:
           RELEASE_STAGE: ${{ inputs.stage }}
           RELEASE_VERSION: ${{ inputs.version }}
@@ -358,16 +363,23 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p publication-receipt
+          if [[ "$RELEASE_STAGE" == milestone ]]; then
+            outcome='published; experimental and unqualified'
+            guidance='Publication acknowledged. Consumers own availability and acceptance. The maintainer may now create the exact annotated tag and non-draft experimental, unqualified prerelease under explicit authority.'
+          else
+            outcome='published; public availability proof pending'
+            guidance='Run the credential-free local proof from RELEASING.md before creating the annotated tag or GitHub release. REL-2 and independent consumer qualification still follow.'
+          fi
           jq -n --arg stage "$RELEASE_STAGE" --arg version "$RELEASE_VERSION" \
             --arg sha "$EXPECTED_COMMIT" --arg sourceBranch "$SOURCE_BRANCH" \
-            --arg workflowSha "$WORKFLOW_COMMIT" --arg receiptRun "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" \
+            --arg workflowSha "$WORKFLOW_COMMIT" --arg receiptRun "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" --arg outcome "$outcome" \
             '{schemaVersion: 1, stage: $stage, version: $version, sha: $sha,
               sourceBranch: $sourceBranch, workflowSha: $workflowSha, receiptRun: $receiptRun,
-              outcome: "published; public availability proof pending"}' \
+              outcome: $outcome}' \
             > publication-receipt/publication.json
           cat publication-receipt/publication.json >> "$GITHUB_STEP_SUMMARY"
-          echo 'Run the credential-free local proof from RELEASING.md before creating the annotated tag or GitHub release. Milestones remain experimental with no REL-2/Pages promotion; RC/final retain REL-2 and independent consumer qualification.' >> "$GITHUB_STEP_SUMMARY"
-      - name: Retain the published-pending receipt
+          echo "$guidance" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain the publication receipt
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: publication-receipt-${{ github.run_id }}.${{ github.run_attempt }}

@@ -567,14 +567,16 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
         assertTrue(!publicationStage.contains('git show-ref --verify'),
                 'publication must not decide release identity from runner-local Git refs')
         assertTrue(releaseWorkflow.indexOf('needs: [validate-release-input, verify-release-identity-available, verify-release-ci, stage-pending-documentation]') <
-                releaseWorkflow.indexOf('publishCompleteKlumAstProduct'), 'artifact publication must remain unreachable before pending documentation success')
+                releaseWorkflow.indexOf('publishCompleteKlumAstProduct'), 'RC/final publication must retain the pending-documentation dependency')
         assertTrue(!releaseWorkflow.contains('  verify-public-gradle-plugins:') &&
                 !releaseWorkflow.contains('  await-public-maven-product:') && !releaseWorkflow.contains('sleep '),
                 'REL-1 must end without public registry polling or an idle runner')
         assertContains(releaseWorkflow, '  publication-receipt:',
                 'REL-1 must retain a publication handoff after protected publication')
-        assertContains(releaseWorkflow, 'outcome: "published; public availability proof pending"',
-                'publication success must not claim public availability or a completed release')
+        assertContains(releaseWorkflow, "outcome='published; public availability proof pending'",
+                'RC/final publication must retain pending public proof')
+        assertContains(releaseWorkflow, "outcome='published; experimental and unqualified'",
+                'milestone publication must complete without a public-proof claim')
 
         String pluginConsumerSettings = new File(repositoryDirectory.get().asFile, 'release/plugin-consumer/settings.gradle').text
         String mavenConsumerSettings = new File(repositoryDirectory.get().asFile, 'release/maven-consumer/settings.gradle').text

@@ -80,75 +80,6 @@ class ReleaseCiPreflightTest extends Specification {
         recheck.selected == preflight.selected
     }
 
-    @Issue('488')
-    def 'milestone context requires the reviewed master workflow exact active publish job and complete CI'() {
-        given:
-        milestone()
-
-        when:
-        def result = verify()
-
-        then:
-        result.ok
-        result.selected == [run_id: 100, run_attempt: 1, check_id: 300]
-    }
-
-    @Issue('488')
-    def 'milestone cannot use a flag to bypass workflow source or ordinary CI identity: #scenario'() {
-        given:
-        milestone()
-        mutate(fixture)
-
-        when:
-        def result = verify()
-
-        then:
-        !result.ok
-
-        where:
-        scenario               | mutate
-        'absent workflow'      | { f -> f.identity.remove('workflow') }
-        'different source'     | { f -> f.identity.workflow.sha = TIP }
-        'untrusted ref'        | { f -> f.identity.workflow.ref = 'klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/topic' }
-        'maintenance'          | { f -> f.identity.branch = 'release/4.3.x' }
-        'RC relabelled'        | { f -> f.identity.version = '4.3.0-rc.1' }
-        'final relabelled'     | { f -> f.identity.version = '4.3.0' }
-        'candidate milestone'  | { f -> f.identity.stage = 'candidate' }
-        'zero counter'         | { f -> f.identity.version = '4.3.0-m.0' }
-        'other workflow'       | { f -> f.responses[REPO + '/actions/runs/500'].body.workflow_id = 99 }
-        'fork run'             | { f -> f.responses[REPO + '/actions/runs/500'].body.head_repository = [id: 99, full_name: 'fork/klum-ast'] }
-        'PR run'               | { f -> f.responses[REPO + '/actions/runs/500'].body.event = 'pull_request' }
-        'stale attempt'        | { f -> f.responses[REPO + '/actions/runs/500'].body.run_attempt = 2 }
-        'completed dispatch'   | { f -> f.responses[REPO + '/actions/runs/500'].body.status = 'completed' }
-        'unfinished push CI'   | { f -> f.responses[runsPath()].body.workflow_runs[0].status = 'in_progress' }
-        'untrusted Sonar'      | { f -> f.responses[checksPath()].body.check_runs[0].app.id = 99 }
-        'wrong stage job'      | { f -> f.responses[publishJobsPath()].body.jobs[0].name = 'Publish candidate 4.3.0-rc.1' }
-        'wrong version job'    | { f -> f.responses[publishJobsPath()].body.jobs[0].name = 'Publish milestone 4.3.0-m.2' }
-        'absent publish job'   | { f -> f.responses[publishJobsPath()].body = [total_count: 0, jobs: []] }
-        'waiting for approval' | { f -> f.responses[publishJobsPath()].body.jobs[0].status = 'waiting' }
-        'queued publish job'   | { f -> f.responses[publishJobsPath()].body.jobs[0].status = 'queued' }
-        'completed job'        | { f -> f.responses[publishJobsPath()].body.jobs[0].status = 'completed' }
-        'other attempt job'    | { f -> f.responses[publishJobsPath()].body.jobs[0].run_attempt = 2 }
-    }
-
-    private void milestone() {
-        fixture.identity += [stage: 'milestone', version: '4.3.0-m.1', requirePublishJob: true,
-            workflow: [sha: SHA, ref: 'klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/master',
-                       run_id: 500, run_attempt: 1]]
-        fixture.responses[REPO + '/actions/workflows/316955949'] =
-            [body: [id: 316955949, path: '.github/workflows/release.yml', state: 'active']]
-        def repository = [id: 40505913, full_name: 'klum-dsl/klum-ast']
-        fixture.responses[REPO + '/actions/runs/500'] = [body: [id: 500, run_attempt: 1,
-            workflow_id: 316955949, path: '.github/workflows/release.yml', repository: repository,
-            head_repository: repository, event: 'workflow_dispatch', head_branch: 'master', head_sha: SHA,
-            status: 'in_progress']]
-        fixture.responses[publishJobsPath()] = [body: [total_count: 1, jobs: [[
-            id: 501, run_id: 500, run_attempt: 1, head_sha: SHA,
-            name: 'Publish milestone 4.3.0-m.1', status: 'in_progress', conclusion: null]]]]
-    }
-
-    static String publishJobsPath() { REPO + '/actions/runs/500/attempts/1/jobs?per_page=100&page=1' }
-
     def 'reads every run job and check page before admitting evidence'() {
         given:
         def run = fixture.responses[runsPath()].body.workflow_runs[0]
@@ -544,10 +475,8 @@ class ReleaseCiPreflightTest extends Specification {
         !result.ok
     }
 
-    @Issue('488')
     def 'real gate CLI and workflow shell contain failures before a protected marker: #mode #failure'() {
         given:
-        if (stage == 'milestone') milestone()
         if (failure) fixture.responses[checksPath()].body.check_runs[0].conclusion = 'failure'
         new File(sandbox, 'fixture.json').text = JsonOutput.toJson(fixture)
         new File(sandbox, 'verify-release-ci.cjs').bytes = new File(root, '.github/scripts/verify-release-ci.cjs').bytes
@@ -558,8 +487,6 @@ class ReleaseCiPreflightTest extends Specification {
         git.setExecutable(true)
         Map workflow = new Yaml().load(new File(root, '.github/workflows/release.yml').text)
         String script = mode == 'preflight' ? workflow.jobs['verify-release-ci'].steps.last().run : workflow.jobs.publish.steps[-2].run
-        // This is a direct verifier CLI control; actual Gradle -> executable wiring is covered in ProtectedPublicationTest.
-        if (mode == 'milestone-recheck') script = 'node "$RUNNER_TEMP/verify-release-ci.cjs" --milestone-recheck'
         if (mode == 'preflight') script = script.replace('.github/scripts/verify-release-ci.cjs', new File(sandbox, 'verify-release-ci.cjs').path)
         def process = new ProcessBuilder('bash', '-e', '-c', script + '\ntouch protected-marker').directory(sandbox).redirectErrorStream(true)
         process.environment().putAll([
@@ -568,10 +495,7 @@ class ReleaseCiPreflightTest extends Specification {
             RELEASE_CI_FIXTURE: new File(sandbox, 'fixture.json').path,
             RUNNER_TEMP: sandbox.path, GITHUB_OUTPUT: new File(sandbox, 'outputs').path,
             GITHUB_REPOSITORY: 'klum-dsl/klum-ast', GH_TOKEN: 'fixture-token',
-            EXPECTED_COMMIT: SHA, SOURCE_BRANCH: 'master', RELEASE_VERSION: fixture.identity.version,
-            RELEASE_STAGE: stage, KLUM_AST_RELEASE_AUTHORIZED: stage,
-            GITHUB_SHA: SHA, GITHUB_RUN_ID: '500', GITHUB_RUN_ATTEMPT: '1',
-            GITHUB_WORKFLOW_REF: 'klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/master',
+            EXPECTED_COMMIT: SHA, SOURCE_BRANCH: 'master', RELEASE_VERSION: '4.1.0-rc.1',
             CI_RUN_ID: '100', CI_RUN_ATTEMPT: '1', SONAR_CHECK_ID: '300'
         ])
 
@@ -586,17 +510,11 @@ class ReleaseCiPreflightTest extends Specification {
         if (failure) assert !new File(sandbox, 'outputs').exists()
 
         where:
-        mode                | failure | stage
-        'preflight'         | true    | 'candidate'
-        'recheck'           | true    | 'candidate'
-        'preflight'         | false   | 'candidate'
-        'recheck'           | false   | 'candidate'
-        'preflight'         | true    | 'milestone'
-        'recheck'           | true    | 'milestone'
-        'milestone-recheck' | true    | 'milestone'
-        'preflight'         | false   | 'milestone'
-        'recheck'           | false   | 'milestone'
-        'milestone-recheck' | false   | 'milestone'
+        mode        | failure
+        'preflight' | true
+        'recheck'   | true
+        'preflight' | false
+        'recheck'   | false
     }
 
     def 'missing or ambiguous required job or step is rejected: #scenario'() {
