@@ -31,6 +31,7 @@ import com.blackbuild.klum.ast.runtime.internal.ClosureHelper;
 import com.blackbuild.klum.ast.runtime.internal.DslHelper;
 import com.blackbuild.klum.ast.runtime.internal.process.PhaseDriver;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin;
 import groovy.lang.Closure;
 
 import java.lang.annotation.Annotation;
@@ -120,10 +121,12 @@ public class KlumFieldAnnotationsValidator extends KlumLayeredAnnotationsValidat
                     (Class<? extends Closure<Object>>) marker.value(), instance, annotation, value);
         } catch (AssertionError error) {
             validationResult.addIssue(new KlumValidationIssue(breadcrumbPath, field.getName(),
-                    label + ": " + error.getMessage(), null, Validate.Level.ERROR));
+                    label + ": " + error.getMessage(), null, Validate.Level.ERROR,
+                    KlumValidationOrigin.relationshipConstraint(field, annotation.annotationType())));
         } catch (Exception error) {
             validationResult.addIssue(new KlumValidationIssue(breadcrumbPath, field.getName(),
-                    label + ": " + error.getMessage(), error, Validate.Level.ERROR));
+                    label + ": " + error.getMessage(), error, Validate.Level.ERROR,
+                    KlumValidationOrigin.relationshipConstraint(field, annotation.annotationType())));
         } finally {
             PhaseDriver.getContext().setMember(null);
         }
@@ -160,6 +163,7 @@ public class KlumFieldAnnotationsValidator extends KlumLayeredAnnotationsValidat
             return withExceptionCheck(
                     field.getName(),
                     validate.level(),
+                    KlumValidationOrigin.field(field),
                     () -> ClosureHelper.invokeClosureWithDelegate((Class<? extends Closure<Void>>) validate.value(), instance, value)
             );
     }
@@ -172,7 +176,7 @@ public class KlumFieldAnnotationsValidator extends KlumLayeredAnnotationsValidat
         if (message.isEmpty())
             message = String.format("Field '%s' must be set", field.getName());
 
-        return Optional.of(new KlumValidationIssue(breadcrumbPath, field.getName(), message, null, validate.level()));
+        return Optional.of(new KlumValidationIssue(breadcrumbPath, field.getName(), message, null, validate.level(), KlumValidationOrigin.field(field)));
     }
 
     @SuppressWarnings("java:S1126")

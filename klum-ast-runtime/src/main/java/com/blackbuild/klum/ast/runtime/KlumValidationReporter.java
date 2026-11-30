@@ -27,6 +27,8 @@ import com.blackbuild.klum.ast.Validate;
 import com.blackbuild.klum.ast.runtime.internal.InternalKlumObjectSupport;
 import com.blackbuild.klum.ast.runtime.internal.process.PhaseDriver;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin.ReportTarget;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult;
 
 import java.util.Objects;
@@ -105,7 +107,8 @@ public final class KlumValidationReporter {
         KlumValidationResult validationResult = InternalKlumObjectSupport.getOrCreateValidationResult(target.object());
         validationResult.addIssue(new KlumValidationIssue(validationResult.getBreadcrumbPath(),
                 member != null ? member : target.defaultMember(), Objects.requireNonNull(message, "message"), null,
-                Objects.requireNonNull(level, "level")));
+                Objects.requireNonNull(level, "level"), KlumValidationOrigin.explicitReport(
+                        explicitTarget == null ? ReportTarget.CURRENT : ReportTarget.EXPLICIT)));
     }
 
     private Target resolveTarget() {

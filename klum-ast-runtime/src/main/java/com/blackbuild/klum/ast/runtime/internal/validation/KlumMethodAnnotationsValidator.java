@@ -23,6 +23,7 @@
  */
 package com.blackbuild.klum.ast.runtime.internal.validation;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin;
 
 import com.blackbuild.klum.ast.Validate;
 import org.codehaus.groovy.runtime.InvokerHelper;
@@ -48,6 +49,7 @@ public class KlumMethodAnnotationsValidator extends KlumLayeredAnnotationsValida
         return withExceptionCheck(
                 method.getName() + "()",
                 level,
+                KlumValidationOrigin.methodRule(method),
                 () -> InvokerHelper.invokeMethod(instance, method.getName(), null)
         );
     }

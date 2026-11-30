@@ -26,6 +26,7 @@ package com.blackbuild.groovy.configdsl.transform
 import com.blackbuild.klum.ast.AbstractDSLSpec
 import com.blackbuild.klum.ast.RelationshipConstraint
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
 import org.codehaus.groovy.control.MultipleCompilationErrorsException
 import spock.lang.AutoCleanup
@@ -40,6 +41,7 @@ class RelationshipConstraintTest extends AbstractDSLSpec {
 
     def setup() { sysProps.setup() }
 
+    @Issue(['799', '1151'])
     def 'relationship constraints read completed values and attribute each source field'() {
         given:
         createNonDslClass '''
@@ -73,6 +75,7 @@ class RelationshipConstraintTest extends AbstractDSLSpec {
                 @AssertBounds(minimum = 5) @Field(FieldType.LINK) Pool repeated
                 @Bounds(minimum = 5) @Field(FieldType.OPTIONAL_LINK) Pool optional
             }
+            @DSL class Portfolio { Plan plan }
         '''
         def planType = getClass('constraints.Plan')
         def poolType = getClass('constraints.Pool')
@@ -85,24 +88,39 @@ class RelationshipConstraintTest extends AbstractDSLSpec {
         sysProps.set('klum.validation.skipVerify', 'true')
 
         when:
-        def plan = planType.Create.With {
-            owned(kafkaType) { slots 2 }
-            delegate.external = external
-            delegate.repeated = external
-            delegate.optional = external
+        def portfolio = getClass('constraints.Portfolio').Create.With {
+            plan {
+                owned(kafkaType) { slots 2 }
+                delegate.external = external
+                delegate.repeated = external
+                delegate.optional = external
+            }
         }
-        def issues = KlumObjectSupport.of(plan).validation.result.issues.toList()
+        def plan = portfolio.plan
+        def result = KlumObjectSupport.of(plan).validation.result
+        def issues = result.issues.toList()
 
         then:
+        result.modelType.orElseThrow().is(planType)
+        result.owningRelationship.orElseThrow().declaringClass.is(getClass('constraints.Portfolio'))
+        result.owningRelationship.orElseThrow().name == 'plan'
         plan.owned.class == kafkaType
         plan.external.is(external)
         plan.repeated.is(external)
         plan.optional.is(external)
         issues*.member.toSet() == ['owned', 'external', 'repeated', 'optional'] as Set
-        issues.every { it.breadcrumbPath.contains('Plan') && it.level.name() == 'ERROR' }
+        issues.every { it.breadcrumbPath == result.breadcrumbPath && it.level.name() == 'ERROR' }
         issues.find { it.member == 'repeated' }.message.contains('AssertBounds')
         issues.find { it.member == 'repeated' }.message.contains('pool is too small')
         issues.findAll { it.member != 'repeated' }.every { it.message.contains('Bounds') && it.message.contains('false') }
+        issues.every { issue ->
+            def origin = issue.origins.first()
+            origin.kind == KlumValidationOrigin.Kind.RELATIONSHIP_CONSTRAINT &&
+                    origin.declaringClass.orElseThrow().is(planType) &&
+                    origin.memberName.orElseThrow() == issue.member &&
+                    origin.relationshipConstraintType.orElseThrow().is(getClass(
+                            issue.member == 'repeated' ? 'constraints.AssertBounds' : 'constraints.Bounds'))
+        }
         poolType.validationCount == validationsBefore + 1
         KlumObjectSupport.of(external).validation.result.is(targetResult)
         targetResult.issues.toList() == targetIssues

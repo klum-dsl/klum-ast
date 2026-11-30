@@ -29,6 +29,8 @@ import com.blackbuild.klum.ast.runtime.KlumBuilderSupport
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
 import com.blackbuild.klum.ast.runtime.KlumSchemaRelationship
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import java.util.Optional
 
 @CompileStatic
@@ -65,6 +67,14 @@ class StaticReader {
         assert modelType.orElseThrow() == model.getClass()
         assert incoming.orElseThrow() == relationship.orElseThrow()
         assert support.validation.result.is(result)
+        KlumValidationIssue field = result.issues.find { it.member == 'cron' }
+        Set<KlumValidationOrigin> origins = field.origins
+        KlumValidationOrigin origin = origins.iterator().next()
+        assert origins.size() == 1 && origin.kind == KlumValidationOrigin.Kind.FIELD
+        Optional<Class<?>> declaringClass = origin.declaringClass
+        assert declaringClass.orElseThrow().is(model.getClass().superclass)
+        assert origin.memberName.orElseThrow() == 'cron'
+        assert origin.reportTarget.empty && origin.relationshipConstraintType.empty
     }
 }
 
@@ -84,6 +94,12 @@ class DynamicReader {
         assert structure.owningRelationship.orElseThrow().name == 'child'
         def saved = KlumObjectSupport.of(model).validation.result
         assert saved.modelType.orElseThrow().is(model.class)
+        def field = saved.issues.find { it.member == 'cron' }
+        def origin = field.origins.first()
+        assert origin.kind == KlumValidationOrigin.Kind.FIELD
+        assert origin.declaringClass.orElseThrow().is(model.class.superclass)
+        assert origin.memberName.orElseThrow() == 'cron'
+        assert origin.reportTarget.empty && origin.relationshipConstraintType.empty
         assert saved.owningRelationship.orElseThrow() == structure.owningRelationship.orElseThrow()
         assert !structure.getOwningRelationshipAnnotation(Deprecated).present
     }

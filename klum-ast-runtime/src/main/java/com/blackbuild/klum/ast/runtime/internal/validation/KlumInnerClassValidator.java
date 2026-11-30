@@ -23,6 +23,7 @@
  */
 package com.blackbuild.klum.ast.runtime.internal.validation;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin;
 
 import com.blackbuild.klum.ast.Validate;
 import com.blackbuild.klum.ast.runtime.KlumSchemaException;
@@ -58,6 +59,7 @@ public class KlumInnerClassValidator extends KlumAnnotationsValidator {
         Optional<KlumValidationIssue> issue = withExceptionCheck(
                 validatorInstance.getClass().getSimpleName() + "." + method.getName() + "()",
                 level,
+                KlumValidationOrigin.methodRule(method),
                 () -> InvokerHelper.invokeMethod(validatorInstance, method.getName(), null)
         );
 
