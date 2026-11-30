@@ -28,16 +28,17 @@ and resolve-back receive none of them. The publication workflow retains `content
 persisted checkout credential; it cannot push tags or create a GitHub release record.
 
 Maven publications are signed and staged through the configured Sonatype endpoint. Plugin
-markers and plugin publication use the Gradle Plugin Portal. A maintainer creates the immutable
-tag and GitHub release record only after the credential-free public proof succeeds. These systems
+markers and plugin publication use the Gradle Plugin Portal. Under explicit authority, a maintainer creates the immutable
+tag and GitHub release record after successful publication for a milestone, or after successful credential-free public
+proof for an RC/final. These systems
 cannot provide one cross-registry transaction: partial, inconsistent or invalid publication burns the
-version rather than permitting publication repair in place. Local read-only observation failures follow
+version rather than permitting publication repair in place. For RC/final, local read-only observation failures follow
 the controlled [proof recovery procedure](#controlled-read-only-proof-recovery); they do not by themselves establish invalid publication.
 
 The mutable `gitPublishPush` wiki path is deliberately not part of the protected artifact
 workflow. [ADR 0013](docs/adr/0013-versioned-documentation-and-javadocs.md) gives #456 the
 versioned documentation/Javadoc source, hosting, URL, preview, retention, and protected Pages
-stage. The delivered tracer and protected Pages stage are the documentation release gates; the
+stage. The delivered tracer and protected Pages stage are the RC/final documentation release gates; the
 mutable wiki remains migration-stub material only and is not a release destination.
 
 The protected release, pending-Pages, public-proof, and documentation-promotion workflows pin every external action to
@@ -375,7 +376,7 @@ key configuration. Unsigned Maven Local, file-repository publication, artifact p
 ordinary verification remain usable without release authorization. Local publishing does not require
 a signer; the complete protected product still requires signatures.
 
-These Gradle dependencies enforce local prerequisites. REL-A's read-only GitHub preflight and immediate
+These Gradle dependencies enforce local prerequisites. For RC/final, REL-A's read-only GitHub preflight and immediate
 post-approval recheck remain workflow prerequisites, and protected environments remain the credential
 authority. No local flag, file or successful task substitutes for those gates. Pending documentation,
 remote immutable-version checks, public resolve-back, REL-2 and independent consumer qualification
@@ -577,7 +578,7 @@ not change the general next-version recovery rule below.
 | --- | --- | --- |
 | Input, clean-checkout, version or environment approval fails | Fix before publication and obtain authorization again. | The unused version may be reused only if no tag or public artifact exists. |
 | RC/final tests or qualification fail | Correct the cause and obtain authorization again. | No qualification exception for RC/final; milestone product quality is not a publication prerequisite. |
-| Signing or Sonatype staging fails before release | Abort/drop the staging repository using the registry's protected operation; retain the incident evidence. | Use the next `m.N` or RC number if a tag or any artifact was created. |
+| Signing or Sonatype staging fails before release | Abort/drop the staging repository using the registry's protected operation; retain the incident evidence. | A failed milestone publication burns its version; use the next `m.N`. For an RC, use the next RC number if a tag or any artifact was created. |
 | Maven Central succeeds but Plugin Portal fails | Stop. Do not delete, overwrite, or republish Maven coordinates. Record the partial milestone or RC/final publication as failed/superseded. | Correct the cause and issue the next `m.N` or `rc.N`; do not repair a different registry under the old version. |
 | RC/final partial, inconsistent or invalid publication; confirmed published-product identity mismatch or incompatibility | Record the RC or final as failed/superseded; no tag, release, exact public documentation or alias. | The version is burned. For an RC use `rc.N+1`; never repair or republish the old identity. |
 | Local prerequisite/toolchain failure, process/host interruption or temporary connectivity failure | Retain all records/logs; no tag or release without complete successful proof. Correct the local environment or observation cause. | Authorized read-only restart under [controlled proof recovery](#controlled-read-only-proof-recovery), same receipt/stage/version/SHA, new output and fresh state, within the original deadline. Local failure alone does not burn the version. |
