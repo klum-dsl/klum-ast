@@ -30,8 +30,13 @@ import spock.lang.Issue
 import spock.lang.Specification
 import spock.lang.TempDir
 
+import java.util.jar.JarFile
+
 @Issue('981')
 class CompiledConverterJsonSchemaTest extends Specification {
+    private static final String COMPILER_IMPLEMENTATION = 'com.blackbuild.klum.ast.compiler.internal.ast.DSLASTTransformation'
+    private static final String PROJECTOR_IMPLEMENTATION = 'com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection'
+
     @TempDir File directory
     File producer
     File consumer
@@ -267,6 +272,7 @@ import com.blackbuild.klum.ast.*
     @Issue('1132')
     def 'packaged RawData hierarchy supports root body and independent consumers with Groovy #lane'() {
         given:
+        assertCompilerAndProjectorArtifacts()
         rawDataFixture(lane)
         runner(producer, ':schema:jar').build()
         ['domain', 'parent', 'schema'].each {
@@ -320,6 +326,18 @@ import com.blackbuild.klum.ast.*
         lane << ['3', '4', '5']
     }
 
+    private static void assertCompilerAndProjectorArtifacts() {
+        String compilerEntry = COMPILER_IMPLEMENTATION.replace('.', '/') + '.class'
+        assert System.getProperty('gdslCompilerClasspath').split(File.pathSeparator)
+                .collect { new File(it) }.findAll { it.isFile() && it.name.endsWith('.jar') }.any { artifact ->
+                    new JarFile(artifact).withCloseable { archive -> archive.getJarEntry(compilerEntry) != null }
+                } : 'The compiler absence control must name a class in the current compiler artifacts'
+        new JarFile(System.getProperty('schemaPluginJar')).withCloseable { archive ->
+            assert archive.getJarEntry(PROJECTOR_IMPLEMENTATION.replace('.', '/') + '.class') != null :
+                    'The projector absence control must name a class in the current plugin artifact'
+        }
+    }
+
     private void rawDataFixture(String lane) {
         producerFixture(lane)
         write(producer, 'domain/src/main/groovy/converterjson/ExternalValue.groovy', '''
@@ -371,7 +389,7 @@ klumSchema.jsonSchema.bodyRootTypes.add('converterjson.RawService')
     }
 }
 """
-        write(consumer, 'src/main/java/converterjson/JavaRawConsumer.java', '''
+        write(consumer, 'src/main/java/converterjson/JavaRawConsumer.java', """
 package converterjson;
 import groovy.lang.Closure;
 import java.math.BigInteger;
@@ -382,10 +400,12 @@ public class JavaRawConsumer {
     public static void main(String[] args) {
         Map<String, Object> tree = new LinkedHashMap<>();
         tree.put("literal.dotted.key", Arrays.asList(false, null, 0));
-        RawService root = RawService.Create.FromStruct(Map.of("service-id", "root", "configuration", tree));
+        RawService root = RawService.Create.FromStruct(Map.of("service-id", "root", "configuration", tree, "local-data", tree));
         if (!root.getName().equals("root") || root.getConfiguration() == tree
                 || !root.getConfiguration().get("literal.dotted.key").equals(Arrays.asList(false, null, BigInteger.ZERO)))
             throw new AssertionError("JAR-only root lost RawData shape or numeric canonicalization");
+        if (!root.getLocalData().equals(root.getConfiguration()) || root.getLocalData() == tree)
+            throw new AssertionError("JAR-only direct local RawData field lost its supplied value");
         RawService applied = RawService.Create.With("body", new Closure<Object>(null) {
             @Override public Object call() {
                 RawService_DSL.Builder<RawService> builder = (RawService_DSL.Builder<RawService>) getDelegate();
@@ -396,8 +416,8 @@ public class JavaRawConsumer {
         });
         if (!applied.getName().equals("body") || !applied.getConfiguration().isEmpty())
             throw new AssertionError("JAR-only active RawData method did not replace the field");
-        for (String implementation : Arrays.asList("com.blackbuild.klum.ast.compiler.internal.ast.DSLASTTransformation",
-                "com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection")) {
+        for (String implementation : Arrays.asList("${COMPILER_IMPLEMENTATION}",
+                "${PROJECTOR_IMPLEMENTATION}")) {
             try {
                 Class.forName(implementation);
                 throw new AssertionError("Compiler/projector leaked into the application: " + implementation);
@@ -408,7 +428,7 @@ public class JavaRawConsumer {
         System.out.println("JAVA-RAW-OK");
     }
 }
-''')
+""")
         ['Static', 'Dynamic'].each { kind ->
             write(consumer, "src/main/groovy/converterjson/${kind}RawConsumer.groovy", """
 package converterjson
@@ -417,10 +437,12 @@ ${kind == 'Static' ? '@CompileStatic' : ''}
 class ${kind}RawConsumer {
     static void main(String[] args) {
         Map<String, Object> tree = ['literal.dotted.key': [false, null, 0]]
-        RawService root = RawService.Create.FromStruct(['service-id': 'root', configuration: tree])
+        RawService root = RawService.Create.FromStruct(['service-id': 'root', configuration: tree, 'local-data': tree])
         assert root.name == 'root'
         assert root.configuration == ['literal.dotted.key': [false, null, BigInteger.ZERO]]
         assert !root.configuration.is(tree)
+        assert root.localData == root.configuration
+        assert !root.localData.is(tree)
         RawService applied = RawService.Create.With('body') {
             applyStruct([configuration: tree], 'groovy.json')
             applyStruct([settings: [:]], 'empty.json')

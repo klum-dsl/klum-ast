@@ -411,7 +411,7 @@ class JpmsPackageBoundaryTest extends Specification {
             assertFixtureOutput(namedModuleResult)
     }
 
-    @Issue("1137")
+    @Issue(["1137", "1132"])
     def "generated property assignment works on the classpath and module path"() {
         when:
         Map<String, ProcessResult> results = executeGeneratedHelperFixture(propertyAssignmentSource(),
@@ -438,59 +438,6 @@ class JpmsPackageBoundaryTest extends Specification {
         }
     }
 
-    @Issue('1132')
-    def "packaged RawData executes on the classpath and applicable named-module path"() {
-        when:
-        Map<String, ProcessResult> results = executeGeneratedHelperFixture(rawDataSource(),
-                ['raw-data'], ['$setInstanceAttribute'] as Set)
-
-        then:
-        results.each { placement, result ->
-            assert result.exitCode == 0 : "$placement: $result.output"
-            assert result.output.readLines().contains('helper=true') : "$placement: $result.output"
-        }
-    }
-
-    private static String rawDataSource() {
-        '''
-            package fixture.schema
-            import com.blackbuild.klum.ast.Builder
-            import com.blackbuild.klum.ast.DSL
-            import com.blackbuild.klum.ast.Struct
-            import com.blackbuild.klum.ast.runtime.KlumModelException
-            import java.lang.annotation.*
-            @Struct.RawData @Retention(RetentionPolicy.RUNTIME)
-            @Target([ElementType.FIELD, ElementType.METHOD])
-            @interface ExternalValue {}
-            @DSL class RawBase {
-                @ExternalValue Map<String, Object> configuration = [initial: true]
-                @ExternalValue @Builder.Method void settings(Map<String, Object> value) { configuration = value }
-            }
-            @DSL class RawService extends RawBase {}
-            class HelperMain {
-                static void main(String[] args) {
-                    def tree = ['literal.key': [false, null, 0, ['$ref': 'literal']]]
-                    def root = RawService.Create.FromStruct([configuration: tree], 'raw.json')
-                    assert root.configuration == ['literal.key': [false, null, BigInteger.ZERO, ['$ref': 'literal']]]
-                    assert !root.configuration.is(tree)
-                    def applied = RawService.Create.With {
-                        applyStruct([configuration: tree])
-                        applyStruct([settings: [:]])
-                    }
-                    assert applied.configuration == [:]
-                    try {
-                        RawService.Create.FromStruct([configuration: [nested: new Object()]], 'invalid.json')
-                        throw new AssertionError('RawData accepted an arbitrary object')
-                    } catch (KlumModelException failure) {
-                        assert failure.message.contains('invalid.json')
-                        assert failure.message.contains('/configuration/nested')
-                    }
-                    println 'helper=true'
-                }
-            }
-        '''.stripIndent()
-    }
-
     private static Map<String, ProcessResult> executeGeneratedHelperFixture(String source, List<String> scenarios, Set<String> expectedHooks) {
         boolean namedGroovy = !GroovySystem.version.startsWith('3.')
         Path fixture = Files.createTempDirectory('klum-generated-helper')
@@ -502,6 +449,7 @@ class JpmsPackageBoundaryTest extends Specification {
         ProcessResult compilation = compileGroovySchema(sources, classes, namedGroovy)
         assert compilation.exitCode == 0 : compilation.output
         assertGeneratedHelperDirectLinkage(classes, expectedHooks)
+        assertNoRuntimeInternalReferences(classes)
         Path archive
         if (namedGroovy) {
             archive = compileAndPackageNamedSchema(sources, classes)
@@ -582,9 +530,18 @@ class JpmsPackageBoundaryTest extends Specification {
             import com.blackbuild.klum.ast.DSL
             import com.blackbuild.klum.ast.Field
             import com.blackbuild.klum.ast.FieldType
+            import com.blackbuild.klum.ast.Struct
+            import java.lang.annotation.*
             import com.blackbuild.klum.ast.runtime.KlumModelException
 
-            @DSL class Parent { int count }
+            @Struct.RawData @Retention(RetentionPolicy.RUNTIME)
+            @Target([ElementType.FIELD, ElementType.METHOD])
+            @interface ExternalValue {}
+            @DSL class Parent {
+                int count
+                @ExternalValue Map<String, Object> configuration = [initial: true]
+                @ExternalValue @Builder.Method void settings(Map<String, Object> value) { configuration = value }
+            }
             @DSL class Container {
                 Parent owned
                 @Field(FieldType.LINK) Parent linked
@@ -609,6 +566,22 @@ class JpmsPackageBoundaryTest extends Specification {
                             break
                         case 'inherited':
                             assert Child.Create.With { assign 7 }.count == 7
+                            def tree = ['literal.key': [false, null, 0, ['$ref': 'literal']]]
+                            def root = Child.Create.FromStruct([configuration: tree], 'raw.json')
+                            assert root.configuration == ['literal.key': [false, null, BigInteger.ZERO, ['$ref': 'literal']]]
+                            assert !root.configuration.is(tree)
+                            def applied = Child.Create.With {
+                                applyStruct([configuration: tree])
+                                applyStruct([settings: [:]])
+                            }
+                            assert applied.configuration == [:]
+                            try {
+                                Child.Create.FromStruct([configuration: [nested: new Object()]], 'invalid.json')
+                                throw new AssertionError('RawData accepted an arbitrary object')
+                            } catch (KlumModelException failure) {
+                                assert failure.message.contains('invalid.json')
+                                assert failure.message.contains('/configuration/nested')
+                            }
                             break
                         case 'fluent':
                             assert Parent.Create.With { count 7 }.count == 7

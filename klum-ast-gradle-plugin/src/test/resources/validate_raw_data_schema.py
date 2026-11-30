@@ -23,19 +23,30 @@
 #
 
 """Issue #1132: independently validate the actual emitted RawData documents."""
+import argparse
 import importlib.metadata
 import json
-import sys
 from decimal import Decimal
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
 assert importlib.metadata.version("jsonschema") == "4.23.0"
-root = Path(sys.argv[1])
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("directory", type=Path)
+parser.add_argument("--require-packaged", action="store_true",
+                    help="R3: require root and caller-pre-keyed body documents for Groovy 3, 4 and 5")
+args = parser.parse_args()
+root = args.directory
+if args.require_packaged:
+    missing = [root / f"raw-artifacts-{generation}" / name
+               for generation in (3, 4, 5) for name in ("schema.json", "builder-body.schema.json")
+               if not (root / f"raw-artifacts-{generation}" / name).is_file()]
+    if missing:
+        parser.error("R3 requires all six packaged schema documents; missing: " + ", ".join(map(str, missing)))
 accepted = rejected = 0
 schemas = 0
-artifacts_present = any((root / f"raw-artifacts-{generation}").exists() for generation in (3, 4, 5))
+artifacts_present = args.require_packaged or any((root / f"raw-artifacts-{generation}").exists() for generation in (3, 4, 5))
 for generation in (3, 4, 5):
     documents = [(root / f"raw-data-g{generation}.schema.json", {}, False)]
     artifacts = root / f"raw-artifacts-{generation}"
@@ -49,7 +60,10 @@ for generation in (3, 4, 5):
         tree = {"literal.dotted.key": "8080", "false": False, "zero": 0,
                 "huge": 123456789012345678901234567890, "exact": Decimal("1.234567890123456789E+200"),
                 "rows": [{"$ref": "literal", "<<": [], "integers": [1, -2, 123456789012345678901234567890]}, None, {}, [], True]}
-        for payload in ({"configuration": {}}, {"configuration": tree}, {"configuration": tree, "settings": tree}):
+        accepted_payloads = [{"configuration": {}}, {"configuration": tree}, {"configuration": tree, "settings": tree}]
+        if key or body:
+            accepted_payloads[-1]["local-data"] = tree
+        for payload in accepted_payloads:
             instance = dict(key, **payload)
             assert validator.is_valid(instance), (path, instance, list(validator.iter_errors(instance)))
             accepted += 1
