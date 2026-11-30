@@ -45,9 +45,11 @@ class ReleaseCiWorkflowTest extends Specification {
         when:
         jobs.each { name, job ->
             List needs = job.needs == null ? [] : job.needs instanceof List ? job.needs : [job.needs]
-            if (needs.any { outcomes[it] != 'success' }) outcomes[name] = 'skipped'
-            else if (name == failedJob) outcomes[name] = 'failure'
-            else {
+            if (needs.any { outcomes[it] != 'success' }) {
+                outcomes[name] = 'skipped'
+            } else if (name == failedJob) {
+                outcomes[name] = 'failure'
+            } else {
                 outcomes[name] = 'success'
                 if (job.environment || job.uses) {
                     protectedOperations << name
