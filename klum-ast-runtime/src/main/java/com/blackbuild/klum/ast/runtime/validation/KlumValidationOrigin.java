@@ -77,10 +77,13 @@ public final class KlumValidationOrigin implements Serializable {
 
     /**
      * Snapshots the discovered rule declaration, including an inner rule-class method.
-     * It does not identify the body reached by dynamic dispatch. Current method rules have no parameters.
+     * It does not identify the body reached by dynamic dispatch. Only no-argument declarations are supported.
+     * @throws IllegalArgumentException if the declaration has parameters
      */
     public static KlumValidationOrigin methodRule(Method declaration) {
         Objects.requireNonNull(declaration, "declaration");
+        if (declaration.getParameterCount() != 0)
+            throw new IllegalArgumentException("Validation rule methods must have no parameters");
         return new KlumValidationOrigin(Kind.METHOD_RULE, declaration.getDeclaringClass(), declaration.getName(), null, null);
     }
 

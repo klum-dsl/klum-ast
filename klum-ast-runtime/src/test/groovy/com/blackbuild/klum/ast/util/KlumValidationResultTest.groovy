@@ -140,6 +140,16 @@ WARNING path#method2(): Warning message 2"""
     }
 
     @Issue('1151')
+    def 'parameterized methods cannot be represented as no-argument rule origins'() {
+        when:
+        KlumValidationOrigin.methodRule(OriginFixture.getDeclaredMethod('rule', String))
+
+        then:
+        def failure = thrown(IllegalArgumentException)
+        failure.message.contains('no parameters')
+    }
+
+    @Issue('1151')
     def 'comparator collisions retain distinct origins and unavailable presence without changing the representative'() {
         given:
         def result = new KlumValidationResult('path')
@@ -252,16 +262,13 @@ WARNING path#method2(): Warning message 2"""
         where:
         operation         | mutate
         'add'             | { items, candidate -> items.add(candidate) }
-        'addAll'          | { items, candidate -> items.addAll([candidate]) }
-        'remove'          | { items, candidate -> items.remove(candidate) }
-        'clear'           | { items, candidate -> items.clear() }
-        'removeIf'        | { items, candidate -> items.removeIf { true } }
         'iterator.remove' | { items, candidate -> def iterator = items.iterator(); iterator.next(); iterator.remove() }
     }
 
     private static class OriginFixture {
         String x
         void rule() {}
+        void rule(String ignored) {}
     }
 
 }

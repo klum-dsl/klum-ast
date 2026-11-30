@@ -38,10 +38,6 @@ public abstract class KlumAnnotationsValidator implements InstanceValidator {
     protected String breadcrumbPath;
     protected KlumValidationResult validationResult;
 
-    protected Optional<KlumValidationIssue> withExceptionCheck(String memberName, Validate.Level level, Runnable runnable) {
-        return withExceptionCheck(memberName, level, KlumValidationOrigin.unavailable(), runnable);
-    }
-
     protected Optional<KlumValidationIssue> withExceptionCheck(String memberName, Validate.Level level,
                                                                KlumValidationOrigin origin, Runnable runnable) {
         try {
