@@ -6,6 +6,8 @@ Amended: 2026-08-07 (public release-record ordering and availability proof)
 
 Amended: 2026-11-29 (local public availability proof; no runner wait after protected publication; approved read-only proof recovery)
 
+Amended: 2026-11-30 (KlumAST-local immutable, explicitly unqualified experimental milestones)
+
 Status: Accepted
 
 Related work: [#488 — Audit, document, and improve the release and publishing process](https://github.com/klum-dsl/klum-ast/issues/488),
@@ -29,7 +31,8 @@ same policy locally; this ADR is the durable shared baseline.
 | --- | --- |
 | Snapshot, development snapshot, immutable snapshot | Developer integration only; never the named remote consumer-validation result. |
 | Central/Nexus staging | Signing and repository-acceptance gate; not an external-consumer channel. |
-| Release candidate (RC) | The sole supported public prerelease channel. Every published product coordinate and applicable plugin marker is publicly resolvable, immutable, and validated by a clean external consumer. |
+| Experimental milestone (KlumAST only) | Fast, immutable, best-effort downstream integration; explicitly unqualified, beginning with `4.3.0-m.1`. Availability and acceptance belong to the consumer. |
+| Release candidate (RC) | The supported public release-validation prerelease channel. Every published product coordinate and applicable plugin marker is publicly resolvable, immutable, and validated by a clean external consumer. |
 | Final | The formal release, published and independently re-verified. |
 | Alpha / beta | Unsupported unless a later, explicit cross-repository decision defines their purpose and recovery rules. |
 
@@ -37,15 +40,50 @@ An RC validates its source commit and release configuration; it does not prove t
 are byte-identical. RCs are short-lived validation artifacts, normally only a small number per release. There is no hard
 cap: an unusually complex release such as KlumAST 4.0 may need more. They are not a long-term production release channel.
 
+### KlumAST experimental milestones
+
+A milestone is an immutable, best-effort distribution of one exact selected merged `master` revision for fast
+consumer integration, particularly ScHelm. It offers no guarantee of availability, correctness, compatibility,
+completeness or fitness for use. Failing tests, incomplete features, breaking changes and unusable functionality
+are permitted. Ordinary qualification of merged work is expected but is never a publication prerequisite.
+Milestones may publish while master CI runs, after it fails or without successful CI, PR or Sonar evidence.
+This is an explicit channel policy, not an exception, RC or evidence-reuse mechanism.
+
+Use exact `X.Y.Z-m.N` identities with positive, strictly increasing `N` and no leading zero; the intended first
+version is `4.3.0-m.1`. Explicit protected publication approval and credentials remain mandatory. Production
+prerequisites such as compilation, generated artifacts, packaging, required signatures and metadata remain;
+product-quality qualification, test/coverage/check/renderer execution, documentation staging, branding approval,
+public availability proof and independent consumer qualification do not. Ordinary PR/master CI and RC/final
+qualification remain unchanged. No invocation-binding or alternative qualification authority is introduced.
+
+Publish the complete intended product through the existing protected complete-product entry and registry ordering.
+Publication completes when those operations succeed and the registries acknowledge them. Failed, partial or
+inconsistent publication burns the version; never overwrite or repair it. A successful milestone remains immutable
+when consumers cannot resolve or use it. Consumers own propagation retries, availability checks, integration testing
+and acceptance; their failures do not initiate producer observation recovery or invalidate the publication. Correct
+defects in source and publish a new milestone when useful. The receipt records exact identity and the acknowledged,
+experimental and unqualified publication outcome, with no pending proof or promotion obligation.
+
+With the current Central/Plugin Portal backend, retain an exact annotated version tag and matching non-draft GitHub
+prerelease explicitly labelled experimental and unqualified. The maintainer may create these under explicit authority
+directly after successful publication. There is no release/docs-site freeze, site promotion, stable/latest/preview/line
+alias or promotion of milestone artifacts into an RC. A later RC/final is separately authorized and fully qualified.
+Signing, staging and public release records are requirements of this backend, not intrinsic requirements for a future
+temporary repository. That possibility is deferred without provider abstractions or new infrastructure.
+
+This policy is KlumAST-local. ScHelm consumption is separately owned; it does not gate producer publication, and
+no mandatory cross-repository release-policy change follows. Workflow/task details are in the
+[runbook](../../RELEASING.md#experimental-43-milestones) and existing implementation plan.
+
 ### Version, promotion, and recovery
 
-Nebula Release's monotonic candidate identity is the shared model: `X.Y.Z-rc.N` uses an immutable tag and a strictly
+For RC/final, Nebula Release's monotonic candidate identity is the shared model: `X.Y.Z-rc.N` uses an immutable tag and a strictly
 increasing `N`. RCs are never relabelled, replaced, or promoted. A final `X.Y.Z` is a distinct publication from the exact
 commit accepted for the last RC. A substantive source or release-configuration change requires the next RC; a
 documentation-only change may proceed without another RC. Any other exception requires an explicit recorded decision
 stating the changed validation claim and compensating evidence.
 
-Publication must make the complete product available as atomically as each registry permits; no partial artifact set or
+For RC/final, publication must make the complete product available as atomically as each registry permits; no partial artifact set or
 plugin-marker set is a successful candidate. Used artifact versions cannot be republished or repaired. Partial,
 inconsistent or invalid publication and confirmed published-product identity mismatch or incompatibility burn the
 version: a rejected or partial RC remains immutable, is recorded as failed or superseded, and the next publication
@@ -53,7 +91,7 @@ attempt uses `rc.N+1`. A final's remote tag may exceptionally be deleted only by
 artifact was ever published. Local runbooks must state the registry-specific staging, abort, and retry mechanics
 without weakening these rules.
 
-Publication immutability and local observation failures are distinct. Local prerequisite/toolchain failure, process
+For RC/final, publication immutability and local observation failures are distinct. Local prerequisite/toolchain failure, process
 interruption, host failure or temporary connectivity failure alone does not invalidate a published version. An
 authorized agent or maintainer may restart a credential-free read-only availability proof using the identical successful
 publication receipt, stage, version and full source SHA. Retain every earlier record/log and use a new output directory,
@@ -70,24 +108,26 @@ remain separate requirements. Local runbooks implement this as a controlled manu
 
 ### Authorization and validation
 
-Every public RC and final release requires explicit human authorization through a protected release path. Ordinary CI
+Every public milestone, RC and final release requires explicit human authorization through a protected release path. Ordinary CI
 performs unprivileged validation. After authorization it may automate release steps, but signing and publishing credentials
 exist only in protected environments and must never be exposed to pull-request/fork workflows or logs. Final authorization
 is separate from RC authorization.
 
-External consumers pin the exact published version, use clean caches and no composite build, `mavenLocal`, local
-repository, or unpublished included build, and resolve each repository's complete public product from its real consumer
+RC/final external qualification pins the exact published version, uses clean caches and no composite build, `mavenLocal`, local
+repository, or unpublished included build, and resolves each repository's complete public product from its real consumer
 repositories. KlumCast additionally proves its Groovy 3/4/5, classpath, and JPMS consumer contracts; AnnoDocimal proves
 its six artifacts and two plugin markers; KlumAST proves all Maven artifacts and its three declared plugin markers.
 
 ### Public release-record ordering
 
 Every version that reaches Maven Central, the Plugin Portal, or another public product registry must have an immutable
-annotated Git tag and a matching GitHub release record. The record is created only after public availability proof has
-resolved the complete product, never before publication and never after the independent external-consumer check. For
-an RC the GitHub release is a prerelease.
+annotated Git tag and a matching GitHub release record with the current public backend. Milestone records may follow
+successful acknowledged publication immediately, without availability proof or qualification. For RC/final, the record
+is created only after public availability proof has resolved the complete product, never before publication and never
+after independent external-consumer qualification. RC and milestone records are prereleases; milestone records must
+also explicitly state that the artifacts are experimental and unqualified.
 
-The required order is: protected artifact publication ending with a published-pending receipt; a credential-free
+For RC/final the required order is: protected artifact publication ending with a published-pending receipt; a credential-free
 local agent or maintainer Plugin Portal marker check; bounded local Maven Central resolve-back polling; maintainer
 creation of the exact annotated tag and matching GitHub release; a manually dispatched verification workflow that
 validates that record before its credential-free proof and protected documentation promotion; then independent external-consumer validation against that normal public surface.

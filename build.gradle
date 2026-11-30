@@ -282,6 +282,7 @@ tasks.named('verifyVersionedDocumentationRenderer', VerifyVersionedDocumentation
 def releaseVersion = providers.gradleProperty("release.version")
 def releaseStage = providers.gradleProperty("release.stage")
 def releaseAuthorization = providers.environmentVariable("KLUM_AST_RELEASE_AUTHORIZED")
+def milestoneRelease = releaseStage.map { it == 'milestone' }.orElse(false)
 
 allprojects {
     if (releaseVersion.present)
@@ -296,12 +297,14 @@ tasks.register("verifyReleaseVersion") {
         if (!releaseVersion.present)
             throw new GradleException("A release requires -Prelease.version=<exact version>.")
         if (!releaseStage.present)
-            throw new GradleException("A release requires -Prelease.stage=candidate|final.")
+            throw new GradleException("A release requires -Prelease.stage=milestone|candidate|final.")
 
         def expected = releaseVersion.get()
         def stage = releaseStage.get()
-        if (!(stage in ["candidate", "final"]))
-            throw new GradleException("Release stage must be candidate or final: $stage")
+        if (!(stage in ["milestone", "candidate", "final"]))
+            throw new GradleException("Release stage must be milestone, candidate or final: $stage")
+        if (stage == "milestone" && !(expected ==~ /\d+\.\d+\.\d+-m\.[1-9]\d*/))
+            throw new GradleException("Milestone versions must match X.Y.Z-m.N with N greater than zero: $expected")
         if (stage == "candidate" && !(expected ==~ /\d+\.\d+\.\d+-rc\.[1-9]\d*/))
             throw new GradleException("Candidate versions must match X.Y.Z-rc.N with N greater than zero: $expected")
         if (stage == "final" && !(expected ==~ /\d+\.\d+\.\d+/))
@@ -315,8 +318,9 @@ tasks.register("verifyReleaseVersion") {
 
 def protectedReleaseAuthorization = tasks.register('verifyProtectedReleaseAuthorization') {
     group = 'verification'
-    description = 'Requires local release validation and the complete-product entry before protected operations.'
-    dependsOn tasks.named('verifyReleaseVersion'), tasks.named('verifyVersionedDocumentationRenderer'), tasks.named('check')
+    description = 'Requires version authorization and the complete-product entry; RC/final also require qualification.'
+    dependsOn tasks.named('verifyReleaseVersion')
+    dependsOn { milestoneRelease.get() ? [] : [tasks.named('verifyVersionedDocumentationRenderer'), tasks.named('check')] }
     doLast {
         if (!gradle.taskGraph.hasTask(':publishCompleteKlumAstProduct'))
             throw new GradleException('Use publishCompleteKlumAstProduct; individual protected operations are forbidden.')
@@ -340,7 +344,7 @@ def publishGradlePlugins = project(":klum-ast-gradle-plugin").tasks.named("publi
 tasks.register("publishCompleteKlumAstProduct") {
     group = "publishing"
     description = "Publishes the complete protected KlumAST Maven and Gradle Plugin Portal product."
-    dependsOn tasks.named("check")
+    dependsOn { milestoneRelease.get() ? [] : [tasks.named("check")] }
     dependsOn closeSonatypeStagingRepository
     dependsOn publishGradlePlugins
 }

@@ -54,6 +54,81 @@ The exceptional `recover-public-release-record.yml` is read-only. It accepts a f
 when its proof, promotion, deployment, and immutable ledger evidence match exactly, then validates the manually created
 annotated tag and release. It has no release-record environment and no repository-write authority.
 
+## Unqualified experimental milestones (2026-11-30)
+
+Related: #488. The maintainer's final policy supersedes the former exact-SHA CI reuse and full-check fallback.
+Milestones are fast immutable, best-effort downstream distributions, not RCs. They may contain failing tests or unusable
+functionality. No CI/PR/Sonar evidence, product-quality task, availability proof, consumer qualification or Pages gate
+is required. The [ADR](../adr/0012-shared-prerelease-channel-policy.md#klumast-experimental-milestones) owns durable
+semantics; [RELEASING.md](../../RELEASING.md#experimental-43-milestones) owns operator instructions.
+
+Implementation remains in the existing REL-1 path:
+
+- Explicit milestone stage, positive monotonic `X.Y.Z-m.N`, protected approval and exact selected merged-master
+  workflow/source identity. The first intended version is `4.3.0-m.1`. Immutable allocation/incident auditing is manual;
+  no persistent orchestration evidence stream is introduced.
+- Skip CI preflight, immediate CI recheck and pending Pages for milestones. Remove the milestone verifier, invocation
+  context machinery, token/evidence handoff into Gradle and their abandoned tests. Restore RC/final CI/proof readers
+  to their unchanged contracts; ordinary PR/master CI is unchanged.
+- Every actual protected operation retains version authorization and sole complete-product-entry ancestry. Milestones
+  omit `check`, tests, compatibility matrices, coverage and renderer validation. RC/final retain these dependencies.
+  Actual compilation/generated files, metadata, JARs and applicable classified artifacts remain production prerequisites.
+- Reuse complete signed Central stage/close/release followed by all three Portal markers. A successful existing receipt
+  records `published; experimental and unqualified`; RC/final retain published-pending semantics. Publish failure blocks
+  the receipt. Milestone annotated tag/non-draft experimental, unqualified prerelease may follow acknowledgment directly
+  under explicit maintainer authority. No proof polling, site promotion, aliases or artifact promotion is added.
+- Consumer resolution/integration failures are consumer-owned and do not invoke producer observation recovery or repair
+  immutable versions. Failed/partial/inconsistent producer publication still burns its identity.
+
+The existing graph probe inspects actual complete-product ancestry and all protected operations. Milestone assertions
+reject `Test`, coverage, root/module `check`, compatibility-lane and renderer tasks; production assembly/version-marker,
+publication and classified-JAR dependencies remain. Baseline test-fixture compilation is legitimate artifact production
+for existing classified JARs and is not test execution. The existing controlled publication fixture proves qualification
+failures cannot block milestones while version/authorization/entry and publication ordering remain mandatory. Workflow
+controls cover source identity, intentional CI bypass, failure containment and both receipt outcomes. Remove obsolete
+CI-binding/availability cases instead of retaining a second matrix, per #1147.
+
+PR #1162 itself still requires the full CI-topology risk tier, focused controls, graph/syntax/docs checks and authentic
+hosted final-head Sonar under ADR 0035. The relaxed artifact policy grants no qualification exception to this implementation.
+Preserve reviewed commits and use additive changes. No real signing/upload, protected dispatch, settings change, merge,
+issue closure/milestone/curation update or ScHelm change is authorized by this preparation.
+
+### Version-derivation rehearsal
+
+A bounded disposable clone of `ca0660cd6ba7a7682a1f2b336f222e3ecd18a378` used the actual pinned Nebula Release 19.0.6,
+real unsigned annotated tags and empty development commits. No production refs or versioning implementation changed.
+`candidate`/`final` inference used `--dry-run`, so no lifecycle actions executed.
+
+| Disposable state | Actual result |
+| --- | --- |
+| One commit after `v4.3.0-m.1` | `4.3.0-dev.1+<sha>` |
+| One commit after `v4.3.0-m.2` | `4.3.0-dev.1+<sha>`; candidate infers `4.3.0-rc.1` |
+| Final inference after annotated `v4.3.0-rc.1` | `4.3.0` |
+| One commit after annotated `v4.3.0` | `4.4.0-dev.1+<sha>`; nearest normal is `4.3.0` |
+| Existing `release/4.2.x` at its stable `v4.2.1` baseline | `4.2.2-dev.0+<sha>`; nearest normal remains `4.2.1` |
+
+**Reported limitation — documented, non-blocking for m.1:** Nebula's `DescribeHeadWithTagWithExclude` excludes only `*-rc.*`.
+When an `m.N` tag becomes nearest, its `NearestVersionLocator` returns `normal=0.0.0` rather than walking back to stable
+`4.2.1`. Milestones are not classified as stable, and the supported master development/RC/final sequence above works.
+A synthetic `release/4.2.x` branch descending from that milestone-tagged master history rejects the unknown normal
+baseline. The same commit without milestone refs infers `4.2.2-dev.144+<sha>` with normal `4.2.1`; a maintenance branch
+rooted at its actual stable tag remains unaffected. This was reported to Hive before pipeline implementation expanded;
+no custom resolver, plugin upgrade or versioning matrix has been introduced. Hive confirmed that the real
+`release/4.2.x` does not contain this milestone source and retains its stable `v4.2.1` baseline. Keep milestones
+master-only and cut maintenance branches from their own final release line, never from newer milestone-bearing
+master. The lookup correction belongs to existing [#1081](https://github.com/klum-dsl/klum-ast/issues/1081), the Nebula
+replacement work; it does not block #1162 or m.1. Reopen the blocker only if a supported branch or the normal
+RC/final sequence fails. No tracker mutation or versioning change is part of this preparation.
+
+Reproduction uses a disposable shared clone, the committed wrapper/JDK 17 and an init script registering a task that
+prints `rootProject.version`. Create `git -c tag.gpgSign=false tag -a v4.3.0-m.1 -m rehearsal`, then an empty commit;
+run the report task, `candidate --dry-run` and `final --dry-run`. Repeat with `m.2`, then RC/final tags. For the normal
+baseline diagnostic, call the installed plugin's own `NearestVersionLocator` with `release.gitReadCommands` and
+`release.tagStrategy`; this is introspection, not an alternative resolver. The rc-only exclusion and unknown-normal
+fallback are confirmed in the installed 19.0.6 sources. Retained local scripts/logs: `/private/tmp/milestone-version-1162.init.gradle`,
+`/private/tmp/klum-milestone-version-1162` and `/private/tmp/milestone-version-1162-*.log`. These are research evidence,
+not permanent recurring tests or a production release proof.
+
 ## RC.14 recovery
 
 For the prior finalizer failure, first create the exact annotated `v4.0.0-rc.14` tag at

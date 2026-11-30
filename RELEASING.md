@@ -1,6 +1,6 @@
 # Releasing KlumAST
 
-This is the KlumAST-local procedure for release candidates (RCs) and finals. It implements
+This is the KlumAST-local procedure for experimental milestones, release candidates (RCs) and finals. It implements
 [ADR 0012](docs/adr/0012-shared-prerelease-channel-policy.md); that ADR is the authority for
 the shared channel vocabulary and immutability rules. This file does not authorize a release.
 Only an explicitly authorized maintainer may approve the protected `release-candidate` or
@@ -28,22 +28,72 @@ and resolve-back receive none of them. The publication workflow retains `content
 persisted checkout credential; it cannot push tags or create a GitHub release record.
 
 Maven publications are signed and staged through the configured Sonatype endpoint. Plugin
-markers and plugin publication use the Gradle Plugin Portal. A maintainer creates the immutable
-tag and GitHub release record only after the credential-free public proof succeeds. These systems
+markers and plugin publication use the Gradle Plugin Portal. Under explicit authority, a maintainer creates the immutable
+tag and GitHub release record after successful publication for a milestone, or after successful credential-free public
+proof for an RC/final. These systems
 cannot provide one cross-registry transaction: partial, inconsistent or invalid publication burns the
-version rather than permitting publication repair in place. Local read-only observation failures follow
+version rather than permitting publication repair in place. For RC/final, local read-only observation failures follow
 the controlled [proof recovery procedure](#controlled-read-only-proof-recovery); they do not by themselves establish invalid publication.
 
 The mutable `gitPublishPush` wiki path is deliberately not part of the protected artifact
 workflow. [ADR 0013](docs/adr/0013-versioned-documentation-and-javadocs.md) gives #456 the
 versioned documentation/Javadoc source, hosting, URL, preview, retention, and protected Pages
-stage. The delivered tracer and protected Pages stage are the documentation release gates; the
+stage. The delivered tracer and protected Pages stage are the RC/final documentation release gates; the
 mutable wiki remains migration-stub material only and is not a release destination.
 
 The protected release, pending-Pages, public-proof, and documentation-promotion workflows pin every external action to
 a reviewed full commit SHA. Maintainers must review any pin update before authorizing its first
 use; this is a release gate, not permission to substitute an arbitrary action revision during
 an incident.
+
+## Experimental 4.3 milestones
+
+The intended first immutable experimental version is **`4.3.0-m.1`**, stage **`milestone`**. This channel distributes
+an exact selected merged `master` revision for fast downstream integration. Artifacts are explicitly **unqualified**:
+there is no guarantee of availability, correctness, compatibility, completeness or fitness for use. Failing tests,
+incomplete features, breaking changes and unusable functionality are allowed. Consumers, including ScHelm, own
+availability checks, propagation retries, integration testing and acceptance.
+
+Publication does not require successful/completed master CI, PR qualification or Sonar, even if the selected revision
+has failed or is still running. It requires no tests, coverage, root `check`, renderer validation, pending Pages,
+branding approval, public resolve-back, independent consumer qualification or REL-2/site promotion. Ordinary PR/master
+CI and all RC/final requirements below remain unchanged. There is no release or docs-site freeze.
+
+A separately authorized maintainer performs these steps:
+
+1. Select a full merged `master` SHA identical to the trusted REL-1 workflow revision. Dispatch only from this
+   repository's `master`, with explicit `milestone`, exact version and that full SHA. The workflow checks repository,
+   ref, workflow/source identity, clean checkout and live master ancestry. No successful CI evidence is consulted.
+2. Audit prior publication/incident records and tags/releases for an unused strictly increasing positive `m.N`,
+   including untagged burned publications. Use no leading zero. Never overwrite or repair a used version.
+3. Approve the displayed experimental stage/version/SHA through the existing protected `release-candidate`
+   environment. Recheck its maintainer-review/master branch protections and the six credentials in the trust map,
+   with valid Central namespace/staging/signing and Portal ownership. This runbook does not grant approval or
+   configure/inspect secret values. Protected approval and credentials remain the publication authority.
+4. REL-1 skips its CI preflight, immediate CI recheck and pending-documentation path for this stage. The sole
+   `publishCompleteKlumAstProduct` entry requires version authorization and successful complete-entry ancestry at
+   every protected operation. It assembles all intended products and classified JARs, signs as required, uploads to
+   Central staging, closes/releases it and then publishes all three Portal markers. It does not depend on product
+   qualification. There is no separate milestone CI verifier, GitHub token/evidence handoff into Gradle or new trust service.
+5. Successful registry operations complete milestone publication. The existing receipt records stage/version/full SHA,
+   source/workflow identity and `published; experimental and unqualified`. It does not claim availability or leave proof
+   pending. Failed/partial/inconsistent publication burns the version and produces no successful receipt; retain the
+   incident record and use a new number after correcting the cause.
+6. Under explicit maintainer authority, create the exact annotated `v4.3.0-m.1` tag at the selected source SHA and matching
+   non-draft GitHub prerelease labelled **experimental and unqualified**. No producer availability proof is required.
+   Do not dispatch REL-2 or promote site/stable/latest/preview/line aliases. A later RC/final is a separate, qualified
+   publication; milestone artifacts are never promoted into it.
+
+Consumer resolution/integration failure does not start producer release recovery, invalidate a successful milestone
+or authorize registry repair. Consumers may retry propagation; source defects can be corrected in a new milestone.
+The RC/final availability monitor and bounded read-only recovery procedure below do not apply to milestones.
+
+The current backend retains all eight Maven coordinates, consistent BOM/plugin metadata, exactly three public markers,
+applicable classified JARs, registry-required signatures and staging/close/release ordering. A future temporary repository
+is explicitly deferred; no provider abstraction, retention service, cleanup automation or speculative configuration is added.
+Cut maintenance branches from their own final release line, never from newer milestone-bearing master.
+The bounded Nebula rehearsal and its documented, non-blocking normal-tag lookup limitation are recorded in the
+[existing plan](docs/implementation/adr-0012-public-release-record-finalization.md#version-derivation-rehearsal).
 
 ## Before approving an RC or final
 
@@ -55,7 +105,7 @@ an incident.
    `release/<major>.<minor>.x` line derived from the requested version, proves the selected SHA is
    an ancestor of that line, and rejects an existing `v<version>` tag or GitHub release.
 3. Verify the expected version: an RC is `X.Y.Z-rc.N` with a new increasing `N`; a final is
-   exactly `X.Y.Z`. Alpha, beta, milestone, and snapshot names are not release channels.
+   exactly `X.Y.Z`. Alpha, beta and snapshot names are not RC/final release channels. Milestones use only the distinct path above.
 4. Confirm `CHANGES.md` remains under the projected final `(unreleased)` heading while RCs
    are evaluated. After accepting the last RC, only the ADR 0012 documentation-only exception
    may date the exact final heading; any substantive source, dependency, signing, publication,
@@ -250,7 +300,8 @@ cross-registry publication reversible or claim that a final is byte-identical to
 
 ### Exact-SHA CI and Sonar preflight
 
-[ADR 0030](docs/adr/0030-exact-sha-ci-proof-reuse.md) defines this gate. The repository-local
+[ADR 0030](docs/adr/0030-exact-sha-ci-proof-reuse.md) defines this RC/final gate. Milestones skip both the preflight
+and immediate CI recheck; they require no CI/Sonar evidence. The repository-local
 [helper](.github/scripts/verify-release-ci.cjs) reads only GitHub REST APIs using
 `contents: read`, `actions: read`, and `checks: read`. Its reviewed identities are repository
 `40505913` (`klum-dsl/klum-ast`), CI workflow `23237467` at `.github/workflows/ci.yml`, and
@@ -302,8 +353,8 @@ dependency correction is the REL-B slice of [#903](https://github.com/klum-dsl/k
 
 Every actual protected signing, Sonatype initialization, protected Maven upload, staging close/release
 and Plugin Portal operation depends on `verifyProtectedReleaseAuthorization`. That task requires
-successful `verifyReleaseVersion`, `verifyVersionedDocumentationRenderer` and the existing root `check`,
-then enforces the `publishCompleteKlumAstProduct` entry. Dependency failure blocks the operation even
+successful `verifyReleaseVersion` and the `publishCompleteKlumAstProduct` entry. RC/final additionally require
+`verifyVersionedDocumentationRenderer` and root `check`; milestones omit product qualification entirely. Dependency failure blocks the operation even
 with reordered commands, parallel execution or `--continue`. Staging release also requires successful
 close, and Portal publication requires successful Sonatype close/release.
 
@@ -325,14 +376,14 @@ key configuration. Unsigned Maven Local, file-repository publication, artifact p
 ordinary verification remain usable without release authorization. Local publishing does not require
 a signer; the complete protected product still requires signatures.
 
-These Gradle dependencies enforce local prerequisites. REL-A's read-only GitHub preflight and immediate
+These Gradle dependencies enforce local prerequisites. For RC/final, REL-A's read-only GitHub preflight and immediate
 post-approval recheck remain workflow prerequisites, and protected environments remain the credential
 authority. No local flag, file or successful task substitutes for those gates. Pending documentation,
 remote immutable-version checks, public resolve-back, REL-2 and independent consumer qualification
 retain their existing ordering and ownership. See the [REL-B evidence](docs/implementation/issue-903-rel-b-evidence.md)
 for harmless execution fixtures and the separate production graph probe; never rehearse a real release.
 
-After protected publication succeeds, REL-1 ends with **published; public availability proof pending**.
+After protected RC/final publication succeeds, REL-1 ends with **published; public availability proof pending**.
 It retains `publication-receipt-<run>.<attempt>/publication.json` and a job summary binding stage, version,
 full source SHA, dispatch line, workflow SHA and receipt run/attempt. The latter identifies this handoff, not the original publish-job
 attempt if only the receipt job is retried. A green REL-1 means publication
@@ -344,7 +395,7 @@ rerun publication to recreate a receipt.
 
 ### Local public availability proof
 
-An agent or maintainer now performs the first public availability proof locally. Use a trusted POSIX
+For RC/final, an agent or maintainer performs the first public availability proof locally. Use a trusted POSIX
 host (macOS or Linux), Node.js 20+, JDK 17, Git, tar and public network access. No GitHub, signing,
 Sonatype or Portal credentials are required. Download and inspect the receipt from the successful
 REL-1 run; confirm its stage/version/SHA/line against that authorized run. The file is an identity
@@ -445,7 +496,8 @@ this **read-only proof** under these conditions; the command does not resume a p
    all old/new evidence paths in the release audit alongside the publication receipt. The latest success must be a
    complete `public-availability-proved` record for that exact identity **inside its authorized window**, with both
    channels' evidence. Only then may the maintainer create the annotated tag and GitHub release. REL-2's independent
-   exact-source public proof, protected Pages promotion and independent external-consumer qualification remain required.
+   exact-source public proof, protected Pages promotion and independent external-consumer qualification remain required
+   for RC/final.
 
 This is a maintainer-controlled restart using the existing interface, not an automatic recovery engine or permission
 to repair an immutable publication. Publication defects and confirmed product failures retain the burned-version policy
@@ -457,7 +509,7 @@ that same SHA (`prerelease` for an RC). This is deliberately outside a waiting e
 every environment approval remains an approval only, and the record step cannot silently require extra
 work halfway through a running workflow.
 
-Then dispatch [REL-2: Verify public release](.github/workflows/verify-public-release.yml) from the same allowed source line, with
+For RC/final, then dispatch [REL-2: Verify public release](.github/workflows/verify-public-release.yml) from the same allowed source line, with
 only the exact `candidate`/`final` stage, version, and full source SHA. It first rejects a missing,
 lightweight, or wrongly targeted tag and any mismatched/draft/wrong-stage GitHub release. Only then does
 its credential-free `resolve` job re-prove the complete product from clean caches and retain an immutable
@@ -512,6 +564,11 @@ new release channel.
 
 ## Failure and recovery
 
+Milestones burn versions for failed, partial or inconsistent producer publication and never repair them in place.
+Consumer availability/usability failures neither invalidate successful immutable milestones nor initiate producer
+observation recovery. The qualification, availability, documentation and independent-consumer failure rules below
+apply to RC/final; the shared input/authorization/publication integrity rules also apply to milestones.
+
 The maintainer-approved [4.1.1 recovery exception](docs/implementation/release-4.1.1-recovery.md) permits one fresh
 final attempt from the corrected maintenance-branch source after the first attempt stopped before artifact publication.
 It preserves the rejected identity and requires new exact-SHA CI, trusted SonarCloud, and protected approvals; it does
@@ -519,10 +576,11 @@ not change the general next-version recovery rule below.
 
 | Failure point | Safe action | Retry rule |
 | --- | --- | --- |
-| Input, clean-checkout, version, tests, or environment approval fails | Fix before publication and obtain authorization again. | The unused version may be reused only if no tag or public artifact exists. |
-| Signing or Sonatype staging fails before release | Abort/drop the staging repository using the registry's protected operation; retain the incident evidence. | Use the next RC number if a tag or any artifact was created. |
-| Maven Central succeeds but Plugin Portal fails | Stop. Do not delete, overwrite, or republish Maven coordinates. Record the partial RC as failed/superseded. | Correct the cause and issue `rc.N+1`; do not repair a different registry under the old version. |
-| Partial, inconsistent or invalid publication; confirmed published-product identity mismatch or incompatibility | Record the RC or final as failed/superseded; no tag, release, exact public documentation or alias. | The version is burned. For an RC use `rc.N+1`; never repair or republish the old identity. |
+| Input, clean-checkout, version or environment approval fails | Fix before publication and obtain authorization again. | The unused version may be reused only if no tag or public artifact exists. |
+| RC/final tests or qualification fail | Correct the cause and obtain authorization again. | No qualification exception for RC/final; milestone product quality is not a publication prerequisite. |
+| Signing or Sonatype staging fails before release | Abort/drop the staging repository using the registry's protected operation; retain the incident evidence. | A failed milestone publication burns its version; use the next `m.N`. For an RC, use the next RC number if a tag or any artifact was created. |
+| Maven Central succeeds but Plugin Portal fails | Stop. Do not delete, overwrite, or republish Maven coordinates. Record the partial milestone or RC/final publication as failed/superseded. | Correct the cause and issue the next `m.N` or `rc.N`; do not repair a different registry under the old version. |
+| RC/final partial, inconsistent or invalid publication; confirmed published-product identity mismatch or incompatibility | Record the RC or final as failed/superseded; no tag, release, exact public documentation or alias. | The version is burned. For an RC use `rc.N+1`; never repair or republish the old identity. |
 | Local prerequisite/toolchain failure, process/host interruption or temporary connectivity failure | Retain all records/logs; no tag or release without complete successful proof. Correct the local environment or observation cause. | Authorized read-only restart under [controlled proof recovery](#controlled-read-only-proof-recovery), same receipt/stage/version/SHA, new output and fresh state, within the original deadline. Local failure alone does not burn the version. |
 | Availability deadline exhausted, expired or unprovable | Stop; retain the blocked state and all evidence. | Explicit maintainer/Hive disposition: reject the version or authorize a specified additional bounded read-only window. No silent clock reset or publication retry. |
 | Manual tag or GitHub release validation fails | Stop before dispatching, correct it only if no public artifact identity has been misrepresented, and revalidate the exact annotated tag, SHA, and stage flag. | Never substitute a lightweight tag, a branch name, or a mismatched release record. |

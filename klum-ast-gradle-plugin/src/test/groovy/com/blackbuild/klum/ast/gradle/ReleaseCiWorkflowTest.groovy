@@ -24,15 +24,19 @@
 package com.blackbuild.klum.ast.gradle
 
 import org.yaml.snakeyaml.Yaml
+import groovy.json.JsonSlurper
 import spock.lang.Issue
 import spock.lang.Specification
+import spock.lang.TempDir
 
 @Issue('903')
 class ReleaseCiWorkflowTest extends Specification {
     File root = new File(System.getProperty('klum.repositoryRoot'))
     Map release = readWorkflow('release.yml')
+    @TempDir File sandbox
 
-    def 'failed CI preflight makes pending documentation and protected publication ineligible'() {
+    @Issue('488')
+    def 'failed #failedJob cannot produce a successful publication receipt'() {
         given:
         Map jobs = release.jobs
         Map outcomes = [:]
@@ -41,29 +45,43 @@ class ReleaseCiWorkflowTest extends Specification {
         when:
         jobs.each { name, job ->
             List needs = job.needs == null ? [] : job.needs instanceof List ? job.needs : [job.needs]
-            if (needs.any { outcomes[it] != 'success' }) outcomes[name] = 'skipped'
-            else if (name == 'verify-release-ci') outcomes[name] = 'failure'
-            else {
+            if (needs.any { outcomes[it] != 'success' }) {
+                outcomes[name] = 'skipped'
+            } else if (name == failedJob) {
+                outcomes[name] = 'failure'
+            } else {
                 outcomes[name] = 'success'
-                if (job.environment || job.uses) protectedOperations << name
+                if (job.environment || job.uses) {
+                    protectedOperations << name
+                }
             }
         }
 
         then:
-        outcomes['verify-release-ci'] == 'failure'
-        outcomes['stage-pending-documentation'] == 'skipped'
-        outcomes['publish'] == 'skipped'
-        protectedOperations.empty
+        outcomes[failedJob] == 'failure'
+        outcomes['publish'] == (failedJob == 'publish' ? 'failure' : 'skipped')
+        outcomes['publication-receipt'] == 'skipped'
+        failedJob != 'verify-release-ci' || protectedOperations.empty
         jobs['verify-release-ci'].permissions == [contents: 'read', actions: 'read', checks: 'read']
         !jobs['verify-release-ci'].environment
         !jobs['verify-release-ci'].env
         !jobs['verify-release-ci'].toString().contains('secrets.')
         jobs['stage-pending-documentation'].uses == './.github/workflows/publish-pending-documentation.yml'
         jobs['stage-pending-documentation'].secrets == 'inherit'
-        !jobs['stage-pending-documentation'].containsKey('if')
-        !jobs.publish.containsKey('if')
+        jobs['stage-pending-documentation'].if == "inputs.stage != 'milestone'"
+        jobs['verify-release-ci'].if == "inputs.stage != 'milestone'"
+        jobs.publish.if.contains("needs.verify-release-ci.result == 'success'")
+        jobs.publish.if.contains("needs.verify-release-identity-available.result == 'success'")
+        jobs.publish.if.contains("inputs.stage == 'milestone' && needs.verify-release-ci.result == 'skipped'")
+        jobs.publish.if.contains("needs.stage-pending-documentation.result == 'skipped'")
+        jobs.publish.if.contains("inputs.stage != 'milestone' && needs.verify-release-ci.result == 'success'")
+        jobs.publish.if.contains("needs.stage-pending-documentation.result == 'success'")
+
+        where:
+        failedJob << ['verify-release-ci', 'publish']
     }
 
+    @Issue('488')
     def 'protected recheck is the final step before publication and carries no publication credentials'() {
         given:
         Map job = release.jobs.publish
@@ -78,7 +96,7 @@ class ReleaseCiWorkflowTest extends Specification {
         recheck.run.contains('git status --porcelain=v1')
         recheck.env.keySet() == ['GH_TOKEN', 'EXPECTED_COMMIT', 'SOURCE_BRANCH', 'RELEASE_VERSION',
                                 'CI_RUN_ID', 'CI_RUN_ATTEMPT', 'SONAR_CHECK_ID'] as Set
-        !recheck.containsKey('if')
+        recheck.if == "inputs.stage != 'milestone'"
         !recheck.containsKey('continue-on-error')
         !job.env
         job.environment.name == '${{ needs.validate-release-input.outputs.environment }}'
@@ -86,8 +104,146 @@ class ReleaseCiWorkflowTest extends Specification {
         publication.env.KLUM_AST_RELEASE_AUTHORIZED == '${{ inputs.stage }}'
         job.permissions == [contents: 'read', actions: 'read', checks: 'read']
         steps[0].with.ref == '${{ github.sha }}'
+        steps[1].if == "inputs.stage != 'milestone'"
         steps[1].run.contains('cp .github/scripts/verify-release-ci.cjs "$RUNNER_TEMP/verify-release-ci.cjs"')
         steps[2].with.ref == '${{ inputs.commit }}'
+    }
+
+    @Issue('488')
+    def 'workflow stage admission preserves RC final gates and limits milestone to master: #stage #version #branch'() {
+        given:
+        File output = File.createTempFile('milestone-stage-', '.txt')
+        String script = release.jobs['validate-release-input'].steps[0].run
+        ProcessBuilder builder = new ProcessBuilder('bash', '-c', script).redirectErrorStream(true)
+        builder.environment().putAll([RELEASE_STAGE: stage, RELEASE_VERSION: version,
+                SOURCE_REF: "refs/heads/$branch".toString(), GITHUB_OUTPUT: output.path,
+                EXPECTED_COMMIT: 'a' * 40, WORKFLOW_COMMIT: 'a' * 40,
+                SOURCE_REPOSITORY: 'klum-dsl/klum-ast', SOURCE_REPOSITORY_ID: '40505913',
+                WORKFLOW_REF: 'klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/master'])
+
+        when:
+        Process process = builder.start()
+        String diagnostics = process.inputStream.text
+        int exit = process.waitFor()
+
+        then:
+        assert (exit == 0) == admitted: diagnostics
+        !admitted || output.text.trim() == "name=$environment"
+
+        cleanup:
+        output.delete()
+
+        where:
+        stage       | version         | branch          | admitted | environment
+        'milestone' | '4.3.0-m.1'     | 'master'        | true     | 'release-candidate'
+        'milestone' | '4.3.0-m.2'     | 'master'        | true     | 'release-candidate'
+        'milestone' | '4.3.0-m.0'     | 'master'        | false    | ''
+        'milestone' | '4.3.0-m.01'    | 'master'        | false    | ''
+        'milestone' | '4.3.0-m.1'     | 'release/4.3.x' | false    | ''
+        'milestone' | '4.3.0-m.1'     | 'topic'         | false    | ''
+        'milestone' | '4.3.0-rc.1'    | 'master'        | false    | ''
+        'milestone' | '4.3.0'         | 'master'        | false    | ''
+        'candidate' | '4.3.0-m.1'     | 'master'        | false    | ''
+        'final'     | '4.3.0-m.1'     | 'master'        | false    | ''
+        'candidate' | '4.3.0-rc.1'    | 'master'        | true     | 'release-candidate'
+        'candidate' | '4.3.0-rc.1'    | 'release/4.3.x' | true     | 'release-candidate'
+        'final'     | '4.3.0'         | 'master'        | true     | 'final-release'
+        'final'     | '4.3.0'         | 'release/4.3.x' | true     | 'final-release'
+        'final'     | '4.3.0'         | 'release/4.2.x' | false    | ''
+    }
+
+    @Issue('488')
+    def 'publication eligibility preserves the #stage qualification boundary'() {
+        given:
+        Map states = ['validate-release-input': 'success', 'verify-release-identity-available': 'success',
+                      'verify-release-ci': ci, 'stage-pending-documentation': documentation]
+        String condition = release.jobs.publish.if.replace('always()', 'true').replace('cancelled()', 'false')
+                .replace('inputs.stage', "'$stage'")
+        states.each { name, result -> condition = condition.replace("needs.${name}.result", "'$result'") }
+        String preflight = release.jobs['verify-release-ci'].if.replace('inputs.stage', "'$stage'")
+        String recheck = release.jobs.publish.steps.find {
+            it.name == 'Recheck exact-SHA CI and SonarCloud immediately before publication'
+        }.if.replace('inputs.stage', "'$stage'")
+
+        when:
+        boolean eligible = new GroovyShell().evaluate(condition)
+
+        then:
+        eligible == admitted
+        new GroovyShell().evaluate(preflight) == (stage != 'milestone')
+        new GroovyShell().evaluate(recheck) == (stage != 'milestone')
+        !release.jobs.publish.steps.last().env.containsKey('GH_TOKEN')
+
+        where:
+        stage       | ci        | documentation | admitted
+        'milestone' | 'skipped' | 'skipped'     | true
+        'candidate' | 'failure' | 'skipped'     | false
+        'final'     | 'success' | 'success'     | true
+    }
+
+    @Issue('488')
+    def 'milestone rejects unauthorized source identity: #field'() {
+        given:
+        Map environment = [RELEASE_STAGE: 'milestone', RELEASE_VERSION: '4.3.0-m.1', SOURCE_REF: 'refs/heads/master',
+                EXPECTED_COMMIT: 'a' * 40, WORKFLOW_COMMIT: 'a' * 40,
+                SOURCE_REPOSITORY: 'klum-dsl/klum-ast', SOURCE_REPOSITORY_ID: '40505913',
+                WORKFLOW_REF: 'klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/master',
+                GITHUB_OUTPUT: new File(sandbox, 'outputs').path]
+        environment[field] = invalid
+        ProcessBuilder builder = new ProcessBuilder('bash', '-c', release.jobs['validate-release-input'].steps[0].run)
+                .redirectErrorStream(true)
+        builder.environment().putAll(environment)
+
+        when:
+        Process process = builder.start()
+        process.inputStream.text
+        int exit = process.waitFor()
+
+        then:
+        exit != 0
+        !new File(sandbox, 'outputs').exists()
+
+        where:
+        field                  | invalid
+        'EXPECTED_COMMIT'      | 'short'
+        'WORKFLOW_COMMIT'      | 'b' * 40
+        'SOURCE_REPOSITORY'    | 'fork/klum-ast'
+        'SOURCE_REPOSITORY_ID' | '1'
+        'WORKFLOW_REF'         | 'klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/topic'
+    }
+
+    @Issue('488')
+    def 'successful #stage receipt preserves identity and its actual completion semantics'() {
+        given:
+        String sha = 'a' * 40
+        File summary = new File(sandbox, 'summary')
+        ProcessBuilder builder = new ProcessBuilder('bash', '-c', release.jobs['publication-receipt'].steps[0].run)
+                .directory(sandbox).redirectErrorStream(true)
+        builder.environment().putAll([RELEASE_STAGE: stage, RELEASE_VERSION: version,
+                EXPECTED_COMMIT: sha, SOURCE_BRANCH: 'master', WORKFLOW_COMMIT: sha,
+                GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1', GITHUB_STEP_SUMMARY: summary.path])
+
+        when:
+        Process process = builder.start()
+        String diagnostics = process.inputStream.text
+        int exit = process.waitFor()
+
+        then:
+        assert exit == 0: diagnostics
+        Map receipt = new JsonSlurper().parse(new File(sandbox, 'publication-receipt/publication.json')) as Map
+        receipt.stage == stage
+        receipt.version == version
+        receipt.sha == sha
+        receipt.workflowSha == sha
+        receipt.outcome == outcome
+        summary.text.contains('public availability proof pending') == pending
+        release.jobs['publication-receipt'].needs == 'publish'
+        !release.jobs['publication-receipt'].containsKey('if')
+
+        where:
+        stage       | version      | outcome                                         | pending
+        'milestone' | '4.3.0-m.1' | 'published; experimental and unqualified'        | false
+        'candidate' | '4.3.0-rc.1'| 'published; public availability proof pending'   | true
     }
 
     @Issue('1072')
@@ -196,7 +352,8 @@ class ReleaseCiWorkflowTest extends Specification {
         receipt.permissions == [contents: 'read']
         receipt.'timeout-minutes' == 5
         receipt.steps.size() == 2
-        receipt.steps[0].run.contains('outcome: "published; public availability proof pending"')
+        receipt.steps[0].run.contains("outcome='published; public availability proof pending'")
+        receipt.steps[0].run.contains("outcome='published; experimental and unqualified'")
         receipt.steps[0].env.EXPECTED_COMMIT == '${{ inputs.commit }}'
         receipt.steps[0].env.RELEASE_STAGE == '${{ inputs.stage }}'
         receipt.steps[0].env.RELEASE_VERSION == '${{ inputs.version }}'

@@ -82,7 +82,9 @@ class ProtectedPublicationTest extends Specification {
                                  'releaseSonatypeStagingRepository', 'publishPlugins', 'signMainPublication'] ||
                             name == 'publishMainPublicationToSonatypeRepository') {
                         doLast {
-                            ['version-passed', 'documentation-passed', 'authorization-passed'].each { prerequisite ->
+                            def prerequisites = ['version-passed', 'authorization-passed']
+                            if (project.findProperty('release.stage') != 'milestone') prerequisites << 'documentation-passed'
+                            prerequisites.each { prerequisite ->
                                 assert rootProject.file(prerequisite).file
                             }
                         }
@@ -224,6 +226,69 @@ class ProtectedPublicationTest extends Specification {
         stage       | releaseVersion
         'final'     | '4.1.0'
         'candidate' | '4.1.0-rc.1'
+    }
+
+    @Issue('488')
+    def 'unqualified milestone assembles and publishes the complete fixture without checks or CI'() {
+        when:
+        def result = runner('publishCompleteKlumAstProduct', '-PfixtureSigning',
+                '-Prelease.stage=milestone', '-Prelease.version=4.3.0-m.1',
+                '-PfailDocumentation', '-PfailVerification', '--parallel', '--continue').build()
+
+        then:
+        result.task(':verifyReleaseVersion').outcome.toString() == 'SUCCESS'
+        result.task(':check') == null
+        result.task(':verifyVersionedDocumentationRenderer') == null
+        result.task(':klum-ast-gradle-plugin:assemble').outcome.toString() == 'SUCCESS'
+        protectedMarkers()*.name.containsAll(['protected-sign', 'protected-upload', 'protected-portal',
+                'protected-initializeSonatypeStagingRepository', 'protected-closeSonatypeStagingRepository',
+                'protected-releaseSonatypeStagingRepository'])
+    }
+
+    @Issue('488')
+    def 'milestone #rejection rejects before protected actions without qualification: #version'() {
+        when:
+        def result = runner('publishCompleteKlumAstProduct', '-PfixtureSigning', flag,
+                '-Prelease.stage=milestone', "-Prelease.version=$version".toString(),
+                '-PfailDocumentation', '-PfailVerification', '--parallel', '--continue').buildAndFail()
+
+        then:
+        result.task(':verifyReleaseVersion').outcome.toString() == 'FAILED'
+        result.output.contains(message)
+        result.task(':check') == null
+        result.task(':verifyVersionedDocumentationRenderer') == null
+        protectedMarkers().empty
+
+        where:
+        rejection       | version      | flag             | message
+        'invalid N'     | '4.3.0-m.0'  | '-PfixtureCase'  | 'Milestone versions must match'
+        'wrong stage'   | '4.3.0-rc.1' | '-PfixtureCase'  | 'Milestone versions must match'
+        'authorization' | '4.3.0-m.1'  | '-Punauthorized' | 'Protected milestone authorization is required'
+    }
+
+    @Issue('488')
+    def 'milestone individual protected operations cannot bypass the complete entry'() {
+        when:
+        def result = runner(':klum-ast-gradle-plugin:publishPlugins', '-PfixtureSigning',
+                '-Prelease.stage=milestone', '-Prelease.version=4.3.0-m.1',
+                '--parallel', '--continue').buildAndFail()
+
+        then:
+        result.task(':verifyReleaseVersion').outcome.toString() == 'SUCCESS'
+        result.output.contains('Use publishCompleteKlumAstProduct')
+        protectedMarkers().empty
+    }
+
+    @Issue('488')
+    def 'failed milestone publication cannot continue to staging release or Portal'() {
+        when:
+        runner('publishCompleteKlumAstProduct', '-PfixtureSigning', '-PfailUpload',
+                '-Prelease.stage=milestone', '-Prelease.version=4.3.0-m.1',
+                '--parallel', '--continue').buildAndFail()
+
+        then:
+        !new File(fixture, 'protected-releaseSonatypeStagingRepository').exists()
+        !new File(fixture, 'protected-portal').exists()
     }
 
     @Unroll
