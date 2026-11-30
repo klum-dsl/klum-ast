@@ -30,7 +30,7 @@ const REPOSITORY_ID = 40505913;
 const WORKFLOW_ID = 23237467;
 const WORKFLOW_PATH = '.github/workflows/ci.yml';
 const SONAR_APP_ID = 12526;
-// Live metadata verified 2026-11-30; milestone authority is this existing protected workflow.
+// Reviewed workflow identity for milestone context checks; metadata does not authenticate the caller.
 const RELEASE_WORKFLOW_ID = 316955949;
 const RELEASE_WORKFLOW_PATH = '.github/workflows/release.yml';
 const REQUIRED_STEPS = [
@@ -142,12 +142,12 @@ async function list(api, path, key) {
   throw new Error('GitHub pagination limit exceeded');
 }
 
-async function verifyMilestoneWorkflow(identity, api) {
+async function verifyMilestoneWorkflowContext(identity, api) {
   const {sha, branch, workflow} = identity;
   requireEvidence(branch === 'master' && workflow?.sha === sha &&
     workflow.ref === `${REPOSITORY}/${RELEASE_WORKFLOW_PATH}@refs/heads/master` &&
     positiveId(workflow.run_id) && positiveId(workflow.run_attempt),
-    'Milestone requires the trusted master workflow at the exact source SHA');
+    'Milestone requires reviewed master workflow context at the exact source SHA');
   const root = `/repos/${REPOSITORY}`;
   const definition = (await api(`${root}/actions/workflows/${RELEASE_WORKFLOW_ID}`)).body;
   requireEvidence(definition.id === RELEASE_WORKFLOW_ID && definition.path === RELEASE_WORKFLOW_PATH &&
@@ -157,7 +157,17 @@ async function verifyMilestoneWorkflow(identity, api) {
     repositoryMatches(run.repository) && repositoryMatches(run.head_repository) &&
     run.workflow_id === RELEASE_WORKFLOW_ID && run.path === RELEASE_WORKFLOW_PATH &&
     run.event === 'workflow_dispatch' && run.head_branch === 'master' && run.head_sha === sha &&
-    run.status === 'in_progress', 'Milestone requires the active trusted protected workflow run');
+    run.status === 'in_progress', 'Milestone requires the active reviewed workflow run context');
+  if (identity.requirePublishJob) {
+    // The reviewed job name contains actual dispatch stage/version. Public metadata cannot
+    // establish that this caller is that job or has received its protected credentials.
+    const jobs = await list(api, `${root}/actions/runs/${workflow.run_id}/attempts/${workflow.run_attempt}/jobs?`, 'jobs');
+    requireEvidence(jobs.every(job => job.run_id === workflow.run_id &&
+      job.run_attempt === workflow.run_attempt && job.head_sha === sha), 'Mixed milestone publish-job context');
+    const publish = jobs.filter(job => job.name === `Publish milestone ${identity.version}`);
+    requireEvidence(publish.length === 1 && publish[0].status === 'in_progress' && publish[0].conclusion === null,
+      'Missing or inactive exact milestone stage/version publish job');
+  }
 }
 
 async function verifyReleaseCi(identity, api) {
@@ -168,7 +178,7 @@ async function verifyReleaseCi(identity, api) {
   const line = /^(\d+)\.(\d+)\.\d+(?:-rc\.[1-9]\d*)?$/.exec(version);
   requireEvidence(milestone ? /^\d+\.\d+\.\d+-m\.[1-9]\d*$/.test(version) : line,
     'Version does not match the release stage');
-  if (milestone) await verifyMilestoneWorkflow(identity, api);
+  if (milestone) await verifyMilestoneWorkflowContext(identity, api);
   requireEvidence(branch === 'master' || (!milestone && line && branch === `release/${line[1]}.${line[2]}.x`), 'Wrong release branch');
   const root = `/repos/${REPOSITORY}`;
   requireEvidence(repositoryMatches((await api(root)).body), 'Wrong GitHub repository identity');
@@ -234,6 +244,7 @@ if (require.main === module) {
       workflow: {sha: env.GITHUB_SHA, ref: env.GITHUB_WORKFLOW_REF,
         run_id: Number(env.GITHUB_RUN_ID), run_attempt: Number(env.GITHUB_RUN_ATTEMPT)}};
     if (process.argv[2] === '--milestone-recheck') {
+      identity.requirePublishJob = true;
       const {execFileSync} = require('node:child_process');
       requireEvidence(execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim() === identity.sha &&
         execFileSync('git', ['status', '--porcelain=v1'], {encoding: 'utf8'}).trim() === '',

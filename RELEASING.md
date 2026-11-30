@@ -79,12 +79,20 @@ matching BOM/plugin metadata, exactly three public markers and all applicable cl
 production keys, protected dispatch/approval, tag or GitHub release are part of local preparation/rehearsal.
 
 For **milestone only**, the pending-documentation job and handoff check are skipped. Protected operation ancestry
-requires `verifyReleaseVersion`, the sole `publishCompleteKlumAstProduct` entry and `verifyMilestoneReleaseCi`,
-a live read-only recheck of the same CI evidence and active trusted REL-1 run at the matching workflow/source SHA.
-The GitHub reader receives an environment allowlist without registry/signing/Portal credentials. A raw task or
-stage/version/authorization flag alone is insufficient. The release-side full test/renderer matrix is reused from
-ordinary CI rather than repeated. RC/final retain their current Gradle `check`/renderer chain and pending Pages gates;
-ordinary master/PR qualification is unchanged.
+retains `verifyReleaseVersion`, `check`, renderer validation and the sole `publishCompleteKlumAstProduct` entry,
+plus `verifyMilestoneReleaseCi`. The inner verifier checks the same CI evidence and claimed master workflow/source
+SHA, and requires that exact run attempt's active `Publish milestone <version>` job. A wrong-stage/wrong-version,
+absent or waiting publish job rejects the context. This metadata does not authenticate the caller or establish its
+approval/credential access; only the existing protected environment grants publication credentials.
+The GitHub reader receives an environment allowlist without registry/signing/Portal credentials. The additional
+read-token/evidence handoff is milestone-only and removed from the RC/final Gradle process; the existing ordinary
+RC/final immediate recheck and token grants are unchanged.
+
+The original release-side matrix-reuse goal remains unimplemented under the present trust boundary. Milestones
+keep the stronger full local prerequisites because read tokens, environment flags and public run/job metadata cannot
+independently bind the invocation to an approved job. Hive must separately review a binding design or explicitly
+settle the policy before removing those checks. No new privileges or service are introduced here. RC/final retain
+their current prerequisite chain and pending Pages gates; ordinary master/PR qualification is unchanged.
 
 After later protected publication, run the [same local availability command](#local-public-availability-proof) with
 `--stage milestone --version 4.3.0-m.1`, the exact source SHA and matching successful receipt. The receipt must bind
@@ -354,8 +362,8 @@ dependency correction is the REL-B slice of [#903](https://github.com/klum-dsl/k
 Every actual protected signing, Sonatype initialization, protected Maven upload, staging close/release
 and Plugin Portal operation depends on `verifyProtectedReleaseAuthorization`. That task requires
 successful `verifyReleaseVersion`, `verifyVersionedDocumentationRenderer` and the existing root `check`,
-then enforces the `publishCompleteKlumAstProduct` entry. This describes RC/final; the milestone-only
-CI-reuse prerequisite is specified above. Dependency failure blocks the operation even
+then enforces the `publishCompleteKlumAstProduct` entry. Milestones retain these prerequisites and add
+the context/CI recheck specified above. Dependency failure blocks the operation even
 with reordered commands, parallel execution or `--continue`. Staging release also requires successful
 close, and Portal publication requires successful Sonatype close/release.
 

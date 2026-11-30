@@ -81,7 +81,7 @@ class ReleaseCiPreflightTest extends Specification {
     }
 
     @Issue('488')
-    def 'milestone requires the active trusted master workflow at the same merged source and complete CI'() {
+    def 'milestone context requires the reviewed master workflow exact active publish job and complete CI'() {
         given:
         milestone()
 
@@ -122,10 +122,17 @@ class ReleaseCiPreflightTest extends Specification {
         'completed dispatch'   | { f -> f.responses[REPO + '/actions/runs/500'].body.status = 'completed' }
         'unfinished push CI'   | { f -> f.responses[runsPath()].body.workflow_runs[0].status = 'in_progress' }
         'untrusted Sonar'      | { f -> f.responses[checksPath()].body.check_runs[0].app.id = 99 }
+        'wrong stage job'      | { f -> f.responses[publishJobsPath()].body.jobs[0].name = 'Publish candidate 4.3.0-rc.1' }
+        'wrong version job'    | { f -> f.responses[publishJobsPath()].body.jobs[0].name = 'Publish milestone 4.3.0-m.2' }
+        'absent publish job'   | { f -> f.responses[publishJobsPath()].body = [total_count: 0, jobs: []] }
+        'waiting for approval' | { f -> f.responses[publishJobsPath()].body.jobs[0].status = 'waiting' }
+        'queued publish job'   | { f -> f.responses[publishJobsPath()].body.jobs[0].status = 'queued' }
+        'completed job'        | { f -> f.responses[publishJobsPath()].body.jobs[0].status = 'completed' }
+        'other attempt job'    | { f -> f.responses[publishJobsPath()].body.jobs[0].run_attempt = 2 }
     }
 
     private void milestone() {
-        fixture.identity += [stage: 'milestone', version: '4.3.0-m.1',
+        fixture.identity += [stage: 'milestone', version: '4.3.0-m.1', requirePublishJob: true,
             workflow: [sha: SHA, ref: 'klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/master',
                        run_id: 500, run_attempt: 1]]
         fixture.responses[REPO + '/actions/workflows/316955949'] =
@@ -135,7 +142,12 @@ class ReleaseCiPreflightTest extends Specification {
             workflow_id: 316955949, path: '.github/workflows/release.yml', repository: repository,
             head_repository: repository, event: 'workflow_dispatch', head_branch: 'master', head_sha: SHA,
             status: 'in_progress']]
+        fixture.responses[publishJobsPath()] = [body: [total_count: 1, jobs: [[
+            id: 501, run_id: 500, run_attempt: 1, head_sha: SHA,
+            name: 'Publish milestone 4.3.0-m.1', status: 'in_progress', conclusion: null]]]]
     }
+
+    static String publishJobsPath() { REPO + '/actions/runs/500/attempts/1/jobs?per_page=100&page=1' }
 
     def 'reads every run job and check page before admitting evidence'() {
         given:
@@ -546,7 +558,8 @@ class ReleaseCiPreflightTest extends Specification {
         git.setExecutable(true)
         Map workflow = new Yaml().load(new File(root, '.github/workflows/release.yml').text)
         String script = mode == 'preflight' ? workflow.jobs['verify-release-ci'].steps.last().run : workflow.jobs.publish.steps[-2].run
-        if (mode == 'milestone-recheck') script = script.replace('--recheck', '--milestone-recheck')
+        // This is a direct verifier CLI control; actual Gradle -> executable wiring is covered in ProtectedPublicationTest.
+        if (mode == 'milestone-recheck') script = 'node "$RUNNER_TEMP/verify-release-ci.cjs" --milestone-recheck'
         if (mode == 'preflight') script = script.replace('.github/scripts/verify-release-ci.cjs', new File(sandbox, 'verify-release-ci.cjs').path)
         def process = new ProcessBuilder('bash', '-e', '-c', script + '\ntouch protected-marker').directory(sandbox).redirectErrorStream(true)
         process.environment().putAll([

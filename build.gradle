@@ -316,8 +316,8 @@ tasks.register("verifyReleaseVersion") {
     }
 }
 
-// This is a live GitHub recheck, not a locally asserted flag or a reusable proof file.
-// Protected environment approval remains the authority for publication credentials.
+// This checks CI and claimed run/job context, not the identity of this invoking process.
+// Keep full local prerequisites; protected environments alone grant publication credentials.
 def verifyMilestoneReleaseCi = tasks.register('verifyMilestoneReleaseCi', Exec) {
     group = 'verification'
     dependsOn tasks.named('verifyReleaseVersion')
@@ -334,9 +334,8 @@ def verifyMilestoneReleaseCi = tasks.register('verifyMilestoneReleaseCi', Exec) 
 def protectedReleaseAuthorization = tasks.register('verifyProtectedReleaseAuthorization') {
     group = 'verification'
     description = 'Requires local release validation and the complete-product entry before protected operations.'
-    dependsOn tasks.named('verifyReleaseVersion')
-    dependsOn { milestoneRelease.get() ? [verifyMilestoneReleaseCi] :
-            [tasks.named('verifyVersionedDocumentationRenderer'), tasks.named('check')] }
+    dependsOn tasks.named('verifyReleaseVersion'), tasks.named('verifyVersionedDocumentationRenderer'), tasks.named('check')
+    dependsOn { milestoneRelease.get() ? [verifyMilestoneReleaseCi] : [] }
     doLast {
         if (!gradle.taskGraph.hasTask(':publishCompleteKlumAstProduct'))
             throw new GradleException('Use publishCompleteKlumAstProduct; individual protected operations are forbidden.')
@@ -360,7 +359,7 @@ def publishGradlePlugins = project(":klum-ast-gradle-plugin").tasks.named("publi
 tasks.register("publishCompleteKlumAstProduct") {
     group = "publishing"
     description = "Publishes the complete protected KlumAST Maven and Gradle Plugin Portal product."
-    dependsOn { milestoneRelease.get() ? [] : [tasks.named("check")] }
+    dependsOn tasks.named("check")
     dependsOn closeSonatypeStagingRepository
     dependsOn publishGradlePlugins
 }

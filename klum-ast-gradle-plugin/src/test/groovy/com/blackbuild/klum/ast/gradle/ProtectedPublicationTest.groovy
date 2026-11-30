@@ -69,15 +69,16 @@ class ProtectedPublicationTest extends Specification {
             tasks.named('closeAndReleaseSonatypeStagingRepository') {
                 dependsOn 'closeSonatypeStagingRepository', 'releaseSonatypeStagingRepository'
             }
+            // Test-only inert signing environment names must never reach the real key parser.
+            if (System.getenv('KLUM_TEST_SIGNING_SENTINELS') == 'true') {
+                allprojects { ext.signingKey = null; ext.signingPassword = null }
+            }
             evaluationDependsOnChildren()
             apply from: 'protected-publication.gradle'
             tasks.named('verifyMilestoneReleaseCi') {
-                // Only the GitHub call is stubbed. Exercise the real protected-operation graph offline.
-                actions.clear()
-                doLast {
-                    if (!project.hasProperty('milestoneCi')) throw new GradleException('Missing trusted milestone CI')
-                    file('milestone-ci-passed').text = 'passed'
-                }
+                assert commandLine == ['node', '.github/scripts/verify-release-ci.cjs', '--milestone-recheck']
+                // Replace only executable lookup. Keep the actual Exec action, arguments and environment.
+                executable = file('bin/node').absolutePath
             }
             tasks.register('alternativePublication') {
                 dependsOn ':klum-ast-gradle-plugin:publishToSonatype', ':klum-ast-gradle-plugin:publishPlugins'
@@ -90,8 +91,9 @@ class ProtectedPublicationTest extends Specification {
                                  'releaseSonatypeStagingRepository', 'publishPlugins', 'signMainPublication'] ||
                             name == 'publishMainPublicationToSonatypeRepository') {
                         doLast {
-                            ['version-passed', 'authorization-passed',
-                             project.findProperty('release.stage') == 'milestone' ? 'milestone-ci-passed' : 'documentation-passed'].each { prerequisite ->
+                            def prerequisites = ['version-passed', 'authorization-passed', 'documentation-passed']
+                            if (project.findProperty('release.stage') == 'milestone') prerequisites << 'milestone-ci-passed'
+                            prerequisites.each { prerequisite ->
                                 assert rootProject.file(prerequisite).file
                             }
                         }
@@ -166,6 +168,33 @@ class ProtectedPublicationTest extends Specification {
             }
         ''')
         write('local-fixture/payload', 'disposable fixture input')
+        write('bin/node', '''
+            #!/bin/sh
+            set -eu
+            test "$#" -eq 2
+            test "$1" = .github/scripts/verify-release-ci.cjs
+            test "$2" = --milestone-recheck
+            test "$RELEASE_STAGE" = milestone
+            test "$RELEASE_VERSION" = "$(cat expected-gate-version)"
+            test "$GH_TOKEN" = fixture-read-token
+            test "$GITHUB_REPOSITORY" = klum-dsl/klum-ast
+            test "$GITHUB_API_URL" = https://api.github.com
+            test "$GITHUB_SHA" = "$EXPECTED_COMMIT"
+            test "$GITHUB_WORKFLOW_REF" = klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/master
+            test "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" = 500.1
+            test "$SOURCE_BRANCH" = master
+            test "$CI_RUN_ID.$CI_RUN_ATTEMPT.$SONAR_CHECK_ID" = 100.1.300
+            test "$KLUM_AST_RELEASE_AUTHORIZED" = milestone
+            test -z "${ORG_GRADLE_PROJECT_sonatypeUsername+x}${ORG_GRADLE_PROJECT_sonatypePassword+x}"
+            test -z "${ORG_GRADLE_PROJECT_signingKey+x}${ORG_GRADLE_PROJECT_signingPassword+x}"
+            test -z "${GRADLE_PUBLISH_KEY+x}${GRADLE_PUBLISH_SECRET+x}${NODE_OPTIONS+x}"
+            printf '%s\\n' "$@" > gate-arguments
+            /usr/bin/env > gate-environment
+            if test -f reject-milestone-ci; then exit 23; fi
+            touch milestone-ci-passed
+        '''.stripIndent().trim() + '\n')
+        assert new File(fixture, 'bin/node').setExecutable(true)
+
     }
 
     def 'direct staging initialization rejects before its irreversible action'() {
@@ -236,41 +265,86 @@ class ProtectedPublicationTest extends Specification {
     }
 
     @Issue('488')
-    def 'milestone reuses genuine CI instead of repeating local verification or site rendering'() {
+    def 'milestone actual Gradle Exec uses controlled verifier and retains full local prerequisites'() {
         when:
         def result = runner('publishCompleteKlumAstProduct', '-PfixtureSigning', '-PmilestoneCi',
-                '-Prelease.stage=milestone', '-Prelease.version=4.3.0-m.1',
-                '-PfailDocumentation', '-PfailVerification', '--parallel', '--continue').build()
+                '-Prelease.stage=milestone', '-Prelease.version=4.3.0-m.1', '--parallel', '--continue').build()
 
         then:
         result.task(':verifyMilestoneReleaseCi').outcome.toString() == 'SUCCESS'
-        result.task(':check') == null
-        result.task(':verifyVersionedDocumentationRenderer') == null
+        result.task(':check').outcome.toString() == 'SUCCESS'
+        result.task(':verifyVersionedDocumentationRenderer').outcome.toString() == 'SUCCESS'
+        new File(fixture, 'gate-arguments').readLines() == ['.github/scripts/verify-release-ci.cjs', '--milestone-recheck']
+        Map environment = new File(fixture, 'gate-environment').readLines().collectEntries { it.split('=', 2) as List }
+        environment.RELEASE_VERSION == '4.3.0-m.1'
+        environment.GH_TOKEN == 'fixture-read-token'
+        !environment.keySet().any { it.startsWith('ORG_GRADLE_PROJECT_') ||
+                it.startsWith('GRADLE_PUBLISH_') || it == 'NODE_OPTIONS' }
         new File(fixture, 'protected-portal').file
         new File(fixture, 'protected-releaseSonatypeStagingRepository').file
     }
 
     @Issue('488')
-    @Unroll
-    def 'milestone flags alone or mismatched versions cannot admit any protected action: #version'() {
+    def 'valid milestone with controlled verifier failure stops every protected action'() {
         when:
-        runner('publishCompleteKlumAstProduct', '-PfixtureSigning', '-Prelease.stage=milestone',
-                "-Prelease.version=$version".toString(), '--parallel', '--continue').buildAndFail()
-
-        then:
-        protectedMarkers().empty
-
-        where:
-        version << ['4.3.0-m.1', '4.3.0-m.0', '4.3.0-m.01', '4.3.0-rc.1', '4.3.0', 'latest']
-    }
-
-    @Issue('488')
-    def 'raw milestone protected tasks still require the complete entry with successful CI'() {
-        when:
-        runner(':klum-ast-gradle-plugin:publishPlugins', '-PfixtureSigning', '-PmilestoneCi',
+        def result = runner('publishCompleteKlumAstProduct', '-PfixtureSigning',
                 '-Prelease.stage=milestone', '-Prelease.version=4.3.0-m.1', '--parallel', '--continue').buildAndFail()
 
         then:
+        result.task(':verifyReleaseVersion').outcome.toString() == 'SUCCESS'
+        result.task(':check').outcome.toString() == 'SUCCESS'
+        result.task(':verifyMilestoneReleaseCi').outcome.toString() == 'FAILED'
+        result.output.contains('non-zero exit value 23')
+        new File(fixture, 'gate-arguments').file
+        protectedMarkers().empty
+    }
+
+    @Issue('488')
+    def 'malformed or wrong-stage milestone version fails at version validation with controlled CI nonblocking: #version'() {
+        when:
+        def result = runner('publishCompleteKlumAstProduct', '-PfixtureSigning', '-PmilestoneCi',
+                '-Prelease.stage=milestone', "-Prelease.version=$version".toString(),
+                '--parallel', '--continue').buildAndFail()
+
+        then:
+        result.task(':verifyReleaseVersion').outcome.toString() == 'FAILED'
+        result.output.contains('Milestone versions must match')
+        result.task(':verifyMilestoneReleaseCi') == null
+        !new File(fixture, 'reject-milestone-ci').exists()
+        !new File(fixture, 'gate-arguments').exists()
+        protectedMarkers().empty
+
+        where:
+        version << ['4.3.0-m.0', '4.3.0-rc.1', '4.3.0']
+    }
+
+    @Issue('488')
+    def 'milestone context cannot replace failed local #prerequisite'() {
+        when:
+        def result = runner('publishCompleteKlumAstProduct', '-PfixtureSigning', '-PmilestoneCi', failure,
+                '-Prelease.stage=milestone', '-Prelease.version=4.3.0-m.1', '--parallel', '--continue').buildAndFail()
+
+        then:
+        result.output.contains(message)
+        result.task(':verifyMilestoneReleaseCi').outcome.toString() == 'SUCCESS'
+        protectedMarkers().empty
+
+        where:
+        prerequisite    | failure               | message
+        'documentation' | '-PfailDocumentation' | 'Rejected documentation'
+        'verification'  | '-PfailVerification'  | 'Rejected verification'
+    }
+
+    @Issue('488')
+    def 'raw milestone protected tasks still require the complete entry with controlled verifier success'() {
+        when:
+        def result = runner(':klum-ast-gradle-plugin:publishPlugins', '-PfixtureSigning', '-PmilestoneCi',
+                '-Prelease.stage=milestone', '-Prelease.version=4.3.0-m.1', '--parallel', '--continue').buildAndFail()
+
+        then:
+        result.task(':verifyReleaseVersion').outcome.toString() == 'SUCCESS'
+        result.task(':verifyMilestoneReleaseCi').outcome.toString() == 'SUCCESS'
+        result.output.contains('Use publishCompleteKlumAstProduct')
         protectedMarkers().empty
     }
 
@@ -455,8 +529,25 @@ class ProtectedPublicationTest extends Specification {
 
     private GradleRunner runner(String... arguments) {
         String authorizedStage = arguments.find { it.startsWith('-Prelease.stage=') }?.split('=', 2)?.last() ?: 'final'
+        write('expected-gate-version', arguments.find { it.startsWith('-Prelease.version=') }?.split('=', 2)?.last() ?: '4.1.0')
+        if (authorizedStage == 'milestone' && !arguments.contains('-PmilestoneCi')) write('reject-milestone-ci', 'controlled failure')
+        // All values below are disposable test sentinels; no ambient credentials are read.
+        Map environment = [PATH: System.getenv('PATH'),
+                GH_TOKEN: 'fixture-read-token', GITHUB_REPOSITORY: 'klum-dsl/klum-ast',
+                GITHUB_API_URL: 'https://api.github.com', GITHUB_SHA: 'a' * 40, EXPECTED_COMMIT: 'a' * 40,
+                GITHUB_WORKFLOW_REF: 'klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/master',
+                GITHUB_RUN_ID: '500', GITHUB_RUN_ATTEMPT: '1', SOURCE_BRANCH: 'master',
+                CI_RUN_ID: '100', CI_RUN_ATTEMPT: '1', SONAR_CHECK_ID: '300',
+                ORG_GRADLE_PROJECT_sonatypeUsername: 'forbidden-fixture-sentinel',
+                ORG_GRADLE_PROJECT_sonatypePassword: 'forbidden-fixture-sentinel',
+                GRADLE_PUBLISH_KEY: 'forbidden-fixture-sentinel', GRADLE_PUBLISH_SECRET: 'forbidden-fixture-sentinel',
+                NODE_OPTIONS: 'forbidden-fixture-sentinel']
+        if (authorizedStage == 'milestone') environment += [
+                KLUM_TEST_SIGNING_SENTINELS: 'true',
+                ORG_GRADLE_PROJECT_signingKey: 'inert-fixture-key-sentinel',
+                ORG_GRADLE_PROJECT_signingPassword: 'inert-fixture-password-sentinel']
         GradleRunner.create().withProjectDir(fixture).withTestKitDir(testKitDirectory)
-                .withEnvironment([PATH: System.getenv('PATH'), JAVA_HOME: System.getProperty('java.home'),
+                .withEnvironment(environment + [JAVA_HOME: System.getProperty('java.home'),
                                   TMPDIR: System.getProperty('java.io.tmpdir'),
                                   KLUM_AST_RELEASE_AUTHORIZED: arguments.any { it in ['-Punauthorized', '-PlocalOnly'] } ? '' : authorizedStage])
                 .withArguments((arguments.contains('-PlocalOnly') ? [] : ['-Prelease.version=4.1.0', '-Prelease.stage=final']) +

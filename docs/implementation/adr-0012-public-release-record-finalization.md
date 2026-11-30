@@ -63,9 +63,11 @@ controls are extended; no second release pipeline, Gradle fixture suite or produ
 - Add `milestone` / positive immutable `X.Y.Z-m.N`, master only, with identical merged source/workflow SHA.
   Reuse the existing `release-candidate` protected approval/credential environment, no wider token permission.
 - Preserve ordinary exact-SHA push CI/Sonar, preflight and evidence freshness. At each protected Gradle operation,
-  milestone ancestry requires version authorization, the sole complete-product entry and a live same-evidence
-  recheck that authenticates the active existing REL-1 workflow. RC/final retain `check`/renderer prerequisites.
-- Skip milestone pending Pages/handoff and release-side matrix repetition only; retain complete signed Central
+  milestone ancestry retains full local `check`/renderer, version authorization and the sole complete-product entry,
+  plus a live same-evidence recheck of claimed workflow/source and the exact active stage/version publish job.
+  Public metadata does not authenticate this caller or grant approval/credential access. Protected environments remain
+  the credential authority. The matrix-reuse goal is unimplemented pending a separately reviewed binding/policy decision.
+- Skip milestone pending Pages/handoff only; retain complete signed Central
   staging/close/release, classified JARs, metadata and all Portal markers. Receipt remains published-pending.
 - Extend the existing credential-free local resolve-back command for milestone identity; retain both real registry
   consumers, fresh dependency state, bounded off-runner waiting, proof-before-record and accepted read-only recovery.
@@ -81,6 +83,22 @@ Tracker impact: none; no new issue, closure, milestone or curation change. Hive 
 before push/PR, and separately authorize any later publication. ScHelm consumption is separately owned and does not
 gate this preparation. The later operator must complete the publication audit; no persistent orchestration evidence
 stream is supplied here. Environment/approval prerequisites are listed in the runbook, without settings mutation.
+
+### Independent review remediation
+
+The reviewed `babe51c84` shortcut inferred invocation authentication from an active same-SHA dispatch. That
+inference was insufficient: read-only metadata does not prove caller identity or protected approval. The remediation
+restores full local milestone prerequisites, treats the verifier as context/CI validation, and requires an exact
+active stage/version publish job during the inner recheck. Wrong stage/version, missing/waiting jobs and mixed attempts
+have negative controls. No new grant/service is introduced; reducing local prerequisites remains a Hive design/policy
+choice. RC/final ancestry and publisher ordering remain unchanged.
+
+The existing fixture now executes the actual configured Gradle Exec action through a disposable controlled `node`:
+exact argv and relevant environment are checked, including exclusion of simulated signing/registry/Portal values;
+a controlled verifier failure blocks all protected actions. Malformed/stage-mismatch versions separately assert
+failure at version validation with CI nonblocking. The workflow's additional handoff is restricted to milestone,
+and a controlled publisher shell proves RC/final process exclusion. Synthetic credentials are inert test sentinels,
+never actual keys or production values. These controls do not claim live approval or registry qualification.
 
 ## RC.14 recovery
 

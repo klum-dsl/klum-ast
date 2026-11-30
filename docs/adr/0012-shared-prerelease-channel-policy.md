@@ -50,12 +50,21 @@ latest-attempt, complete-evidence and immediate protected-recheck policy. The ex
 environment separately approves the explicitly named milestone/version/SHA; this never authorizes an RC or final.
 
 Reuse the existing complete signed Maven Central staging/close/release and three-marker Plugin Portal publisher
-and published-pending receipt. The milestone-only amendment to ADR 0030's local Gradle prerequisites replaces the
-release-side `check`/renderer repetition with a live exact-SHA CI recheck that also authenticates the active existing
-REL-1 workflow and matching source revision. Local stage/version/environment flags alone cannot admit it. Every
-actual protected action still requires the sole complete-product entry, exact version authorization and successful
-prerequisite ancestry. RC/final local dependencies, pending documentation, branding and REL-2 are unchanged.
-Ordinary master/PR CI and its full matrix are unchanged; this is no general reduced-qualification selector.
+and published-pending receipt. Milestones retain the full local `check`/renderer prerequisites at every
+protected operation, plus a live same-evidence CI recheck. The inner recheck validates the claimed master
+workflow/source SHA and exact run attempt's active `Publish milestone <version>` job. The reviewed job name
+reflects stage/version inputs; absent, waiting, completed or differently named jobs reject that context.
+
+These are consistency checks, not authentication of the invoking process or proof that it received protected
+credentials. GitHub's [job metadata API](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt)
+can be publicly readable. A read token and caller-supplied run/job context cannot independently bind this caller
+to that job or its approval. Protected environments remain the credential authority. Local flags, successful
+checks and public metadata never grant that authority. No new privilege, identity service or token grant is added.
+The proposed omission of the release-side matrix is therefore not implemented: removing these stronger local
+prerequisites requires a separately reviewed invocation-binding design or explicit policy decision from Hive.
+Site deployment alone is omitted for milestones. Every actual protected action still requires the sole complete-product
+entry, exact version authorization and successful prerequisite ancestry. RC/final dependencies, pending documentation,
+branding and REL-2 remain unchanged, as do ordinary master/PR qualification and the full matrix.
 
 Milestones have no release or docs-site freeze, pending Pages snapshot, branding gate, REL-2 Pages promotion or
 stable/latest/preview/line alias change. Applicable source, Javadoc and other classified JARs and signatures remain

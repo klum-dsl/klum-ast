@@ -26,11 +26,13 @@ package com.blackbuild.klum.ast.gradle
 import org.yaml.snakeyaml.Yaml
 import spock.lang.Issue
 import spock.lang.Specification
+import spock.lang.TempDir
 
 @Issue('903')
 class ReleaseCiWorkflowTest extends Specification {
     File root = new File(System.getProperty('klum.repositoryRoot'))
     Map release = readWorkflow('release.yml')
+    @TempDir File publicationSandbox
 
     @Issue('488')
     def 'failed CI preflight makes pending documentation and protected publication ineligible'() {
@@ -87,12 +89,50 @@ class ReleaseCiWorkflowTest extends Specification {
         !recheck.containsKey('continue-on-error')
         !job.env
         job.environment.name == '${{ needs.validate-release-input.outputs.environment }}'
-        publication.run.startsWith('./gradlew publishCompleteKlumAstProduct')
+        publication.run.contains('exec ./gradlew publishCompleteKlumAstProduct')
         publication.env.KLUM_AST_RELEASE_AUTHORIZED == '${{ inputs.stage }}'
         job.permissions == [contents: 'read', actions: 'read', checks: 'read']
         steps[0].with.ref == '${{ github.sha }}'
         steps[1].run.contains('cp .github/scripts/verify-release-ci.cjs "$RUNNER_TEMP/verify-release-ci.cjs"')
         steps[2].with.ref == '${{ inputs.commit }}'
+    }
+
+    @Issue('488')
+    def 'only milestone publisher process receives the additional read-token and CI handoff: #stage'() {
+        given:
+        Map publication = release.jobs.publish.steps.last()
+        List extra = ['GH_TOKEN', 'EXPECTED_COMMIT', 'SOURCE_BRANCH', 'RELEASE_VERSION',
+                      'RELEASE_STAGE', 'CI_RUN_ID', 'CI_RUN_ATTEMPT', 'SONAR_CHECK_ID']
+        assert extra.every { publication.env[it].startsWith("\${{ inputs.stage == 'milestone' && ") &&
+                publication.env[it].endsWith(" || '' }}") }
+        File gradlew = new File(publicationSandbox, 'gradlew')
+        gradlew.text = '#!/bin/sh\n/usr/bin/env > publisher-environment\nprintf "%s\\n" "$@" > publisher-arguments\n'
+        assert gradlew.setExecutable(true)
+        String version = stage == 'milestone' ? '4.3.0-m.1' : stage == 'candidate' ? '4.3.0-rc.1' : '4.3.0'
+        String script = publication.run.replace('\${{ inputs.version }}', version).replace('\${{ inputs.stage }}', stage)
+        ProcessBuilder builder = new ProcessBuilder('bash', '-c', script).directory(publicationSandbox).redirectErrorStream(true)
+        builder.environment().clear()
+        builder.environment().putAll([PATH: System.getenv('PATH'), KLUM_AST_RELEASE_AUTHORIZED: stage,
+                ORG_GRADLE_PROJECT_signingKey: 'inert-fixture-sentinel'])
+        // Supply extra sentinels even for RC/final: the actual shell must remove them from Gradle.
+        extra.each { builder.environment()[it] = 'controlled-handoff-' + it }
+
+        when:
+        Process process = builder.start()
+        String diagnostics = process.inputStream.text
+        int exit = process.waitFor()
+
+        then:
+        assert exit == 0: diagnostics
+        Map received = new File(publicationSandbox, 'publisher-environment').readLines().collectEntries { it.split('=', 2) as List }
+        extra.every { stage == 'milestone' ? received[it] == 'controlled-handoff-' + it : !received.containsKey(it) }
+        received.ORG_GRADLE_PROJECT_signingKey == 'inert-fixture-sentinel'
+        received.KLUM_AST_RELEASE_AUTHORIZED == stage
+        new File(publicationSandbox, 'publisher-arguments').readLines() ==
+                ['publishCompleteKlumAstProduct', "-Prelease.version=$version".toString(), "-Prelease.stage=$stage".toString()]
+
+        where:
+        stage << ['milestone', 'candidate', 'final']
     }
 
     @Issue('488')
