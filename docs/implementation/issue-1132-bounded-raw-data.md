@@ -1,11 +1,13 @@
 # #1132: bounded raw-data Struct payloads
 
-Date: 2026-11-28. Status: **Accepted contract; R1/R2 separately authorized and implemented; R3 pending.**
+Date: 2026-11-28. Status: **Accepted contract; R1/R2 merged; R3 locally qualified, publication gated.**
 
 The [R1 evidence](issue-1132-r1-evidence.md) records the minimal vertical and its qualification boundary. The
 [R2 evidence](issue-1132-r2-evidence.md) records the broader declaration, active-Builder, Template/copy and rejection
 corpus without extending the feature contract.
-The original planning-only scope below describes this document's creation, not later implementation authorization.
+The [R3 evidence](issue-1132-r3-evidence.md) records source-free packaging qualification and its delivery gate separately
+from ScHelm-owned loader/CLI adoption. The original planning-only scope below describes this document's creation,
+not later implementation authorization.
 
 Authority: the confirmed [#1132 issue body](https://github.com/klum-dsl/klum-ast/issues/1132), read on 2026-11-28
 (no issue comments). Decision: [ADR 0032 extension](../adr/0032-builder-oriented-structured-input.md#bounded-raw-data-payloads--1132).
@@ -20,8 +22,8 @@ the bounded data vocabulary without admitting every shared tree into Struct. A n
 no conflicting architectural evidence requires one. ADR 0031's source-free inspection and explicit schema validation,
 ADR 0003's lifecycle/materialization and ADR 0015's generated/runtime linkage boundary continue to apply.
 
-The primary need is a Schema-owned external configuration subtree, immediately useful to ScHelm; its issue calls 4.3 a
-tentative candidate, not an assigned release. A consumer adapter/homogeneous map is viable but costly. V1 is explicit
+The primary need is a Schema-owned external configuration subtree, immediately useful to ScHelm; its confirmed planning target is
+4.3 QoL, not a release blocker or a claim of release/adoption. A consumer adapter/homogeneous map is viable but costly. V1 is explicit
 composable `@Struct.RawData` on an exact `Map<String, Object>` field or exact one-payload `@Builder.Method`. The method
 needs Builder projection, not an additional `@Struct.Operation`. Direct and transitive domain-annotation placement are
 accepted. Unsupported targets and unmarked Object shapes remain outside Struct. The full usage example is in the ADR;
