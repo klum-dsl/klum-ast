@@ -49,7 +49,9 @@ class ReleaseCiWorkflowTest extends Specification {
             else if (name == failedJob) outcomes[name] = 'failure'
             else {
                 outcomes[name] = 'success'
-                if (job.environment || job.uses) protectedOperations << name
+                if (job.environment || job.uses) {
+                    protectedOperations << name
+                }
             }
         }
 
