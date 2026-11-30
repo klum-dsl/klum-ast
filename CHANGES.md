@@ -13,8 +13,9 @@
 - Add the minimal explicit `@Struct.RawData` compiler/runtime/schema vertical for exact `Map<String, Object>` fields and
   one-payload Builder methods. Copy bounded acyclic data trees with exact numeric values, replace supplied Maps including
   empty Maps, and emit one recursive JSON Schema definition. Use matched artifacts and recompiled Schemas. R2 qualifies
-  annotation identity plus active Builder, Template/copy and rejection boundaries; R3 packaging and adopter qualification
-  remains pending. See [bounded raw data](docs/user/Structured-Input.md#bounded-raw-data)
+  annotation identity plus active Builder, Template/copy and rejection boundaries; R3 adds source-free domain/parent/Schema
+  JAR consumers and root/body projection qualification. Downstream loader/CLI adoption remains consumer-owned.
+  See [bounded raw data](docs/user/Structured-Input.md#bounded-raw-data)
   ([#1132](https://github.com/klum-dsl/klum-ast/issues/1132)).
 
 - Admit an explicitly marked, Schema-authored `int`/`Integer` and `String` operation pair under one Struct name, with

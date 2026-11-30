@@ -989,4 +989,6 @@ RawData does not project Size or recursive/container-element constraints. It add
 `KlumJsonSchemaGenerationTest#'projects one recursive RawData grammar with isolated outer metadata in Groovy #generation'`
 and `validate_raw_data_schema.py` qualify actual emitted documents. JVM classes, cycle rejection, numeric canonicalization,
 copy isolation, encounter order and replacement semantics require runtime tests and cannot be expressed by this schema.
-The broader #1132 R2/R3 qualification remains pending.
+The [R3 artifact evidence](../implementation/issue-1132-r3-evidence.md) adds source-free inherited/domain-annotation
+root and caller-pre-keyed body documents from Groovy 3/4/5 producers to that same oracle. R2 retains its declaration,
+active-Builder and Template/copy controls. ScHelm loader/CLI adoption remains consumer-owned.

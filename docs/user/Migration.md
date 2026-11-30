@@ -1040,4 +1040,7 @@ facts. Older or incomplete contracts are rejected; no mixed-version fallback rem
 [RawData structured payloads](Structured-Input.md#bounded-raw-data) require matched annotations, compiler, runtime and
 schema-generator plugin artifacts, plus recompiled participating Schema hierarchies. The minimal #1132 R1 vertical adds
 explicit whole-value Map replacement; unmarked `Map<String, Object>` and ordinary Builder Map population retain their
-existing behavior. R2/R3 broader boundary and packaging/adopter qualification remains pending.
+existing behavior. R2 qualifies the broader declaration, active-Builder and Template/copy boundaries; the
+[R3 artifact evidence](../implementation/issue-1132-r3-evidence.md) records packaged consumers and applicable JPMS.
+Use matched candidate artifacts and recompile binary parents and domain annotations before consumer acceptance;
+ScHelm loader/CLI adoption remains its own #88 qualification.

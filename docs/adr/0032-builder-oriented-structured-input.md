@@ -1,7 +1,7 @@
 # Builder-oriented structured input for 4.2
 
 Date: 2026-10-31. Category-B public API clarification: 2026-11-01.
-Category-B bounded raw-data extension: 2026-11-28 (accepted direction; implementation pending).
+Category-B bounded raw-data extension: 2026-11-28 (accepted direction; R1/R2 merged, R3 local qualification recorded below).
 Category-B keyed owned-Map compact-producer extension: 2026-11-28 (accepted direction; proof and implementation pending).
 Category-B finite scalar-alternative extension: 2026-11-27 (accepted direction; implementation and artifact qualification recorded below).
 
@@ -18,8 +18,9 @@ The separately accepted [#1129 Integer/String extension](#finite-integerstring-o
 is implemented through U1/U2, with final U3 artifact qualification and documentation recorded in
 [U3 evidence](../implementation/issue-1129-u3-evidence.md). The earlier delivery status does not assign it a release;
 U3 draft delivery and Hive acceptance reconciliation remain separate.
-The separately accepted [#1132 RawData extension](#bounded-raw-data-payloads--1132) is planning only;
-its implementation and artifact/consumer qualification require separate authorization.
+The separately accepted [#1132 RawData extension](#bounded-raw-data-payloads--1132) is implemented through separately
+authorized R1/R2. [R3 evidence](../implementation/issue-1132-r3-evidence.md) records local artifact qualification and its
+publication gate. Downstream loader/CLI adoption and release reconciliation remain separate.
 Implementation status: S1 replaces whole-document payload preflight with ordered per-operation execution, retaining
 contract integrity and construction-key prerequisites. No new grammar is admitted. See the
 [S1 evidence](../implementation/input-round-s1-evidence.md). S2 adds the method marker and shared exact String selection;
@@ -448,7 +449,7 @@ draft delivery boundaries.
 
 ### Bounded raw-data payloads — #1132
 
-Date: 2026-11-28. Status: **Accepted v1 direction; implementation and qualification pending.**
+Date: 2026-11-28. Status: **Accepted v1 contract; R1/R2 merged; R3 local qualification, publication gated.**
 Authority: the confirmed [#1132 issue body](https://github.com/klum-dsl/klum-ast/issues/1132).
 The [implementation plan](../implementation/issue-1132-bounded-raw-data.md) records current failure paths,
 compiler/runtime/generator seams and three dependency-ordered qualification slices.
@@ -456,7 +457,8 @@ compiler/runtime/generator seams and three dependency-ordered qualification slic
 This is a Category-B extension of this ADR, governed by [ADR 0034](0034-bounded-structured-authoring.md).
 It admits one explicit payload family inside existing construction and source-free contract resolution; no competing
 ADR, shared object framework or second construction engine is needed. Earlier generic Object and null exclusions remain
-current except for the separately opted-in RawData payload described here. This decision is not delivered behavior.
+current except for the separately opted-in RawData payload described here. The decision below records the accepted
+contract; the slice evidence above owns implementation and qualification status.
 
 Add composable `@Struct.RawData`, usable directly or through a domain annotation, on exactly a `Map<String, Object>`
 field or a one-payload `@Builder.Method` with that exact declared type. The method still requires `@Builder.Method`;
@@ -464,7 +466,7 @@ it does not require `@Struct.Operation`. RawData admits a payload, while Operati
 neither replaces Builder projection. Existing exclusion, naming, collision and role rules remain authoritative.
 Raw Maps, wildcard/type-variable/specialized declarations, unmarked Object shapes and other targets gain no admission.
 
-Illustrative future Schema and Model syntax (not executable until separately implemented):
+Accepted Schema and Model syntax (the linked R1 documentary example covers this bounded payload):
 
 ```groovy
 import com.blackbuild.klum.ast.Builder

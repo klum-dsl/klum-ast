@@ -56,8 +56,11 @@ constraint projection, parser policy, custom schema fragment or automatic runtim
 compiler/runtime/schema-plugin artifacts and recompile participating Schemas; mismatched or incomplete contracts reject.
 
 The R1/R2 [#1132](https://github.com/klum-dsl/klum-ast/issues/1132) qualification covers the bounded grammar,
-declaration identity, active Builder, Template/copy and rejection boundaries. R3 retains complete packaged-artifact,
-JPMS and adopter qualification. No general Model output/reconstruction or YAML/Jackson behavior is added.
+declaration identity, active Builder, Template/copy and rejection boundaries. The
+[R3 artifact evidence](../implementation/issue-1132-r3-evidence.md) records JAR-only domain annotations and inheritance,
+Java/static/dynamic Groovy consumers, root/body projection and applicable Groovy 4/5 JPMS qualification separately from
+hosted checks. ScHelm's real loader/CLI and output acceptance remains consumer-owned under its #88. No general Model
+output/reconstruction or YAML/Jackson behavior is added.
 
 ## Adopt YAML for a Schema
 
