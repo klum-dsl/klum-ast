@@ -27,6 +27,8 @@ import com.blackbuild.klum.ast.runtime.KlumBuilder
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
 import com.blackbuild.klum.ast.runtime.KlumSchemaException
 import com.blackbuild.klum.ast.runtime.internal.process.ConstructionSession
+import com.blackbuild.klum.ast.runtime.KlumSchemaRelationship
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue
 import com.blackbuild.klum.ast.runtime.internal.InternalKlumBuilder
 import com.blackbuild.klum.ast.runtime.internal.KlumModelProxy
 import com.blackbuild.klum.ast.runtime.internal.KlumTemplateProxy
@@ -64,19 +66,31 @@ class RelationshipSerializationTest extends AbstractDSLSpec {
         KlumObjectSupport.of(restored).structure.owningRelationship.empty
     }
 
+    @Issue(['856', '1151'])
     def 'serializing an isolated subtree retains its declaration without serializing its old owner instance'() {
         given:
         schema()
         def graph = create('Graph') { first { value 'isolated' } }
+        def saved = KlumObjectSupport.of(graph.first).validation.result
+        saved.addIssue(new KlumValidationIssue(saved.breadcrumbPath, 'value', 'stored failure',
+                new IllegalArgumentException('original cause'), Validate.Level.ERROR))
 
         when:
         def restored = roundTrip(graph.first, graph.class)
+        def restoredResult = roundTrip(saved, graph.class)
 
         then:
         restored.value == 'isolated'
         descriptor(restored) == descriptor(graph.first)
         descriptor(restored).getAnnotation(getClass('Slot')).orElseThrow().value() == 'first'
         KlumObjectSupport.of(restored).structure.directOwners.empty
+        def context = KlumObjectSupport.of(restored).validation.result
+        context.modelType.orElseThrow().is(getClass('Node'))
+        context.owningRelationship.orElseThrow() == descriptor(graph.first)
+        restoredResult.modelType.orElseThrow().is(getClass('Node'))
+        restoredResult.owningRelationship.orElseThrow() == context.owningRelationship.orElseThrow()
+        restoredResult.issues.first().exception.message == 'original cause'
+        restoredResult.message == saved.message
     }
 
     def 'same-version Template serialization retains definition edges and replays into fresh recipient graphs'() {
@@ -138,6 +152,7 @@ class RelationshipSerializationTest extends AbstractDSLSpec {
         descriptor(result.actual).name == 'actual'
     }
 
+    @Issue(['856', '1151'])
     def 'readable same-version absent metadata is empty while an explicit corrupt declaration remains an error'() {
         given:
         schema()
@@ -166,6 +181,14 @@ class RelationshipSerializationTest extends AbstractDSLSpec {
         then:
         def error = thrown(KlumSchemaException)
         error.message.contains('metadata.GraphBase.removed')
+        KlumObjectSupport.of(restored.second).validation.result.modelType.orElseThrow().is(getClass('Node'))
+
+        when:
+        KlumObjectSupport.of(restored.second).validation.result.owningRelationship
+
+        then:
+        def resultError = thrown(KlumSchemaException)
+        resultError.message.contains('metadata.GraphBase.removed')
     }
 
     def 'serialized companion fields contain only declaration identity plus existing ordinary or recipe state'() {
@@ -208,7 +231,7 @@ class RelationshipSerializationTest extends AbstractDSLSpec {
         @Override
         protected Object replaceObject(Object value) {
             if (value instanceof KlumBuilder || value instanceof ConstructionSession
-                || value instanceof ReflectionField || value instanceof Optional || value instanceof Annotation
+                || value instanceof ReflectionField || value instanceof KlumSchemaRelationship || value instanceof Optional || value instanceof Annotation
                 || (forbiddenOwner != null && forbiddenOwner.isInstance(value)))
                 throw new InvalidObjectException('Metadata serialized forbidden construction, reflection, or owner state')
             return value

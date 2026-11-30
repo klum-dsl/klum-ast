@@ -24,6 +24,7 @@
 package com.blackbuild.klum.ast.runtime.validation;
 
 import com.blackbuild.klum.ast.Validate;
+import com.blackbuild.klum.ast.runtime.KlumSchemaRelationship;
 
 import java.io.Serializable;
 import java.util.*;
@@ -51,6 +52,24 @@ public class KlumValidationResult implements Serializable {
 
     public String getBreadcrumbPath() {
         return breadcrumbPath;
+    }
+
+    /**
+     * Returns the concrete completed Model class captured by the framework, or empty when unavailable.
+     * Legacy manually constructed results and provisional Builder results have no completed context.
+     * Reading this value never runs validation or inspects Model values.
+     */
+    public Optional<Class<?>> getModelType() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the immediate authoritative incoming owning Schema declaration, when known.
+     * Absence does not establish that the Model is a root. The declaration contains no occurrence,
+     * key, index or ownership path and is independent of explicit Owner values.
+     */
+    public Optional<KlumSchemaRelationship> getOwningRelationship() {
+        return Optional.empty();
     }
 
     public void addIssue(KlumValidationIssue problem) {

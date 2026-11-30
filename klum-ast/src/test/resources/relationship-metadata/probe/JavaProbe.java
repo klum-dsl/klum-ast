@@ -23,6 +23,9 @@
  */
 package fixture.probe;
 import fixture.annotation.Binding;
+import com.blackbuild.klum.ast.Validate;
+import com.blackbuild.klum.ast.runtime.KlumSchemaSupport;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult;
 import java.util.Optional;
 import com.blackbuild.klum.ast.runtime.KlumBuilder;
 import com.blackbuild.klum.ast.runtime.KlumBuilderSupport;
@@ -53,6 +56,7 @@ public final class JavaProbe {
         require(structure.getOwningRelationshipAnnotation(Deprecated.class).isEmpty(), "Java missing annotation");
         retained = structure;
         declaration = relationship.orElseThrow();
+        KlumSchemaSupport.getKlumValidation().issue("early artifact consumer finding", Validate.Level.WARNING);
         reads++;
     }
 
@@ -68,6 +72,16 @@ public final class JavaProbe {
         require(structure.getOwningRelationshipAnnotation(Deprecated.class).isEmpty(), "Completed missing annotation");
         require(relationship.getAnnotation(Deprecated.class).isEmpty(), "Descriptor missing annotation");
         require(structure.getDirectOwners().isEmpty(), "Metadata independent of Owner values");
+        KlumValidationResult result = support.getValidation().getResult();
+        Optional<Class<?>> modelType = result.getModelType();
+        Optional<KlumSchemaRelationship> incoming = result.getOwningRelationship();
+        require(modelType.orElseThrow() == model.getClass(), "Concrete completed result Class identity");
+        require(incoming.orElseThrow().equals(relationship), "Stored incoming declaration identity");
+        require(result.getIssues().size() == 1, "Early-only finding transferred");
+        require(result == support.getValidation().getResult(), "Stored result identity");
+        require(support.getValidation().verify().get(0) == result, "Stored verification identity");
+        KlumValidationResult legacy = new KlumValidationResult("external");
+        require(legacy.getModelType().isEmpty() && legacy.getOwningRelationship().isEmpty(), "Legacy context absence");
         return relationship;
     }
 

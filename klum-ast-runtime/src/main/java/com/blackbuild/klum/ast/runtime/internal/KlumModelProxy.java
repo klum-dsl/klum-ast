@@ -22,6 +22,8 @@
  * SOFTWARE.
  */
 package com.blackbuild.klum.ast.runtime.internal;
+
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult;
 import com.blackbuild.klum.ast.runtime.KlumModelException;
 import com.blackbuild.klum.ast.runtime.KlumException;
 
@@ -67,6 +69,9 @@ final class KlumModelProxy implements KlumObjectCompanion {
         this.owningRelationship = state.getOwningRelationship();
         this.modelPath = state.getModelPath();
         this.metadata = new HashMap<>(state.getMetadata());
+        KlumValidationResult result = getMetaData(KlumValidationResult.METADATA_KEY, KlumValidationResult.class);
+        if (result instanceof StoredKlumValidationResult stored)
+            stored.captureCompletedContext(model.getClass(), owningRelationship);
     }
 
     /**

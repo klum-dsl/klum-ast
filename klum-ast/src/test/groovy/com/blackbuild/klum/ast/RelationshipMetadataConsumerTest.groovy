@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit
 import java.util.jar.JarFile
 
 /** Runs real compiler and JVM processes with JAR-only Schema inputs and no test-runner classpath. */
-@Issue(['856', '868'])
+@Issue(['856', '868', '1151'])
 class RelationshipMetadataConsumerTest extends Specification {
     @Rule TemporaryFolder temporaryFolder = new TemporaryFolder()
 

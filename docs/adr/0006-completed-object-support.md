@@ -9,8 +9,9 @@ Tracking issue: [#390 — Stable Entry object for internal methods](https://gith
 Implementation status: OS-1 construction-path and structure support is implemented in [#435](https://github.com/klum-dsl/klum-ast/issues/435).
 OS-2 validation support and companion lockdown are implemented. OS-3 construction-path terminology and compatibility
 closure are implemented. See the [implementation plan](../implementation/adr-0006-completed-object-support.md).
-The #1151 stored-validation metadata extension below has an accepted semantic contract and is **unimplemented**; exact public
-names and producer APIs remain proposals. See the [#1151 slice plan](../implementation/issue-1151-validation-metadata.md).
+The #1151 stored-validation metadata extension below has an accepted semantic contract. V1 implements stored result
+context through `KlumValidationResult.getModelType()` and `getOwningRelationship()`; issue origins and Bean facts remain
+unimplemented, with their exact public names and producer APIs still proposals. See the [#1151 slice plan](../implementation/issue-1151-validation-metadata.md).
 
 Parent decision: [ADR 0003 — Builder-first materialization of DSL Objects](0003-builder-first-materialization.md)
 

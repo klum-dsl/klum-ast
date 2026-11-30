@@ -30,6 +30,7 @@ import spock.lang.Issue
 @Issue('856')
 class OwningSchemaRelationshipTest extends AbstractDSLSpec {
 
+    @Issue(['856', '1151'])
     def 'completed provider exposes its inherited owning declaration without an Owner value'() {
         given:
         createNonDslClass """
@@ -53,6 +54,9 @@ class OwningSchemaRelationshipTest extends AbstractDSLSpec {
         relationship.name == 'primary'
         relationship.getAnnotation(getClass('Source')).orElseThrow().value() == 'primary'
         structure.getOwningRelationshipAnnotation(getClass('Source')).orElseThrow().value() == 'primary'
+        def result = KlumObjectSupport.of(instance.primary).validation.result
+        result.modelType.orElseThrow().is(getClass('Facts'))
+        result.owningRelationship.orElseThrow() == relationship
         structure.directOwners.size() == ownerCount
         KlumObjectSupport.of(instance).structure.owningRelationship.empty
 
@@ -72,6 +76,7 @@ class OwningSchemaRelationshipTest extends AbstractDSLSpec {
         error.message == 'object'
     }
 
+    @Issue(['856', '1151'])
     def 'descriptors use declaration identity and direct annotation lookup on private fields'() {
         given:
         createNonDslClass '''
@@ -129,6 +134,11 @@ class OwningSchemaRelationshipTest extends AbstractDSLSpec {
         then:
         anotherDescriptor.declaringClass.name == descriptor.declaringClass.name
         anotherDescriptor != descriptor
+        def anotherResult = KlumObjectSupport.of(another.primary).validation.result
+        def originalResult = KlumObjectSupport.of(first.primary).validation.result
+        anotherResult.modelType.orElseThrow().name == originalResult.modelType.orElseThrow().name
+        anotherResult.modelType.orElseThrow() != originalResult.modelType.orElseThrow()
+        anotherResult.owningRelationship.orElseThrow() == anotherDescriptor
         ([descriptor, sameDeclaration, anotherDescriptor] as Set).size() == 2
 
         cleanup:

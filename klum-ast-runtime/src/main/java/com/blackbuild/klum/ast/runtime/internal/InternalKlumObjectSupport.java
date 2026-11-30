@@ -73,11 +73,14 @@ public final class InternalKlumObjectSupport {
         if (existing != null)
             return existing;
 
-        KlumValidationResult created = new KlumValidationResult(DslHelper.getModelAndBreadcrumbPath(instance));
+        StoredKlumValidationResult created = new StoredKlumValidationResult(DslHelper.getModelAndBreadcrumbPath(instance));
         if (instance instanceof InternalKlumBuilder<?> builder)
             builder.setMetaData(KlumValidationResult.METADATA_KEY, created);
-        else
-            KlumModelProxy.getProxyFor(instance).setMetaData(KlumValidationResult.METADATA_KEY, created);
+        else {
+            KlumModelProxy proxy = KlumModelProxy.getProxyFor(instance);
+            created.captureCompletedContext(instance.getClass(), proxy.getOwningRelationship());
+            proxy.setMetaData(KlumValidationResult.METADATA_KEY, created);
+        }
         return created;
     }
 
