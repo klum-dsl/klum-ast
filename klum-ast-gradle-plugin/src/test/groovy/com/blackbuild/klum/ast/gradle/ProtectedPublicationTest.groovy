@@ -71,6 +71,14 @@ class ProtectedPublicationTest extends Specification {
             }
             evaluationDependsOnChildren()
             apply from: 'protected-publication.gradle'
+            tasks.named('verifyMilestoneReleaseCi') {
+                // Only the GitHub call is stubbed. Exercise the real protected-operation graph offline.
+                actions.clear()
+                doLast {
+                    if (!project.hasProperty('milestoneCi')) throw new GradleException('Missing trusted milestone CI')
+                    file('milestone-ci-passed').text = 'passed'
+                }
+            }
             tasks.register('alternativePublication') {
                 dependsOn ':klum-ast-gradle-plugin:publishToSonatype', ':klum-ast-gradle-plugin:publishPlugins'
             }
@@ -82,7 +90,8 @@ class ProtectedPublicationTest extends Specification {
                                  'releaseSonatypeStagingRepository', 'publishPlugins', 'signMainPublication'] ||
                             name == 'publishMainPublicationToSonatypeRepository') {
                         doLast {
-                            ['version-passed', 'documentation-passed', 'authorization-passed'].each { prerequisite ->
+                            ['version-passed', 'authorization-passed',
+                             project.findProperty('release.stage') == 'milestone' ? 'milestone-ci-passed' : 'documentation-passed'].each { prerequisite ->
                                 assert rootProject.file(prerequisite).file
                             }
                         }
@@ -224,6 +233,45 @@ class ProtectedPublicationTest extends Specification {
         stage       | releaseVersion
         'final'     | '4.1.0'
         'candidate' | '4.1.0-rc.1'
+    }
+
+    @Issue('488')
+    def 'milestone reuses genuine CI instead of repeating local verification or site rendering'() {
+        when:
+        def result = runner('publishCompleteKlumAstProduct', '-PfixtureSigning', '-PmilestoneCi',
+                '-Prelease.stage=milestone', '-Prelease.version=4.3.0-m.1',
+                '-PfailDocumentation', '-PfailVerification', '--parallel', '--continue').build()
+
+        then:
+        result.task(':verifyMilestoneReleaseCi').outcome.toString() == 'SUCCESS'
+        result.task(':check') == null
+        result.task(':verifyVersionedDocumentationRenderer') == null
+        new File(fixture, 'protected-portal').file
+        new File(fixture, 'protected-releaseSonatypeStagingRepository').file
+    }
+
+    @Issue('488')
+    @Unroll
+    def 'milestone flags alone or mismatched versions cannot admit any protected action: #version'() {
+        when:
+        runner('publishCompleteKlumAstProduct', '-PfixtureSigning', '-Prelease.stage=milestone',
+                "-Prelease.version=$version".toString(), '--parallel', '--continue').buildAndFail()
+
+        then:
+        protectedMarkers().empty
+
+        where:
+        version << ['4.3.0-m.1', '4.3.0-m.0', '4.3.0-m.01', '4.3.0-rc.1', '4.3.0', 'latest']
+    }
+
+    @Issue('488')
+    def 'raw milestone protected tasks still require the complete entry with successful CI'() {
+        when:
+        runner(':klum-ast-gradle-plugin:publishPlugins', '-PfixtureSigning', '-PmilestoneCi',
+                '-Prelease.stage=milestone', '-Prelease.version=4.3.0-m.1', '--parallel', '--continue').buildAndFail()
+
+        then:
+        protectedMarkers().empty
     }
 
     @Unroll

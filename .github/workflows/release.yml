@@ -8,6 +8,7 @@ on:
         required: true
         type: choice
         options:
+          - milestone
           - candidate
           - final
       version:
@@ -42,7 +43,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$RELEASE_STAGE" == candidate && "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]*$ ]]; then
+          if [[ "$RELEASE_STAGE" == milestone && "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-m\.[1-9][0-9]*$ ]]; then
+            test "$SOURCE_REF" = refs/heads/master
+            echo 'name=release-candidate' >> "$GITHUB_OUTPUT"
+          elif [[ "$RELEASE_STAGE" == candidate && "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]*$ ]]; then
             echo 'name=release-candidate' >> "$GITHUB_OUTPUT"
           elif [[ "$RELEASE_STAGE" == final && "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo 'name=final-release' >> "$GITHUB_OUTPUT"
@@ -129,10 +133,12 @@ jobs:
           EXPECTED_COMMIT: ${{ inputs.commit }}
           SOURCE_BRANCH: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_STAGE: ${{ inputs.stage }}
         run: node .github/scripts/verify-release-ci.cjs
 
   stage-pending-documentation:
     name: Stage pending documentation for ${{ inputs.version }}
+    if: inputs.stage != 'milestone'
     needs: [validate-release-input, verify-release-identity-available, verify-release-ci]
     permissions:
       contents: read
@@ -147,6 +153,11 @@ jobs:
 
   publish:
     name: Publish ${{ inputs.stage }} ${{ inputs.version }}
+    if: >-
+      always() && !cancelled() && needs.validate-release-input.result == 'success' &&
+      needs.verify-release-identity-available.result == 'success' && needs.verify-release-ci.result == 'success' &&
+      ((inputs.stage == 'milestone' && needs.stage-pending-documentation.result == 'skipped') ||
+       (inputs.stage != 'milestone' && needs.stage-pending-documentation.result == 'success'))
     needs: [validate-release-input, verify-release-identity-available, verify-release-ci, stage-pending-documentation]
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -262,6 +273,7 @@ jobs:
             }
           done
       - name: Recheck the pending documentation handoff
+        if: inputs.stage != 'milestone'
         env:
           DOCUMENTATION_STAGE: ${{ needs.stage-pending-documentation.outputs.stage }}
           DOCUMENTATION_VERSION: ${{ needs.stage-pending-documentation.outputs.version }}
@@ -288,6 +300,7 @@ jobs:
           EXPECTED_COMMIT: ${{ inputs.commit }}
           SOURCE_BRANCH: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_STAGE: ${{ inputs.stage }}
           CI_RUN_ID: ${{ needs.verify-release-ci.outputs.run_id }}
           CI_RUN_ATTEMPT: ${{ needs.verify-release-ci.outputs.run_attempt }}
           SONAR_CHECK_ID: ${{ needs.verify-release-ci.outputs.check_id }}
@@ -299,6 +312,14 @@ jobs:
           node "$RUNNER_TEMP/verify-release-ci.cjs" --recheck
       - name: Verify, sign, stage, and publish the complete product
         env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_COMMIT: ${{ inputs.commit }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_STAGE: ${{ inputs.stage }}
+          CI_RUN_ID: ${{ needs.verify-release-ci.outputs.run_id }}
+          CI_RUN_ATTEMPT: ${{ needs.verify-release-ci.outputs.run_attempt }}
+          SONAR_CHECK_ID: ${{ needs.verify-release-ci.outputs.check_id }}
           KLUM_AST_RELEASE_AUTHORIZED: ${{ inputs.stage }}
           ORG_GRADLE_PROJECT_sonatypeUsername: ${{ secrets.SONATYPE_USERNAME }}
           ORG_GRADLE_PROJECT_sonatypePassword: ${{ secrets.SONATYPE_PASSWORD }}
@@ -339,7 +360,7 @@ jobs:
               outcome: "published; public availability proof pending"}' \
             > publication-receipt/publication.json
           cat publication-receipt/publication.json >> "$GITHUB_STEP_SUMMARY"
-          echo 'Run the credential-free local proof from RELEASING.md before creating the annotated tag or GitHub release. REL-2 and independent consumer qualification still follow.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Run the credential-free local proof from RELEASING.md before creating the annotated tag or GitHub release. Milestones remain experimental with no REL-2/Pages promotion; RC/final retain REL-2 and independent consumer qualification.' >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the published-pending receipt
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

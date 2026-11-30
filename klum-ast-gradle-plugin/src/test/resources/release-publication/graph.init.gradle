@@ -74,10 +74,13 @@ gradle.projectsEvaluated {
                     signingTasks++
                 }
             }
-            def required = [':verifyProtectedReleaseAuthorization', ':verifyReleaseVersion',
-                            ':verifyVersionedDocumentationRenderer', ':check']
+            boolean milestone = product.findProperty('release.stage') == 'milestone'
+            def required = [':verifyProtectedReleaseAuthorization', ':verifyReleaseVersion'] +
+                    (milestone ? [':verifyMilestoneReleaseCi'] : [':verifyVersionedDocumentationRenderer', ':check'])
             operations.each { operation ->
                 Set actual = ancestors(operation, [] as Set)
+                if (milestone && (actual.contains(':check') || actual.contains(':verifyVersionedDocumentationRenderer')))
+                    throw new GradleException("Milestone repeats release-side verification: ${operation.path}")
                 if (!actual.containsAll(required))
                     throw new GradleException("Missing protected prerequisites for ${operation.path}: ${required - actual}")
             }

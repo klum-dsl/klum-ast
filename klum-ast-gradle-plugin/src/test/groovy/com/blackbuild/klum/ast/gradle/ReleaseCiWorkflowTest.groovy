@@ -32,6 +32,7 @@ class ReleaseCiWorkflowTest extends Specification {
     File root = new File(System.getProperty('klum.repositoryRoot'))
     Map release = readWorkflow('release.yml')
 
+    @Issue('488')
     def 'failed CI preflight makes pending documentation and protected publication ineligible'() {
         given:
         Map jobs = release.jobs
@@ -60,10 +61,14 @@ class ReleaseCiWorkflowTest extends Specification {
         !jobs['verify-release-ci'].toString().contains('secrets.')
         jobs['stage-pending-documentation'].uses == './.github/workflows/publish-pending-documentation.yml'
         jobs['stage-pending-documentation'].secrets == 'inherit'
-        !jobs['stage-pending-documentation'].containsKey('if')
-        !jobs.publish.containsKey('if')
+        jobs['stage-pending-documentation'].if == "inputs.stage != 'milestone'"
+        jobs.publish.if.contains("needs.verify-release-ci.result == 'success'")
+        jobs.publish.if.contains("needs.verify-release-identity-available.result == 'success'")
+        jobs.publish.if.contains("inputs.stage == 'milestone' && needs.stage-pending-documentation.result == 'skipped'")
+        jobs.publish.if.contains("inputs.stage != 'milestone' && needs.stage-pending-documentation.result == 'success'")
     }
 
+    @Issue('488')
     def 'protected recheck is the final step before publication and carries no publication credentials'() {
         given:
         Map job = release.jobs.publish
@@ -77,7 +82,7 @@ class ReleaseCiWorkflowTest extends Specification {
         recheck.run.contains('git rev-parse HEAD')
         recheck.run.contains('git status --porcelain=v1')
         recheck.env.keySet() == ['GH_TOKEN', 'EXPECTED_COMMIT', 'SOURCE_BRANCH', 'RELEASE_VERSION',
-                                'CI_RUN_ID', 'CI_RUN_ATTEMPT', 'SONAR_CHECK_ID'] as Set
+                                'RELEASE_STAGE', 'CI_RUN_ID', 'CI_RUN_ATTEMPT', 'SONAR_CHECK_ID'] as Set
         !recheck.containsKey('if')
         !recheck.containsKey('continue-on-error')
         !job.env
@@ -88,6 +93,46 @@ class ReleaseCiWorkflowTest extends Specification {
         steps[0].with.ref == '${{ github.sha }}'
         steps[1].run.contains('cp .github/scripts/verify-release-ci.cjs "$RUNNER_TEMP/verify-release-ci.cjs"')
         steps[2].with.ref == '${{ inputs.commit }}'
+    }
+
+    @Issue('488')
+    def 'workflow stage admission preserves RC final gates and limits milestone to master: #stage #version #branch'() {
+        given:
+        File output = File.createTempFile('milestone-stage-', '.txt')
+        String script = release.jobs['validate-release-input'].steps[0].run
+        ProcessBuilder builder = new ProcessBuilder('bash', '-c', script).redirectErrorStream(true)
+        builder.environment().putAll([RELEASE_STAGE: stage, RELEASE_VERSION: version,
+                SOURCE_REF: "refs/heads/$branch".toString(), GITHUB_OUTPUT: output.path])
+
+        when:
+        Process process = builder.start()
+        String diagnostics = process.inputStream.text
+        int exit = process.waitFor()
+
+        then:
+        assert (exit == 0) == admitted: diagnostics
+        !admitted || output.text.trim() == "name=$environment"
+
+        cleanup:
+        output.delete()
+
+        where:
+        stage       | version         | branch          | admitted | environment
+        'milestone' | '4.3.0-m.1'     | 'master'        | true     | 'release-candidate'
+        'milestone' | '4.3.0-m.2'     | 'master'        | true     | 'release-candidate'
+        'milestone' | '4.3.0-m.0'     | 'master'        | false    | ''
+        'milestone' | '4.3.0-m.01'    | 'master'        | false    | ''
+        'milestone' | '4.3.0-m.1'     | 'release/4.3.x' | false    | ''
+        'milestone' | '4.3.0-m.1'     | 'topic'         | false    | ''
+        'milestone' | '4.3.0-rc.1'    | 'master'        | false    | ''
+        'milestone' | '4.3.0'         | 'master'        | false    | ''
+        'candidate' | '4.3.0-m.1'     | 'master'        | false    | ''
+        'final'     | '4.3.0-m.1'     | 'master'        | false    | ''
+        'candidate' | '4.3.0-rc.1'    | 'master'        | true     | 'release-candidate'
+        'candidate' | '4.3.0-rc.1'    | 'release/4.3.x' | true     | 'release-candidate'
+        'final'     | '4.3.0'         | 'master'        | true     | 'final-release'
+        'final'     | '4.3.0'         | 'release/4.3.x' | true     | 'final-release'
+        'final'     | '4.3.0'         | 'release/4.2.x' | false    | ''
     }
 
     @Issue('1072')
@@ -213,7 +258,8 @@ class ReleaseCiWorkflowTest extends Specification {
         publicationSteps.any { it.name == 'Require every protected credential before publication' }
         publicationSteps.any { it.name == 'Recheck the pending documentation handoff' }
         publicationSteps.any { it.name == 'Recheck remote release identity availability' }
-        publicationSteps.last().env.keySet() == ['KLUM_AST_RELEASE_AUTHORIZED',
+        publicationSteps.last().env.keySet() == ['GH_TOKEN', 'EXPECTED_COMMIT', 'SOURCE_BRANCH',
+                'RELEASE_VERSION', 'RELEASE_STAGE', 'CI_RUN_ID', 'CI_RUN_ATTEMPT', 'SONAR_CHECK_ID', 'KLUM_AST_RELEASE_AUTHORIZED',
                 'ORG_GRADLE_PROJECT_sonatypeUsername', 'ORG_GRADLE_PROJECT_sonatypePassword',
                 'ORG_GRADLE_PROJECT_signingKey', 'ORG_GRADLE_PROJECT_signingPassword',
                 'GRADLE_PUBLISH_KEY', 'GRADLE_PUBLISH_SECRET'] as Set

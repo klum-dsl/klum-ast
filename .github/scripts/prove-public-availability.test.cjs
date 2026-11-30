@@ -164,6 +164,27 @@ test('rejects receipt mismatch, dirty source, wrong source and output within che
   await assert.rejects(monitor.prove(f.root, f.opts), /clean exact/);
 });
 
+test('milestone uses the same isolated resolve-back entry with matching workflow/source and master only', async t => {
+  const f = fixture(t);
+  f.opts.stage = f.receipt.stage = 'milestone';
+  f.opts.version = f.receipt.version = '4.3.0-m.1';
+  f.receipt.workflowSha = f.opts.commit;
+  fs.writeFileSync(f.receiptPath, JSON.stringify(f.receipt));
+  const args = Object.entries(f.opts).flatMap(([key, value]) => ['--' + key, String(value)]);
+  assert.equal(monitor.options(args).version, '4.3.0-m.1');
+  for (const version of ['4.3.0-m.0', '4.3.0-m.01', '4.3.0-rc.1', '4.3.0', 'latest'])
+    assert.throws(() => monitor.options(args.map(v => v === '4.3.0-m.1' ? version : v)));
+  for (const change of [{workflowSha: 'b'.repeat(40)}, {sourceBranch: 'release/4.3.x'}]) {
+    fs.writeFileSync(f.receiptPath, JSON.stringify({...f.receipt, ...change}));
+    await assert.rejects(monitor.prove(f.root, f.opts), /receipt must match/);
+  }
+  fs.writeFileSync(f.receiptPath, JSON.stringify(f.receipt));
+  const result = await monitor.prove(f.root, f.opts);
+  assert.equal(result.outcome, 'public-availability-proved');
+  assert.equal(result.version, '4.3.0-m.1');
+  assert.deepEqual(result.attempts.map(a => a.channel), ['portal', 'maven']);
+});
+
 test('a failed Portal proof stops before Maven and retains failure evidence', async t => {
   const f = fixture(t, 'portal-fails');
   await assert.rejects(monitor.prove(f.root, f.opts), /Plugin Portal proof failed/);
