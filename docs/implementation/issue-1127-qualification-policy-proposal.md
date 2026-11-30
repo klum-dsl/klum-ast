@@ -2,7 +2,7 @@
 
 Date: 2026-11-28. Governing decision: [ADR 0035](../adr/0035-proportionate-pr-qualification.md), **accepted D1–D6 and O1**.
 Implementation status: **S1 implemented as [manual procedure and Git regression](issue-1127-s1-manual-admission.md); S2–S6 not started.**
-The [draft/ready timing extension](#proposed-draftready-timing-extension) is a **proposal only**, outside the accepted D1–D6/O1 decisions.
+The [D3 draft/ready timing amendment](#draftready-timing-amendment) is **accepted policy as of 2026-11-30; implementation, activation and pilot are not authorized by this document**.
 Related: [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). The original documentation-only delivery recorded the settled
 policy and implementation sequence. S1 adds the linked manual procedure, decision table and Git regression; it changes
 no workflow, settings, protections, CI behavior, precheck, Vortex integration or production code. The filename is retained so existing evidence/handoff locators remain valid.
@@ -143,11 +143,13 @@ coverage wiring, and capstone exception/enforcement mechanics. The future omissi
 The design and S1 deliveries are `Related: #1127`, not issue-closure candidates. S1 adds no automated enforcement,
 hosted savings, analyzer/precheck or workflow/settings mutation. Preserve historical evidence and process/audit disclosures; report current head, real PR/CI state and external conditions to Hive for reconciliation.
 
-## Proposed draft/ready timing extension
+## Draft/ready timing amendment
 
-Prepared 2026-11-30. **Decision requested later:** accept the [explicit D3 timing amendment](../adr/0035-proportionate-pr-qualification.md#proposed-amendment--draft-preview-and-ready-qualification)
-and the no-automatic-Gradle first preview below. This local design does not accept or activate either. #1127/ADR 0035
-remain the owners; S1 and S2–S6 keep their existing scope. No public/generated API, lifecycle, serialization, ownership,
+Accepted by the maintainer through Hive on 2026-11-30 after external review:
+[explicit D3 timing amendment](../adr/0035-proportionate-pr-qualification.md#d3-amendment--draft-preview-and-ready-qualification).
+Implement only after policy merge in a separate assignment. Activation and pilot require separate explicit approval after
+check-source/trust/protection compatibility is established. #1127/ADR 0035 remain the owners; S1 and S2–S6 keep their scope.
+Draft deferral is distinct from reduced authoritative admission. No public/generated API, lifecycle, serialization, ownership,
 module or Groovy compatibility change; user pages, migration and CHANGES need no update. No DSL/API example applies.
 
 ### Verified starting point and primary-source limits
@@ -188,7 +190,7 @@ Official sources checked 2026-11-30:
 
 ### Small decision table and preview budget
 
-| Live situation after existing metadata gate | Proposed work | Meaning |
+| Live situation after existing metadata gate | Accepted policy for future implementation | Meaning |
 | --- | --- | --- |
 | Open, mergeable same-repository draft into master; exact identities agree | `KlumAST draft preview (advisory)` | Only named executed checks; no merge proof. |
 | Ready PR, including promotion without a push | Existing full/prose route with exact live confirmation | Complete authoritative minimum; prose only after existing positive admission. |
@@ -196,25 +198,21 @@ Official sources checked 2026-11-30:
 | Fork, retarget, unknown/ambiguous state, unavailable trusted tooling | Existing conservative full fallback or fail closed | Never admit preview on uncertain inputs; unavailable credentials cannot be replaced by green. |
 | Merge group / master push / release | Existing independent routes | No draft policy, omission or new reuse. |
 
-Recommend **no automatic Gradle** for the first preview: one job with a proposed three-minute ceiling including checkout
+Use **no automatic Gradle** for the first preview: one job with an initial three-minute budget including checkout
 and identity work, bounded Git/API reads, complete-diff `git diff --check`, and the existing Node qualification regressions.
 Confine a read-only GitHub token to identity reads; preview commands receive no credentials. No Sonar token, scanner,
-publication, product JUnit context or canonical coverage upload. Count the existing routing job separately in net cost.
+publication, JUnit or coverage. Count the existing routing job separately in net cost; do not broaden token scope or
+candidate privilege, add a service or introduce `pull_request_target`.
 Report exact checkout, tooling revision, commands/outcomes and omissions; timeout/failure stays advisory failure.
 Base-tooling checks protect the installed policy, not a claim that candidate tooling changes passed. Candidate workflow/
 selector/coverage edits still require full qualification before acceptance. Do not create a new general test selector.
 
-Alternative: at most **one explicitly reviewed existing focused G3 test class** for one known seam, without coverage
-publication, only after its compile/fixture/publication/setup dependencies fit the same ceiling on a cold runner.
-No such class/cost is established here; compilation or producer preparation can dominate filtered test time. Until a
-separate measurement justifies it, keep focused G3 local and choose no automatic Gradle. The three-minute ceiling is a
-proposed budget, not a measured duration or saving. The earlier 311m07s historical full-job total is opportunity evidence;
-it is neither draft workload cost nor an avoided-cost forecast. Include later ready runs, duplicates and full master
+The three-minute budget is not a measured duration or saving. The earlier 311m07s historical full-job total is opportunity
+evidence; it is neither draft workload cost nor an avoided-cost forecast. Include later ready runs, duplicates and full master
 pushes when measuring net cost. Do not claim a hosted speedup from local timings.
 
-First preview has **no same-project Sonar upload**. A focused/partial report or same-head draft analysis could contaminate
-canonical metrics or satisfy the existing freshness heuristic incorrectly. A separate advisory channel requires its own
-identity, token/source-transfer and noninterference qualification later; no additional project/service is designed here.
+First preview has **no Sonar upload**. A focused/partial report or same-head draft analysis could contaminate canonical
+metrics or satisfy the existing freshness heuristic incorrectly. Advisory-analysis expansion is outside this amendment.
 
 ### Identity, races and acceptance controls
 
@@ -223,6 +221,9 @@ synthetic-merge SHA; verify live base ref and actual checkout/parents. Ready sta
 require live ready state and the existing complete-diff route and executed outcomes. Re-read immediately before merge
 under existing Hive/maintainer authority. Base/head/integration movement invalidates ordinary qualification; S1 D1 is
 still a separately attested exception. No equality inference from head alone, a newer metadata edit or event arrival order.
+For the pilot, require genuine fresh qualification on each readiness cycle with native promotion/run evidence; no
+automatic reuse. Readiness is not a semantic product input, and unchanged prior exact evidence is not inherently invalid.
+Future reuse needs a later decision under exact identity/context/freshness and D1; it is not implemented here.
 
 | Acceptance control for future implementation | Required observation |
 | --- | --- |
@@ -232,46 +233,52 @@ still a separately attested exception. No equality inference from head alone, a 
 | Synchronize and promotion overlap, either delivery order | Preview and full groups are disjoint; a stale draft event seeing ready state cannot suppress or cancel full work. Valid full proof survives newer preview arrival. |
 | Two full runs for the same candidate | Initial pilot permits both; no automatic dedup suppression or cross-attempt evidence mixing. Keep running jobs and truthful conclusions. Latest applicable failure/incomplete evidence cannot be hidden by an older success. |
 | Full event queued, then re-drafted; preview queued, then promoted | Read live state before work and confirmation. Do not downgrade a full request to a skipped authoritative success. On re-draft retain completed step evidence but withhold ready qualification; next promotion requests fresh qualification. |
-| Draft-to-ready-to-draft-to-ready with unchanged head | Old state snapshots do not establish current readiness. No reuse across readiness cycles in the first pilot; no stale preview cancellation of a valid full run. |
+| Draft-to-ready-to-draft-to-ready with unchanged head | Pilot obtains a fresh real qualification for each promotion. Prior unchanged product evidence retains its factual meaning but is not automatically reused; no stale preview cancellation of valid full work. |
 | Title/body-only edit while full is pending/running/failed | Existing metadata predicate/name and isolated concurrency remain unchanged. No new proof, repair, invalidation solely for text, or cancellation of meaningful work. |
 | Retarget, source markers or ambiguous edited payload | Existing full fallback, even if live draft or architecture-only. Old-base proof cannot qualify new integration. |
 | Base advances with same head; stale/missing merge or conflicting Git/API data | No preview admission or authoritative success; full fallback can only succeed on correctly pinned integration. Conflict/missing event requires resolution and genuine qualification, never a fabricated check. |
 | Fork/Dependabot or unavailable secrets/approval | No new preview exemption or privilege escalation. Existing conservative path can remain blocked/failed; document missing proof. |
 | Merge group versus PR, push and release | Separate event identity/groups; unchanged full producers, landing test, coverage and release exact-SHA selector. PR/preview proof is ineligible release proof. |
 
-Keep `cancel-in-progress: false` for authoritative work. Preview uses a distinct namespace; metadata keeps its current
-isolation. For meaningful ready requests, isolate concurrency by repository/PR + exact head + target/base + integration
-and route/policy revision so another tuple cannot replace its pending work. Same-tuple pending replacement remains
-cancellation, not proof; recover a lost current candidate with genuine qualification. Do not depend on new queue features
-for safety. Initially accept duplicate full cost. Any later dedup must independently re-read the same relevant live tuple,
-approved producer/profile, run/latest attempt and actual complete outcomes; pending/failed/ambiguous evidence cannot
-justify suppressing needed qualification. D1 reuse still requires S1 review, never an automatic dedup shortcut.
+Start with **three separate concurrency namespaces: draft preview, ready qualification, metadata-only**. Keep authoritative
+`cancel-in-progress: false`, existing PR scoping and metadata per-run isolation; other events retain their current scoping.
+Exact head/base/integration/profile identities belong in admission, evidence and final confirmation, not every group key.
+A pending slot may be replaced by an out-of-order request: cancellation remains cancellation, and missing current proof
+requires genuine qualification. Exercise that race and re-draft/promotion without letting a stale preview or metadata
+event suppress ready work. Occasional duplicate full pilot runs are acceptable. Add grouping only when evidence warrants;
+no run registry, deduplication mechanism or scheduler. Never combine incomplete attempts or treat an older same-head
+success as current applicable proof.
 
 ### Bounded implementation, activation and rollback plan
 
-1. **Contract/tests commit:** after amendment acceptance and separate assignment, extend existing Node fixtures for the
-   table, including stale event versus live draft, promotion prose admission and unchanged metadata predicates. Extend
+1. **Contract/tests commit:** after policy merge and separate assignment, extend existing Node fixtures with representative
+   controls from the table: promotion without a push, check identities, stale/unknown readiness and namespace races. Extend
    `ReleaseCiWorkflowTest` for distinct advisory/skipped names, unconditional full outcome confirmation and unchanged
-   push/release/landing producers. Keep Sonar latest-result/current-attempt controls; no focused canonical upload.
+   push/release/landing/metadata routes. Keep Sonar latest-result/current-attempt controls; no focused canonical upload.
+   Use these maintained seams, not an exhaustive cross-product, simulator or permanent research corpus.
 2. **Reviewed wiring commit:** add explicit promotion and re-draft activities, truthful route naming, live readiness
    checks and isolated concurrency. A draft-omitted job must have a distinct nonauthoritative name before any skip;
    only real selected execution can publish `PR qualification` success. Inventory effective protections/expected sources
    read-only; leave every required context/settings rule intact. If names cannot be kept truthful with those protections,
-   stop activation or retain full qualification, never remove requirements. Synchronize operative testing/PR guidance only
-   after acceptance; do not rewrite accepted S1/equivalence rules or other assignments.
-3. **Separately authorized minimal hosted pilot:** review/land implementation through the existing full path first, then
-   observe one natural same-repository draft update and human/authorized promotion without a push. Inspect actual event,
-   run/attempt, live identities, executed producer steps, check names/Apps, Sonar decoration/metrics and pre-merge state.
+   stop activation or retain full qualification, never remove requirements. Synchronize operative testing/PR guidance
+   with implementation; do not rewrite accepted S1/equivalence rules or other assignments. Take normal authoritative
+   qualification. Keep draft deferral inactive until compatibility is established and activation is explicitly approved.
+3. **Natural hosted pilot, separately approved:** after explicit activation and pilot approval, observe one natural same-repository
+   preview and human/authorized promotion without a push. Require the actual complete applicable run, including genuine
+   JUnit, normal coverage and authentic hosted Sonar where required. Inspect actual event, run/attempt, live identities,
+   executed producer steps, check names/Apps/source, Sonar decoration/metrics and pre-merge state.
    Observe the next natural ready push and metadata edit; keep concurrency/redraft/error permutations as local fixture
-   controls unless a hosted anomaly requires a bounded authorized follow-up. No hosted dispatch/sampling now. Retain
-   full fallback until names, ready trigger, Sonar and protection compatibility are demonstrated.
+   controls unless a hosted anomaly requires a bounded authorized follow-up. Measure actual duration and avoided work,
+   including duplicate runs, routing/setup overhead and full master cost. No speculative savings or hosted sampling now.
 
-D2 trusted execution remains an activation prerequisite: base-tooling checkout and Actions App identity do not authenticate
-a PR-controlled invoking workflow. Qualify the concrete admission producer under S2 before activating this new route;
-maintainer review of the current accidental-error guard alone does not establish independent enforcement. The bounded
-trust prerequisite can be designed separately from general topology selection. This extension does not design an external
-app/service or silently declare S2 solved. A malicious/self-modified router cannot authorize its own weaker gate.
-Bootstrap/old tooling falls back to actual full work or failure.
+Preserve D2: a PR-controlled workflow cannot authenticate itself; base-tooling checkout and Actions App identity are not
+workflow authentication. Draft deferral does not reduce the ready minimum or require general S2–S6 implementation.
+Investigate the smallest safe activation under existing Hive/maintainer trust, exact-identity final confirmation and
+genuine required-check/source enforcement. If candidate-controlled routing could falsely satisfy authority or another
+concrete enforcement gap remains, return its failure mode and minimum sufficient prerequisite before activation.
+Do not assume a trusted producer exists, blanket-require full S2, or invent protection/privilege/external-service or
+speculative-infrastructure workarounds. Bootstrap/old tooling falls back to actual full work or failure. The activation
+mechanism is unqualified by this prose-only change; no concrete decision conflict is established here.
 
 Rollback is a reviewed routing change restoring full qualification for drafts while retaining promotion triggers so a
 ready PR without a push still qualifies. Preserve metadata-only omission, all full producers, check-source requirements,
@@ -279,9 +286,10 @@ protection and release contracts. Preserve historical preview/failure/cancellati
 manual status repair or settings bypass. Unexpected promotion gaps, stale/false admission, authoritative skipped success,
 Sonar interference or excessive preview cost stop rollout.
 
-For this **documentation-only proposal**, use `git diff --check` and the standard committed-revision prose command against
-the exact base above. No product/Groovy lanes, full builds, hosted runs or Sonar uploads are warranted. Future workflow
-implementation must follow the testing risk matrix (including root `check` for CI topology), plus the focused controls
-above; this plan does not waive it. No issue, PR, settings or release fact is changed by local preparation. Tracker impact:
+For this **documentation-only policy refinement**, use `git diff --check` and the standard committed-revision prose command
+against the exact base above, plus ordinary exact-head hosted prose qualification after publication. No product/Groovy
+lanes, full builds, hosted dispatch or Sonar uploads are warranted. Future workflow implementation must follow the testing
+risk matrix (including root `check` for CI topology), plus the focused controls above; this plan does not waive it.
+No issue state, curation, settings or release fact changes in this policy refinement. Tracker impact:
 related #1127, curation impact none. Keep policy local to KlumAST's existing qualification contracts; no peer dispatch or
-Baseline change is included. Independent review, amendment acceptance, implementation and activation remain external work.
+Baseline change is included. Policy PR merge, separate implementation, activation and pilot approvals remain external work.

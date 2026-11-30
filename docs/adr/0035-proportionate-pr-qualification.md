@@ -2,17 +2,18 @@
 
 Date: 2026-11-28
 
-Status: **Accepted policy: D1–D6 and O1.**
+Status: **Accepted policy: D1–D6 and O1, including the D3 draft/ready timing amendment accepted 2026-11-30.**
 Implementation status: **S1 operative guidance, manual decision table and Git regression are recorded in the
 [S1 runbook](../implementation/issue-1127-s1-manual-admission.md). No automated admission or CI behavior change.**
 S2–S6 remain unimplemented; workflow, settings, protection, precheck and Vortex behavior is unchanged.
-The [draft/ready amendment below](#proposed-amendment--draft-preview-and-ready-qualification) is **proposed, not accepted or active**.
+The [draft/ready amendment below](#d3-amendment--draft-preview-and-ready-qualification) is **accepted policy, not implemented or active**.
 
 Authority: maintainer decisions relayed through KlumAST Hive on 2026-11-28. Related:
 [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). The
 [implementation plan](../implementation/issue-1127-qualification-policy-proposal.md) separates future slices and
 activation prerequisites; the [evidence record](../implementation/evidence/issue-1127-qualification-policy-evidence.md)
 retains observed results, limitations and historical process/audit disclosures.
+The maintainer accepted the bounded D3 timing amendment and refinements through Hive on 2026-11-30 after external review.
 
 ## Context and retained decisions
 
@@ -93,9 +94,11 @@ App does not authenticate independent enforcement; trusted execution and check-s
 
 ### D3 — Retain complete baseline coverage; narrow only additional checks
 
-Every executable PR initially retains a **complete fresh Groovy 3 baseline with normal coverage and hosted Sonar source
-analysis**. Only additional Groovy 4/5, JPMS, artifact-consumer and plugin checks may narrow to demonstrated affected
-topology. Baseline plugin/module tasks cannot become optional by relabelling them additional checks.
+Every executable PR entering or remaining ready for review retains a **complete fresh Groovy 3 baseline with normal
+coverage and hosted Sonar source analysis** before merge qualification. An admitted draft may receive advisory preview
+only under the [D3 timing amendment](#d3-amendment--draft-preview-and-ready-qualification); promotion without a push starts
+complete applicable qualification. Only additional Groovy 4/5, JPMS, artifact-consumer and plugin checks may narrow to
+demonstrated affected topology. Baseline plugin/module tasks cannot become optional by relabelling them additional checks.
 
 Focused coverage remains **diagnostic**, not a substitute for baseline coverage until later evidence supports a further
 accepted extension. Preserve normal source scope, coverage denominator/exclusions/new-code base, and independent G4/G5
@@ -143,24 +146,29 @@ Policy decisions are settled. Trusted producer mechanism, topology map, wiring, 
 future implementation decisions requiring a separately authorized assignment. Master-push and release full producers
 remain unchanged during the first rollout. Do not weaken release proof to admit a reduced PR route.
 
-## Proposed amendment — Draft preview and ready qualification
+## D3 amendment — Draft preview and ready qualification
 
-Prepared 2026-11-30 under #1127; requires maintainer acceptance and separately authorized implementation/activation.
-This explicitly proposes a timing exception to D3's **“Every executable PR”** wording; accepted D3 still governs today.
-Proposed replacement for that first sentence only:
+Accepted 2026-11-30 under #1127 after external review. This amends the timing of D3's former **“Every executable PR”**
+requirement, not the scope or authority of merge qualification. Implementation follows policy merge in a separate
+assignment; activation and pilot each require separate explicit approval. Existing automated qualification remains binding.
 
-> Every executable PR entering or remaining ready for review retains a complete fresh Groovy 3 baseline with normal
-> coverage and hosted Sonar source analysis before merge qualification. A positively admitted same-repository draft
-> may receive budgeted advisory preview only; promotion starts the applicable complete qualification route even without
-> a source push. Preview supplies no merge qualification and cannot satisfy authoritative required checks.
+A positively admitted same-repository draft receives a distinctly named, budgeted advisory preview only. Preview,
+skipped or missing runs supply no merge qualification and cannot satisfy authoritative required checks. Every promotion,
+including without a source push, starts the complete applicable authoritative route: full baseline/coverage/authentic
+hosted Sonar for executable PRs, or current complete positive prose admission when eligible.
 
-The [implementation plan's draft/ready section](../implementation/issue-1127-qualification-policy-proposal.md#proposed-draftready-timing-extension)
-owns preview budget, event/race controls, trust prerequisites and rollout. Recommend cheap executed checks without automatic
-Gradle initially; a small focused G3 slice needs separate preparation-inclusive cost evidence. No same-project/required
-Sonar in draft; a separate advisory analysis channel is deferred until independently qualified.
+The [implementation plan's draft/ready section](../implementation/issue-1127-qualification-policy-proposal.md#draftready-timing-amendment)
+owns the initial three-minute preview budget, representative event/race controls and bounded activation investigation.
+Preview uses complete-diff whitespace, existing Node qualification regressions and necessary routing/identity checks;
+no automatic Gradle, JUnit, coverage or Sonar. The budget establishes no measured savings; advisory-analysis expansion is out of scope.
 
 D2's independent conservative minimum still applies to ready qualification; preview is not a reduced authoritative lane
-or worker-selected minimum. All remaining D3 coverage/analysis constraints and D5's full master pushes are retained.
+or worker-selected minimum. A PR-controlled workflow cannot authenticate itself; base-tooling checkout is not workflow
+authentication. Investigate the smallest safe activation under existing Hive/maintainer trust, exact-identity final
+confirmation and genuine required-check/source enforcement; full S2 is not a blanket prerequisite. Return any concrete
+enforcement conflict with its failure mode and minimum sufficient prerequisite before activation. No protection,
+privilege, external-service or speculative-infrastructure workaround is authorized.
+All remaining D3 coverage/analysis constraints and D5's full master pushes are retained.
 Existing exact-current-base/head/integration confirmation, genuinely eligible prose routing, metadata-only event routing,
 full merge-group fallback, protections and ADR 0030 exact-head release proof retain their contracts. No topology narrowing,
 proof reuse, capstone change or check/protection migration follows from this amendment. Draft publication does not waive
