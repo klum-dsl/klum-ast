@@ -264,7 +264,177 @@ import com.blackbuild.klum.ast.*
         lane << ['3', '4', '5']
     }
 
-    private void fixture(String lane) {
+    @Issue('1132')
+    def 'packaged RawData hierarchy supports root body and independent consumers with Groovy #lane'() {
+        given:
+        rawDataFixture(lane)
+        runner(producer, ':schema:jar').build()
+        ['domain', 'parent', 'schema'].each {
+            assert new File(producer, "$it/src").deleteDir()
+            assert new File(producer, "$it/build/classes").deleteDir()
+        }
+
+        when: 'projection sees only JARs and never initializes the Schema'
+        runner(consumer, 'generateKlumJsonSchema').build()
+        def root = new JsonSlurper().parse(new File(consumer,
+                'build/generated/klum-json-schema/converterjson.RawService.schema.json'))
+        def body = new JsonSlurper().parse(new File(consumer,
+                'build/generated/klum-json-schema/converterjson.RawService.builder-body.schema.json'))
+        def properties = root.'$defs'.'converterjson.RawService_DSL$Builder'.properties
+        File evidence = new File(System.getProperty('schemaValidationDirectory'), 'raw-artifacts-' + lane)
+        evidence.mkdirs()
+        ['domain', 'parent', 'schema'].each { module ->
+            new File(evidence, "${module}.jar").bytes = new File(producer, "$module/build/libs/${module}.jar").bytes
+        }
+        ['schema.json', 'builder-body.schema.json'].each { suffix ->
+            new File(evidence, suffix).bytes = new File(consumer,
+                    "build/generated/klum-json-schema/converterjson.RawService.$suffix").bytes
+        }
+
+        then:
+        !new File(directory, 'executed').exists()
+        root.'$defs'.'converterjson.RawService_DSL$Builder'.required == ['configuration', 'service-id']
+        body.'$defs'.'converterjson.RawService_DSL$Builder::keyless'.required == ['configuration']
+        !body.'$defs'.'converterjson.RawService_DSL$Builder::keyless'.properties.containsKey('service-id')
+        properties.keySet() == ['service-id', 'configuration', 'settings', 'display-name', 'local-data'] as Set
+        ['configuration', 'settings', 'local-data'].every {
+            properties[it].type == 'object' && properties[it].additionalProperties == ['$ref': '#/$defs/klum%3A%3ARawDataValue']
+        }
+        properties.configuration.description == 'Inherited configuration prose.'
+        properties.settings.description == 'Inherited operation prose.'
+        properties.'local-data'.description == 'Local configuration prose.'
+        root.'$defs'.keySet().count { it == 'klum::RawDataValue' } == 1
+        body.'$defs'.'klum::RawDataValue' == root.'$defs'.'klum::RawDataValue'
+
+        when: 'Java and separately compiled static and dynamic Groovy clients use packaged contracts'
+        def result = runner(consumer, 'javaConsumer', 'staticConsumer', 'dynamicConsumer').build()
+
+        then:
+        ['JAVA-RAW-OK', 'STATIC-RAW-OK', 'DYNAMIC-RAW-OK'].every { result.output.contains(it) }
+        new File(directory, 'executed').exists()
+        ['domain', 'parent', 'schema'].every {
+            !new File(producer, "$it/src").exists() && !new File(producer, "$it/build/classes").exists()
+        }
+
+        where:
+        lane << ['3', '4', '5']
+    }
+
+    private void rawDataFixture(String lane) {
+        producerFixture(lane)
+        write(producer, 'domain/src/main/groovy/converterjson/ExternalValue.groovy', '''
+package converterjson
+import com.blackbuild.klum.ast.Struct
+import java.lang.annotation.*
+@Struct.RawData @Retention(RetentionPolicy.RUNTIME)
+@Target([ElementType.FIELD, ElementType.METHOD, ElementType.ANNOTATION_TYPE])
+@interface RawValue {}
+@RawValue @Retention(RetentionPolicy.RUNTIME)
+@Target([ElementType.FIELD, ElementType.METHOD])
+@interface ExternalValue {}
+''')
+        write(producer, 'parent/src/main/groovy/converterjson/RawBase.groovy', '''
+package converterjson
+import com.blackbuild.klum.ast.*
+@DSL abstract class RawBase {
+    @Key @Struct.Name('service-id') String name
+    /** Inherited configuration prose. */
+    @ExternalValue @Struct.Required Map<String, Object> configuration = [initial: true]
+    /** Inherited operation prose. */
+    @ExternalValue @Builder.Method void settings(Map<String, Object> value) { configuration = value }
+}
+''')
+        write(producer, 'schema/src/main/groovy/converterjson/RawService.groovy', """
+package converterjson
+import com.blackbuild.klum.ast.*
+@DSL @Struct.Naming(Struct.Naming.Profile.KEBAB_CASE)
+class RawService extends RawBase {
+    static { new File(${quote(new File(directory, 'executed').path)}).text = 'initialized' }
+    String displayName
+    /** Local configuration prose. */
+    @Struct.RawData Map<String, Object> localData
+}
+""")
+        consumerFixture(['converterjson.RawService'])
+        String groovy = quote(System.getProperty('gdslGroovy' + lane))
+        String runtime = classpath(System.getProperty('gdslRuntimeClasspath'))
+        String artifacts = ['domain', 'parent', 'schema'].collect { quote(new File(producer, "${it}/build/libs/${it}.jar").path) }.join(', ')
+        new File(consumer, 'build.gradle') << """
+dependencies { implementation files($artifacts, $runtime, $groovy) }
+tasks.withType(GroovyCompile).configureEach { groovyClasspath = files($groovy) }
+klumSchema.jsonSchema.bodyRootTypes.add('converterjson.RawService')
+['Java', 'Static', 'Dynamic'].each { kind ->
+    tasks.register(kind.toLowerCase() + 'Consumer', JavaExec) {
+        dependsOn classes
+        classpath = sourceSets.main.runtimeClasspath
+        mainClass = 'converterjson.' + kind + 'RawConsumer'
+    }
+}
+"""
+        write(consumer, 'src/main/java/converterjson/JavaRawConsumer.java', '''
+package converterjson;
+import groovy.lang.Closure;
+import java.math.BigInteger;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+public class JavaRawConsumer {
+    public static void main(String[] args) {
+        Map<String, Object> tree = new LinkedHashMap<>();
+        tree.put("literal.dotted.key", Arrays.asList(false, null, 0));
+        RawService root = RawService.Create.FromStruct(Map.of("service-id", "root", "configuration", tree));
+        if (!root.getName().equals("root") || root.getConfiguration() == tree
+                || !root.getConfiguration().get("literal.dotted.key").equals(Arrays.asList(false, null, BigInteger.ZERO)))
+            throw new AssertionError("JAR-only root lost RawData shape or numeric canonicalization");
+        RawService applied = RawService.Create.With("body", new Closure<Object>(null) {
+            @Override public Object call() {
+                RawService_DSL.Builder<RawService> builder = (RawService_DSL.Builder<RawService>) getDelegate();
+                builder.applyStruct(Map.of("configuration", tree), "java.json");
+                builder.applyStruct(Map.of("settings", Map.of()), "empty.json");
+                return null;
+            }
+        });
+        if (!applied.getName().equals("body") || !applied.getConfiguration().isEmpty())
+            throw new AssertionError("JAR-only active RawData method did not replace the field");
+        for (String implementation : Arrays.asList("com.blackbuild.klum.ast.compiler.internal.ast.DSLASTTransformation",
+                "com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection")) {
+            try {
+                Class.forName(implementation);
+                throw new AssertionError("Compiler/projector leaked into the application: " + implementation);
+            } catch (ClassNotFoundException expected) {
+                // Applications consume the runtime and Schema artifacts only.
+            }
+        }
+        System.out.println("JAVA-RAW-OK");
+    }
+}
+''')
+        ['Static', 'Dynamic'].each { kind ->
+            write(consumer, "src/main/groovy/converterjson/${kind}RawConsumer.groovy", """
+package converterjson
+import groovy.transform.CompileStatic
+${kind == 'Static' ? '@CompileStatic' : ''}
+class ${kind}RawConsumer {
+    static void main(String[] args) {
+        Map<String, Object> tree = ['literal.dotted.key': [false, null, 0]]
+        RawService root = RawService.Create.FromStruct(['service-id': 'root', configuration: tree])
+        assert root.name == 'root'
+        assert root.configuration == ['literal.dotted.key': [false, null, BigInteger.ZERO]]
+        assert !root.configuration.is(tree)
+        RawService applied = RawService.Create.With('body') {
+            applyStruct([configuration: tree], 'groovy.json')
+            applyStruct([settings: [:]], 'empty.json')
+        }
+        assert applied.name == 'body'
+        assert applied.configuration.isEmpty()
+        println '${kind.toUpperCase()}-RAW-OK'
+    }
+}
+""")
+        }
+    }
+
+    private void producerFixture(String lane) {
         generation = lane
         producer = new File(directory, 'producer')
         consumer = new File(directory, 'consumer')
@@ -272,7 +442,6 @@ import com.blackbuild.klum.ast.*
         consumer.mkdirs()
         String groovy = quote(System.getProperty('gdslGroovy' + lane))
         String compiler = classpath(System.getProperty('gdslCompilerClasspath'))
-        String runtime = classpath(System.getProperty('gdslRuntimeClasspath'))
         String api = quote(System.getProperty('schemaValidationApi'))
         write(producer, 'settings.gradle', "include 'domain', 'parent', 'schema'")
         write(producer, 'build.gradle', """
@@ -284,9 +453,19 @@ subprojects {
         groovyOptions.optimizationOptions.groovydoc = true
     }
 }
-project(':parent') { dependencies { implementation project(':domain') } }
-project(':schema') { dependencies { implementation project(':domain'); implementation project(':parent') } }
+project(':parent') {
+    dependencies { implementation files(project(':domain').tasks.named('jar')) }
+}
+project(':schema') {
+    dependencies {
+        implementation files(project(':domain').tasks.named('jar'), project(':parent').tasks.named('jar'))
+    }
+}
 """)
+    }
+
+    private void fixture(String lane) {
+        producerFixture(lane)
         domain('PortNumber', '@Pattern(regexp="[0-9]{1,8}")')
         domain('TextOnly', '@Pattern(regexp="[0-9]{1,8}") @Struct.ConstraintProjection(Struct.ConstraintProjection.Policy.TEXT_ONLY)')
         domain('Omitted', '@Pattern(regexp="[0-9]{1,8}") @Struct.ConstraintProjection(Struct.ConstraintProjection.Policy.OMIT)')
@@ -420,13 +599,20 @@ class InitializationControl {
     static void main(String[] args) { Class.forName('converterjson.PortNumber', true, InitializationControl.classLoader) }
 }
 ''')
+        consumerFixture(['converterjson.Service'])
+    }
+
+    private void consumerFixture(List<String> roots) {
+        String groovy = quote(System.getProperty('gdslGroovy' + generation))
+        String runtime = classpath(System.getProperty('gdslRuntimeClasspath'))
+        String api = quote(System.getProperty('schemaValidationApi'))
         write(consumer, 'settings.gradle', "rootProject.name = 'converter-consumer'")
         String artifacts = ['domain', 'parent', 'schema'].collect { quote(new File(producer, "${it}/build/libs/${it}.jar").path) }.join(', ')
         write(consumer, 'build.gradle', """
 plugins { id 'com.blackbuild.klum-ast-schema' }
 ['api', 'implementation', 'compileOnly', 'testImplementation', 'groovy'].each { configurations[it].dependencies.clear() }
 klumSchema.jsonSchema {
-    rootTypes.set(['converterjson.Service'])
+    rootTypes.set([${roots.collect { quote(it) }.join(", ")}])
     classpath.setFrom(files($artifacts, $runtime, $groovy, $api))
 }
 tasks.register('initializationControl', JavaExec) {

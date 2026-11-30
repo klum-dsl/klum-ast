@@ -392,7 +392,7 @@ class JpmsPackageBoundaryTest extends Specification {
     }
 
     @Issue(["529", "620", "622", "626", "693", "729", "799", "925", "932"])
-    @Issue(["391", "658", "954", "959", "952", "953", "1015", "1030", "1055"])
+    @Issue(["391", "658", "954", "959", "952", "953", "1015", "1030", "1055", "1132"])
     def "a real schema and consumer prove the classpath and named-module contracts"() {
         given:
         boolean namedGroovy = GroovySystem.version.startsWith('4.') || GroovySystem.version.startsWith('5.')
@@ -436,6 +436,59 @@ class JpmsPackageBoundaryTest extends Specification {
             assert result.exitCode == 0 : "$scenario: $result.output"
             assert result.output.readLines().contains('helper=true') : "$scenario: $result.output"
         }
+    }
+
+    @Issue('1132')
+    def "packaged RawData executes on the classpath and applicable named-module path"() {
+        when:
+        Map<String, ProcessResult> results = executeGeneratedHelperFixture(rawDataSource(),
+                ['raw-data'], ['$setInstanceAttribute'] as Set)
+
+        then:
+        results.each { placement, result ->
+            assert result.exitCode == 0 : "$placement: $result.output"
+            assert result.output.readLines().contains('helper=true') : "$placement: $result.output"
+        }
+    }
+
+    private static String rawDataSource() {
+        '''
+            package fixture.schema
+            import com.blackbuild.klum.ast.Builder
+            import com.blackbuild.klum.ast.DSL
+            import com.blackbuild.klum.ast.Struct
+            import com.blackbuild.klum.ast.runtime.KlumModelException
+            import java.lang.annotation.*
+            @Struct.RawData @Retention(RetentionPolicy.RUNTIME)
+            @Target([ElementType.FIELD, ElementType.METHOD])
+            @interface ExternalValue {}
+            @DSL class RawBase {
+                @ExternalValue Map<String, Object> configuration = [initial: true]
+                @ExternalValue @Builder.Method void settings(Map<String, Object> value) { configuration = value }
+            }
+            @DSL class RawService extends RawBase {}
+            class HelperMain {
+                static void main(String[] args) {
+                    def tree = ['literal.key': [false, null, 0, ['$ref': 'literal']]]
+                    def root = RawService.Create.FromStruct([configuration: tree], 'raw.json')
+                    assert root.configuration == ['literal.key': [false, null, BigInteger.ZERO, ['$ref': 'literal']]]
+                    assert !root.configuration.is(tree)
+                    def applied = RawService.Create.With {
+                        applyStruct([configuration: tree])
+                        applyStruct([settings: [:]])
+                    }
+                    assert applied.configuration == [:]
+                    try {
+                        RawService.Create.FromStruct([configuration: [nested: new Object()]], 'invalid.json')
+                        throw new AssertionError('RawData accepted an arbitrary object')
+                    } catch (KlumModelException failure) {
+                        assert failure.message.contains('invalid.json')
+                        assert failure.message.contains('/configuration/nested')
+                    }
+                    println 'helper=true'
+                }
+            }
+        '''.stripIndent()
     }
 
     private static Map<String, ProcessResult> executeGeneratedHelperFixture(String source, List<String> scenarios, Set<String> expectedHooks) {
@@ -1102,6 +1155,8 @@ class JpmsPackageBoundaryTest extends Specification {
 
             @DSL
             class Station {
+                @Struct.RawData Map<String, Object> configuration
+                @Struct.RawData @Builder.Method void settings(Map<String, Object> value) { configuration = value }
                 static final List<String> EVENTS = []
 
                 @Converters(excludeMethods=['parse'])
@@ -1339,6 +1394,7 @@ class JpmsPackageBoundaryTest extends Specification {
             import fixture.schema.StructuredRoot;
             import fixture.schema.Station_DSL;
 
+            import java.math.BigInteger;
             import java.util.ArrayList;
             import java.lang.annotation.Annotation;
             import java.lang.reflect.Field;
@@ -1382,6 +1438,19 @@ class JpmsPackageBoundaryTest extends Specification {
                     });
                     if (!selected.getName().equals("selected:Java") || !selected.getName().equals(directSelected.getName()))
                         throw new AssertionError("Selected public String operation differs from direct Java dispatch");
+                    Station raw = Station.Create.FromStruct(Map.of("configuration", Map.of("literal.key", List.of(false, 0))));
+                    if (!raw.getConfiguration().get("literal.key").equals(List.of(false, BigInteger.ZERO)))
+                        throw new AssertionError("Named Java RawData did not retain literal keys/exact values");
+                    Station rawApplied = Station.Create.With(new Closure<Object>(null) {
+                        @Override public Object call() {
+                            Station_DSL.Builder<Station> builder = (Station_DSL.Builder<Station>) getDelegate();
+                            builder.applyStruct(Map.of("configuration", Map.of("first", true)));
+                            builder.applyStruct(Map.of("settings", Map.of()));
+                            return null;
+                        }
+                    });
+                    if (!rawApplied.getConfiguration().isEmpty())
+                        throw new AssertionError("Named Java RawData did not replace through the authored method");
                     Station converted = Station.Create.FromStruct(Map.of("timeout", "PT30S", "interval", "PT45S", "delays", List.of("PT5S", "PT2S"), "pauses", List.of("PT5S", "PT2S", "PT5S"), "durations", Map.of("primary", "PT7S")), "converter.json");
                     if (converted.getTimeout().getSeconds() != 30 || converted.getInterval().getSeconds() != 45)
                         throw new AssertionError("Field converter failed through the public named-module contract");
@@ -1543,6 +1612,13 @@ class JpmsPackageBoundaryTest extends Specification {
                 }
 
                 static void main(String[] arguments) {
+                    Station raw = Station.Create.FromStruct([configuration: ['literal.key': [false, null, 0]]])
+                    assert raw.configuration == ['literal.key': [false, null, BigInteger.ZERO]]
+                    Station rawApplied = Station.Create.With {
+                        applyStruct([configuration: [first: true]])
+                        applyStruct([settings: [:]])
+                    }
+                    assert rawApplied.configuration.isEmpty()
                     Station station = Station.Create.One()
                     assert station.name == 'North'
                     assert station.capacity == 4
