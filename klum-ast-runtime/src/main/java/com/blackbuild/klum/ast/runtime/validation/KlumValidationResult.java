@@ -72,9 +72,19 @@ public class KlumValidationResult implements Serializable {
         return Optional.empty();
     }
 
+    /**
+     * Accepts a finding unless suppressed, retaining the first comparator-equivalent representative and
+     * combining distinct contributing origins. Do not share an issue instance between results; its origins
+     * are augmented in place. Suppressed findings contribute neither an issue nor origin metadata.
+     */
     public void addIssue(KlumValidationIssue problem) {
-        if (!isSuppressed(problem.getMember(), problem.getLevel()))
-            this.issued.add(problem);
+        if (isSuppressed(problem.getMember(), problem.getLevel())) return;
+        KlumValidationIssue representative = issued.ceiling(problem);
+        if (representative != null && problem.compareTo(representative) == 0) {
+            representative.mergeOriginsFrom(problem);
+        } else {
+            issued.add(problem);
+        }
     }
 
     private boolean isSuppressed(String member, Validate.Level level) {
@@ -139,8 +149,12 @@ public class KlumValidationResult implements Serializable {
             throw new KlumValidationException(List.of(this));
     }
 
+    /**
+     * Returns an unmodifiable live view in the existing diagnostic order. Use {@link #addIssue} to
+     * contribute findings so suppression and origin aggregation apply. Collection mutation is unsupported.
+     */
     public Collection<KlumValidationIssue> getIssues() {
-        return issued;
+        return Collections.unmodifiableNavigableSet(issued);
     }
 
     public void suppressIssues(String member) {

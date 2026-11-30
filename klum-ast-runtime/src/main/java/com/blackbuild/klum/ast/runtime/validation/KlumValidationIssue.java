@@ -27,11 +27,19 @@ import com.blackbuild.klum.ast.Validate;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Serializable;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Set;
 
 import static java.util.Comparator.*;
 
+/**
+ * A validation finding belonging to one {@link KlumValidationResult}. Do not share an issue instance
+ * between results: accepted comparator-equivalent findings augment its origins in place. Create a fresh
+ * issue for each result. Origins do not affect legacy comparison, equality, hash code, rendering or cause.
+ */
 public class KlumValidationIssue implements Serializable, Comparable<KlumValidationIssue> {
 
     private static final Comparator<KlumValidationIssue> COMPARATOR =
@@ -44,13 +52,41 @@ public class KlumValidationIssue implements Serializable, Comparable<KlumValidat
     public final Exception exception;
     public final Validate.Level level;
     private final String breadcrumbPath;
+    private final Set<KlumValidationOrigin> origins = new LinkedHashSet<>();
 
+    /** Creates an unattributed finding for one result, retaining explicit UNAVAILABLE origin presence. */
     public KlumValidationIssue(String breadcrumbPath, String member, String message, Exception exception, Validate.Level level) {
+        this(breadcrumbPath, member, message, exception, level, KlumValidationOrigin.unavailable());
+    }
+
+    /**
+     * Creates a finding with producer-known origin. Use {@link KlumValidationOrigin#unavailable()} when
+     * no authoritative origin is available; never infer a declaration from member text or an exception.
+     * The instance must be contributed to only one result.
+     */
+    public KlumValidationIssue(String breadcrumbPath, String member, String message, Exception exception,
+                               Validate.Level level, KlumValidationOrigin origin) {
+        origins.add(Objects.requireNonNull(origin, "origin"));
         this.breadcrumbPath = breadcrumbPath;
         this.member = Objects.requireNonNullElse(member, "<none>");
         this.message = message;
         this.exception = exception;
         this.level = level;
+    }
+
+    /**
+     * Returns an unmodifiable live set, initially containing this finding's producer origin. When the finding
+     * represents a result entry, the set also retains origins of accepted comparator-equivalent contributions.
+     * UNAVAILABLE is present if any accepted contributor lacks attribution, even alongside known origins.
+     * This set is not an occurrence count or ordered execution history. Suppressed findings contribute nothing.
+     * The exception on this issue belongs only to the first representative, not to every origin.
+     */
+    public Set<KlumValidationOrigin> getOrigins() {
+        return Collections.unmodifiableSet(origins);
+    }
+
+    void mergeOriginsFrom(KlumValidationIssue contributor) {
+        origins.addAll(contributor.origins);
     }
 
     public String getMessage() {

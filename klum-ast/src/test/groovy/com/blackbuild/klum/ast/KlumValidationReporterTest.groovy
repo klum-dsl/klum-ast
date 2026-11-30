@@ -27,6 +27,7 @@ import com.blackbuild.klum.ast.runtime.KlumSchemaSupport
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
 import com.blackbuild.klum.ast.runtime.KlumValidationReporter
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import spock.lang.AutoCleanup
 import spock.lang.Issue
 import spock.lang.See
@@ -48,6 +49,7 @@ class KlumValidationReporterTest extends AbstractDSLSpec {
         systemProperties.setup()
     }
 
+    @Issue(["626", "1151"])
     def "reports a current validation-method issue through the static Groovy property"() {
         given:
         createClass '''
@@ -73,6 +75,11 @@ class KlumValidationReporterTest extends AbstractDSLSpec {
         then:
         def exception = thrown(KlumValidationException)
         exception.message.endsWith('- ERROR #nameMustBePresent(): name must be present')
+        def origin = exception.validationResults.find { it.issues }.issues.first().origins.first()
+        origin.kind == KlumValidationOrigin.Kind.EXPLICIT_REPORT
+        origin.reportTarget.orElseThrow() == KlumValidationOrigin.ReportTarget.CURRENT
+        origin.declaringClass.empty
+        origin.memberName.empty
     }
 
     def "supports an alias for the static Groovy reporter property import"() {
@@ -134,6 +141,7 @@ class KlumValidationReporterTest extends AbstractDSLSpec {
         KlumSchemaSupport.klumValidation.failLevel == Validate.Level.WARNING
     }
 
+    @Issue(["626", "1151"])
     def "reports an explicit child target with that target's construction path"() {
         given:
         createClass '''
@@ -166,8 +174,14 @@ class KlumValidationReporterTest extends AbstractDSLSpec {
         def childResult = exception.validationResults.find { it.issues*.message.contains('child needs a release name') }
         childResult.breadcrumbPath.contains('Root.With/child')
         childResult.message.endsWith('- ERROR #<none>: child needs a release name')
+        def origin = childResult.issues.first().origins.first()
+        origin.kind == KlumValidationOrigin.Kind.EXPLICIT_REPORT
+        origin.reportTarget.orElseThrow() == KlumValidationOrigin.ReportTarget.EXPLICIT
+        origin.declaringClass.empty
+        origin.memberName.empty
     }
 
+    @Issue(["626", "1151"])
     def "reports through a Java helper reached from a lifecycle callback"() {
         given:
         createClass '''
@@ -177,6 +191,7 @@ class KlumValidationReporterTest extends AbstractDSLSpec {
 
             @DSL
             class Release {
+                String releaseName
                 @PostTree
                 void reportFromJavaHelper() {
                     ValidationReporterJavaHelper.reportMissingReleaseName(this)
@@ -190,6 +205,10 @@ class KlumValidationReporterTest extends AbstractDSLSpec {
         then:
         def exception = thrown(KlumValidationException)
         exception.message.endsWith('- ERROR #releaseName: release name is required')
+        def origin = exception.validationResults.find { it.issues }.issues.first().origins.first()
+        origin.kind == KlumValidationOrigin.Kind.EXPLICIT_REPORT
+        origin.declaringClass.empty
+        origin.memberName.empty
     }
 
     def "exposes only the reporter facade and rejects preliminary Validator types"() {

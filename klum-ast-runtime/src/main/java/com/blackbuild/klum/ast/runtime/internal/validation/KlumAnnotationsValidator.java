@@ -24,6 +24,7 @@
 package com.blackbuild.klum.ast.runtime.internal.validation;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin;
 import com.blackbuild.klum.ast.runtime.validation.InstanceValidator;
 
 import com.blackbuild.klum.ast.Validate;
@@ -37,15 +38,16 @@ public abstract class KlumAnnotationsValidator implements InstanceValidator {
     protected String breadcrumbPath;
     protected KlumValidationResult validationResult;
 
-    protected Optional<KlumValidationIssue> withExceptionCheck(String memberName, Validate.Level level, Runnable runnable) {
+    protected Optional<KlumValidationIssue> withExceptionCheck(String memberName, Validate.Level level,
+                                                               KlumValidationOrigin origin, Runnable runnable) {
         try {
             PhaseDriver.getContext().setMember(memberName);
             runnable.run();
             return Optional.empty();
         } catch (Exception e) {
-            return Optional.of(new KlumValidationIssue(breadcrumbPath, memberName, e.getMessage(), e, level));
+            return Optional.of(new KlumValidationIssue(breadcrumbPath, memberName, e.getMessage(), e, level, origin));
         } catch (AssertionError e) {
-            return Optional.of(new KlumValidationIssue(breadcrumbPath, memberName, e.getMessage(), null, level));
+            return Optional.of(new KlumValidationIssue(breadcrumbPath, memberName, e.getMessage(), null, level, origin));
         } finally {
             PhaseDriver.getContext().setMember(null);
         }

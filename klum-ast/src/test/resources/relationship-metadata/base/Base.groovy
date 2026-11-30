@@ -24,6 +24,8 @@
 package fixture.base
 import com.blackbuild.klum.ast.DSL
 import com.blackbuild.klum.ast.PostTree
+import com.blackbuild.klum.ast.Required
+import com.blackbuild.klum.ast.Validate
 import groovy.transform.CompileStatic
 import fixture.annotation.Binding
 import fixture.probe.JavaProbe
@@ -33,6 +35,7 @@ import fixture.probe.DynamicReader
 @CompileStatic
 @DSL class ChildBase {
     String name
+    @Required(level = Validate.Level.WARNING) String cron
     @PostTree void qualifyLiveReaders() {
         JavaProbe.live(this)
         StaticReader.live(this)

@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast
 
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import spock.lang.AutoCleanup
 import spock.lang.Issue
 import spock.lang.See
@@ -39,6 +40,7 @@ class LifecycleParticipantValidationDocumentaryTest extends AbstractDSLSpec {
 
     def setup() { systemProperties.setup() }
 
+    @Issue(['867', '883', '1151'])
     def 'reports missing Facts on the explicit Domain and transfers findings to the completed Model'() {
         given:
         schema()
@@ -52,6 +54,10 @@ class LifecycleParticipantValidationDocumentaryTest extends AbstractDSLSpec {
         result.issues*.level == [Validate.Level.WARNING, Validate.Level.INFO]
         result.issues*.message == ['facts are required', 'domain inspected']
         result.issues.every { it.breadcrumbPath.contains('Application.With/domain') }
+        result.issues.every {
+            it.origins == [KlumValidationOrigin.explicitReport(KlumValidationOrigin.ReportTarget.EXPLICIT)] as Set
+        }
+        result.issues.every { it.origins.first().declaringClass.empty && it.origins.first().memberName.empty }
         !KlumObjectSupport.of(application).validation.result.issues
 
         and: 'suppression applies before reporting, including suppression state transferred to the Model'

@@ -26,6 +26,7 @@ package com.blackbuild.klum.ast
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
 import com.blackbuild.klum.ast.runtime.internal.InternalKlumObjectSupport
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import spock.lang.Issue
 import spock.lang.See
 import spock.lang.Tag
@@ -79,6 +80,8 @@ class ValidationResultContextTest extends AbstractDSLSpec {
         saved.is(stored)
         stored.issues.first().is(originalIssue)
         stored.issues*.message == ['check worker configuration']
+        stored.issues.first().origins == [KlumValidationOrigin.explicitReport(KlumValidationOrigin.ReportTarget.CURRENT)] as Set
+        stored.issues.first().origins.first().declaringClass.empty
         stored.modelType.orElseThrow().is(getClass('SpecialWorker'))
         stored.owningRelationship.orElseThrow().name == 'worker'
         KlumObjectSupport.of(supplier).validation.verify().contains(stored)
@@ -126,6 +129,9 @@ class ValidationResultContextTest extends AbstractDSLSpec {
         def children = failure.validationResults.findAll { it.modelType.orElse(null) == getClass('SpecialWorker') }
         children.size() == 3
         children.every { it.issues*.member == ['cron'] }
+        children.every {
+            it.issues.first().origins == [KlumValidationOrigin.field(getClass('WorkerBase').getDeclaredField('cron'))] as Set
+        }
         children.every { it.owningRelationship.orElseThrow().declaringClass.is(getClass('SupplierBase')) }
         children.collect { it.owningRelationship.orElseThrow().name }.sort() == ['indexed', 'workers', 'workers']
         children.findAll { it.owningRelationship.orElseThrow().name == 'workers' }

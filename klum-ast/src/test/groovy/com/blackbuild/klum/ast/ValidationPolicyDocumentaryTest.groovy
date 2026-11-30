@@ -24,6 +24,7 @@
 package com.blackbuild.klum.ast
 
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import spock.lang.Issue
 import spock.lang.See
 import spock.lang.Tag
@@ -88,7 +89,7 @@ class ValidationPolicyDocumentaryTest extends AbstractDSLSpec {
         result.message.endsWith("- DEPRECATION #legacyChannel: Use releaseChannel instead.")
     }
 
-    @Issue("407")
+    @Issue(["407", "1151"])
     @See("https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Validation.md#notify")
     def "reports a missing manually configured field"() {
         given:
@@ -109,6 +110,8 @@ class ValidationPolicyDocumentaryTest extends AbstractDSLSpec {
 
         then:
         def result = KlumObjectSupport.of(release).validation.result
+        result.issues.first().origins == [KlumValidationOrigin.explicitReport(KlumValidationOrigin.ReportTarget.EXPLICIT)] as Set
+        result.issues.first().origins.first().declaringClass.empty
         result.maxLevel == Validate.Level.WARNING
         result.message.endsWith("- WARNING #releaseChannel: Choose a release channel before publishing.")
     }

@@ -28,6 +28,7 @@ import com.blackbuild.klum.ast.runtime.KlumObjectSupport
 import com.blackbuild.klum.ast.runtime.KlumSchemaException
 import com.blackbuild.klum.ast.runtime.internal.process.ConstructionSession
 import com.blackbuild.klum.ast.runtime.KlumSchemaRelationship
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue
 import com.blackbuild.klum.ast.runtime.internal.InternalKlumBuilder
 import com.blackbuild.klum.ast.runtime.internal.KlumModelProxy
@@ -39,6 +40,7 @@ import spock.lang.Issue
 
 import java.lang.annotation.Annotation
 import java.lang.reflect.Field as ReflectionField
+import java.lang.reflect.Method
 
 @Issue('856')
 class RelationshipSerializationTest extends AbstractDSLSpec {
@@ -73,7 +75,13 @@ class RelationshipSerializationTest extends AbstractDSLSpec {
         def graph = create('Graph') { first { value 'isolated' } }
         def saved = KlumObjectSupport.of(graph.first).validation.result
         saved.addIssue(new KlumValidationIssue(saved.breadcrumbPath, 'value', 'stored failure',
-                new IllegalArgumentException('original cause'), Validate.Level.ERROR))
+                new IllegalArgumentException('original cause'), Validate.Level.ERROR,
+                KlumValidationOrigin.field(getClass('Node').getDeclaredField('value'))))
+        saved.addIssue(new KlumValidationIssue(saved.breadcrumbPath, 'value', 'stored failure', null, Validate.Level.ERROR,
+                KlumValidationOrigin.explicitReport(KlumValidationOrigin.ReportTarget.EXPLICIT)))
+        saved.addIssue(new KlumValidationIssue(saved.breadcrumbPath, 'value', 'stored failure', null, Validate.Level.ERROR))
+        def originalOrigins = saved.issues.first().origins
+        def restoredIssue = roundTrip(saved.issues.first())
 
         when:
         def restored = roundTrip(graph.first, graph.class)
@@ -91,6 +99,24 @@ class RelationshipSerializationTest extends AbstractDSLSpec {
         restoredResult.owningRelationship.orElseThrow() == context.owningRelationship.orElseThrow()
         restoredResult.issues.first().exception.message == 'original cause'
         restoredResult.message == saved.message
+        context.issues.first().origins == originalOrigins
+        restoredResult.issues.first().origins == originalOrigins
+        restoredIssue.origins == originalOrigins
+        restoredIssue.exception.message == 'original cause'
+        context.issues.first().origins.find { it.kind == KlumValidationOrigin.Kind.FIELD }
+                .declaringClass.orElseThrow().is(getClass('Node'))
+
+        when:
+        restoredResult.issues.clear()
+
+        then:
+        thrown(UnsupportedOperationException)
+
+        when:
+        restoredIssue.origins.clear()
+
+        then:
+        thrown(UnsupportedOperationException)
     }
 
     def 'same-version Template serialization retains definition edges and replays into fresh recipient graphs'() {
@@ -231,7 +257,7 @@ class RelationshipSerializationTest extends AbstractDSLSpec {
         @Override
         protected Object replaceObject(Object value) {
             if (value instanceof KlumBuilder || value instanceof ConstructionSession
-                || value instanceof ReflectionField || value instanceof KlumSchemaRelationship || value instanceof Optional || value instanceof Annotation
+                || value instanceof ReflectionField || value instanceof Method || value instanceof KlumSchemaRelationship || value instanceof Optional || value instanceof Annotation
                 || (forbiddenOwner != null && forbiddenOwner.isInstance(value)))
                 throw new InvalidObjectException('Metadata serialized forbidden construction, reflection, or owner state')
             return value

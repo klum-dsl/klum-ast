@@ -10,8 +10,9 @@ Implementation status: OS-1 construction-path and structure support is implement
 OS-2 validation support and companion lockdown are implemented. OS-3 construction-path terminology and compatibility
 closure are implemented. See the [implementation plan](../implementation/adr-0006-completed-object-support.md).
 The #1151 stored-validation metadata extension below has an accepted semantic contract. V1 implements stored result
-context through `KlumValidationResult.getModelType()` and `getOwningRelationship()`; issue origins and Bean facts remain
-unimplemented, with their exact public names and producer APIs still proposals. See the [#1151 slice plan](../implementation/issue-1151-validation-metadata.md).
+context through `KlumValidationResult.getModelType()` and `getOwningRelationship()`. V2 implements distinct core origins
+through `KlumValidationIssue.getOrigins()` with read-only collections and documented single-result issue ownership.
+Bean facts remain unimplemented, with their exact public names and producer APIs still proposals. See the [#1151 slice plan](../implementation/issue-1151-validation-metadata.md).
 
 Parent decision: [ADR 0003 — Builder-first materialization of DSL Objects](0003-builder-first-materialization.md)
 
@@ -124,6 +125,19 @@ Comparator-equivalent findings retain the existing visible issue count, order, m
 Retain their known contributing origins on that issue without changing the comparator or implying a unique constraint
 occurrence. The implementation plan must resolve duplicate/unknown contribution encoding without losing that distinction.
 Exact public names, producer construction seam and storage encoding are not approved by this decision.
+
+### V2 insertion refinement — 2026-11-30
+
+The maintainer explicitly accepted removing mutable collection insertion and excluding cross-result issue reuse after
+source/Java-17 preflight demonstrated both legacy behaviors. `getIssues()` becomes an unmodifiable live view; all
+contributions use `addIssue()` and its existing suppression rules. Direct collection mutation is an intentional
+compatibility change and must be documented. Each issue instance belongs to one result, documented in issue and insertion
+Javadoc; no cross-result ownership registry or detection machinery is required.
+
+The retained issue owns an unmodifiable live set of distinct origin values. Repeated known values deduplicate; an explicit
+`UNAVAILABLE` value remains when any accepted contributor lacks attribution. Suppressed contributions never enter this
+set. Keep the first representative and cause and exclude metadata from comparison/equality/hash code/rendering. No cause
+is attached to every origin. V2 captures core producer facts only; Bean snapshots remain V3.
 
 ### Consequences and limits
 

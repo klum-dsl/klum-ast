@@ -184,6 +184,75 @@ Java serialization retains these facts within the same KlumAST version with comp
 The stored facts contain no live Builder/session, Model value or reflection handle. The relationship read view is resolved
 from the retained declaration on each read; historical streams and Schema evolution are outside this contract.
 
+## Stored issue origins
+
+`KlumValidationIssue.getOrigins()` returns an unmodifiable live set of distinct producer-known
+`KlumValidationOrigin` values. Read these on a saved result without parsing its messages or rerunning validation.
+
+Java readers use the origin independently of the issue's legacy member text:
+
+```java
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin;
+import java.util.Optional;
+
+for (KlumValidationIssue issue : result.getIssues()) {
+    for (KlumValidationOrigin origin : issue.getOrigins()) {
+        KlumValidationOrigin.Kind kind = origin.getKind();
+        Optional<Class<?>> declaration = origin.getDeclaringClass();
+        Optional<String> member = origin.getMemberName();
+    }
+}
+```
+
+(See: `ValidationIssueOriginTest#'reads inherited field and closure declarations independently of result context'`.)
+
+```groovy
+@DSL class WorkerBase {
+    @Required(level = Validate.Level.WARNING) String cron
+    @Validate(value = { it > 0 }, level = Validate.Level.WARNING) int slots
+}
+@DSL class SpecialWorker extends WorkerBase {}
+@DSL class Supplier { SpecialWorker worker }
+
+def supplier = Supplier.Create.With { worker {} }
+def result = KlumObjectSupport.of(supplier.worker).validation.result
+def origin = result.issues.find { it.member == 'cron' }.origins.first()
+assert result.modelType.orElseThrow() == SpecialWorker
+assert result.owningRelationship.orElseThrow().declaringClass == Supplier
+assert origin.kind == KlumValidationOrigin.Kind.FIELD
+assert origin.declaringClass.orElseThrow() == WorkerBase
+assert origin.memberName.orElseThrow() == 'cron'
+```
+
+| Origin kind | Retained facts |
+| --- | --- |
+| `FIELD` | Actual declaring Schema Class and field name for truth and closure validation. |
+| `RELATIONSHIP_CONSTRAINT` | Source owner's declaring Schema field and domain annotation Class through `getRelationshipConstraintType()`. LINK constraints remain on that source owner. |
+| `METHOD_RULE` | Discovered rule's declaring Class and method name, including inner rule classes. This identifies the declaration, independently of the dynamically dispatched body. |
+| `EXPLICIT_REPORT` | `getReportTarget()` identifies `CURRENT` or `EXPLICIT` target selection. No declaring field or method is claimed, even if `issueAt` names a real member. An explicit target may be the current object. |
+| `UNAVAILABLE` | No attributable origin was supplied, including use of the legacy issue constructor and current custom/Bean adapter findings. |
+
+Comparator-equivalent findings keep one visible issue, its first representative object, message and cause, and the
+existing sorting, equality/hash code and severity. Distinct origins combine: X, Y, X and an unattributed contributor give
+X, Y and `UNAVAILABLE`. This is neither an occurrence count nor execution history. Suppressed findings contribute nothing.
+The issue's exception belongs to the representative; it is not a cause for every origin.
+
+For custom producers, the existing constructor remains available and records `UNAVAILABLE`. An additive constructor
+accepts one `KlumValidationOrigin` after the existing five arguments; use the typed factories only for facts the producer
+actually knows. Fields and Methods supplied to those factories are reduced to Class/name facts and are not retained.
+Early built-in Builder warnings use the explicit reporter and retain no Schema declaration. Do not infer a Schema
+declaration from Builder storage, member text, a breadcrumb or exception prose. Each issue instance
+belongs to one result: create a fresh issue for each result because its combined origins are augmented during insertion.
+
+**Collection compatibility change:** `getIssues()` now returns an unmodifiable live view. Direct `add`, `remove`, `clear`
+and iterator mutation throw `UnsupportedOperationException`. Producers must use `result.addIssue(issue)`; this applies
+suppression and combines origins consistently. This deliberately removes the old mutable collection bypass.
+
+Origin facts have the same same-version serialization boundary as result context. No live reflection, Builder or provider
+objects are retained. Bean descriptor/template capture remains separate work. Origins grant no automatic permission to
+present arbitrary message/cause content and supply no collection occurrence, source coordinate or complete ownership path.
+
 ## Domain-defined relationship constraints
 
 A Schema library can define a runtime-retained field annotation with `@RelationshipConstraint`. Its two-parameter Groovy
@@ -346,6 +415,8 @@ assert replicas >= 2
 Instead of throwing an exception, report a custom diagnostic through `KlumSchemaSupport`. Its current-object reporter is
 available in every framework-managed lifecycle callback and closure, including early Builder phases and completed-model
 validation. It preserves the callback's target and member; it does not create a lifecycle or change validation timing.
+
+### Custom validation reporting
 
 For Java helpers, obtain the reporter through the gateway:
 

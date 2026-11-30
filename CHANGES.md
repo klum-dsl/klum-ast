@@ -5,7 +5,10 @@
 - Retain concrete completed Model Class and immediate authoritative incoming Schema declaration on stored validation
   results, including early Builder findings, through Optional readers. Preserve honest absence and original LINK target
   context without rerunning validation or reconstructing paths. See [stored result context](docs/user/Validation.md#stored-result-context)
-  ([#1151](https://github.com/klum-dsl/klum-ast/issues/1151)); issue origins and Bean constraint facts remain separate work.
+  ([#1151](https://github.com/klum-dsl/klum-ast/issues/1151)); core issue origins now separately retain field, relationship-constraint, discovered method-rule and explicit-report
+  facts, including distinct comparator-equivalent contributors and honest unavailable presence. The issue collection is
+  now read-only; producers must use `addIssue()` and create a fresh issue per result. See
+  [stored issue origins](docs/user/Validation.md#stored-issue-origins). Bean constraint facts remain separate work.
 
 - Add the minimal explicit `@Struct.RawData` compiler/runtime/schema vertical for exact `Map<String, Object>` fields and
   one-payload Builder methods. Copy bounded acyclic data trees with exact numeric values, replace supplied Maps including

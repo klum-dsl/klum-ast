@@ -306,6 +306,12 @@ completed-validation result. Early findings acquire completed context during mat
 never published as that Model type. Legacy manually constructed results retain empty context, and an absent incoming
 declaration means unknown. See [stored result context](Validation.md#stored-result-context).
 
+`KlumValidationIssue.getOrigins()` adds distinct known producer origins and explicit unavailable contributors. It is
+independent of member text and the result's incoming declaration. `KlumValidationResult.getIssues()` is now an
+unmodifiable live view: replace direct collection insertion with `addIssue()`, and remove collection mutation from
+consumers. Do not share issue instances between results; combined origins belong to one result. See
+[stored issue origins](Validation.md#stored-issue-origins).
+
 ## External lifecycle type participants
 
 Schema type annotations may now select external mutating lifecycle participants; creators remain field-only.

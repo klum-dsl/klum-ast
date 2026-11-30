@@ -27,6 +27,8 @@ import com.blackbuild.klum.ast.Validate
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult
+import com.blackbuild.klum.ast.runtime.validation.InstanceValidator
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import spock.lang.Issue
 import spock.lang.Specification
 
@@ -135,6 +137,138 @@ WARNING path#method2(): Warning message 2"""
         then:
         def aggregateException = thrown(KlumValidationException)
         aggregateException.class == KlumValidationException
+    }
+
+    @Issue('1151')
+    def 'parameterized methods cannot be represented as no-argument rule origins'() {
+        when:
+        KlumValidationOrigin.methodRule(OriginFixture.getDeclaredMethod('rule', String))
+
+        then:
+        def failure = thrown(IllegalArgumentException)
+        failure.message.contains('no parameters')
+    }
+
+    @Issue('1151')
+    def 'comparator collisions retain distinct origins and unavailable presence without changing the representative'() {
+        given:
+        def result = new KlumValidationResult('path')
+        def x = KlumValidationOrigin.field(OriginFixture.getDeclaredField('x'))
+        def y = KlumValidationOrigin.methodRule(OriginFixture.getDeclaredMethod('rule'))
+        def cause = new IllegalArgumentException('first cause')
+        def first = new KlumValidationIssue('path', 'claimed', 'same finding', cause, Validate.Level.WARNING, x)
+        def equal = new KlumValidationIssue('path', 'claimed', 'same finding', cause, Validate.Level.WARNING)
+        def later = new KlumValidationIssue('path', 'claimed', 'same finding', new IllegalStateException('later'), Validate.Level.WARNING, y)
+        def hash = first.hashCode()
+        def view = first.origins
+        result.addIssue(first)
+        def message = result.message
+
+        when:
+        result.addIssue(later)
+        result.addIssue(new KlumValidationIssue('path', 'claimed', 'same finding', null, Validate.Level.WARNING,
+                KlumValidationOrigin.field(OriginFixture.getDeclaredField('x'))))
+        result.addIssue(new KlumValidationIssue('path', 'claimed', 'same finding', null, Validate.Level.WARNING))
+
+        then:
+        result.issues.size() == 1
+        result.issues.first().is(first)
+        first.exception.is(cause)
+        first.equals(equal)
+        first.hashCode() == hash
+        first.compareTo(later) == 0
+        !first.equals(later)
+        result.message == message
+        result.maxLevel == Validate.Level.WARNING
+        view == [x, y, KlumValidationOrigin.unavailable()] as Set
+        x.declaringClass.orElseThrow().is(OriginFixture)
+        x.memberName.orElseThrow() == 'x'
+        y.memberName.orElseThrow() == 'rule'
+
+        when:
+        view.clear()
+
+        then:
+        thrown(UnsupportedOperationException)
+
+        when:
+        result.addIssue(new KlumValidationIssue('path', 'other', 'earlier severity', null, Validate.Level.ERROR))
+
+        then:
+        result.issues*.member == ['other', 'claimed']
+    }
+
+    @Issue('1151')
+    def 'unavailable first contributors retain later known origins while suppressed collisions add nothing'() {
+        given:
+        def result = new KlumValidationResult('path')
+        def first = new KlumValidationIssue('path', 'claimed', 'same finding', null, Validate.Level.WARNING)
+        def x = KlumValidationOrigin.field(OriginFixture.getDeclaredField('x'))
+        def y = KlumValidationOrigin.methodRule(OriginFixture.getDeclaredMethod('rule'))
+        InstanceValidator legacy = { ignored, target -> target.addIssue(first) } as InstanceValidator
+        legacy.validateInstance(new Object(), result)
+        result.addIssue(new KlumValidationIssue('path', 'claimed', 'same finding', null, Validate.Level.WARNING, x))
+        result.suppressIssues('claimed', Validate.Level.WARNING)
+
+        when:
+        result.addIssue(new KlumValidationIssue('path', 'claimed', 'same finding', null, Validate.Level.WARNING, y))
+        result.addIssue(new KlumValidationIssue('path', 'ignored', 'none', null, Validate.Level.NONE, y))
+
+        then:
+        result.issues.first().is(first)
+        first.origins == [KlumValidationOrigin.unavailable(), x] as Set
+        result.issues.size() == 1
+    }
+
+    @Issue('1151')
+    def 'read-only issue views retain set equality and hash code and navigable query behavior'() {
+        given:
+        def result = new KlumValidationResult('path')
+        def issue = new KlumValidationIssue('path', 'x', 'failure', null, Validate.Level.WARNING)
+        result.addIssue(issue)
+        def view = result.issues
+
+        expect:
+        view.equals([issue] as Set)
+        view.hashCode() == ([issue] as Set).hashCode()
+        (view as NavigableSet).ceiling(issue).is(issue)
+
+        when:
+        (view as NavigableSet).descendingSet().pollFirst()
+
+        then:
+        thrown(UnsupportedOperationException)
+        result.issues.first().is(issue)
+    }
+
+    @Issue('1151')
+    def 'issue views are live but reject collection mutation through #operation'() {
+        given:
+        def result = new KlumValidationResult('path')
+        def view = result.issues
+        def issue = new KlumValidationIssue('path', 'x', 'failure', null, Validate.Level.WARNING)
+        result.addIssue(issue)
+
+        expect:
+        view.size() == 1
+
+        when:
+        mutate(view, issue)
+
+        then:
+        thrown(UnsupportedOperationException)
+        result.issues.first().is(issue)
+
+        where:
+        operation         | mutate
+        'add'             | { items, candidate -> items.add(candidate) }
+        'iterator.remove' | { items, candidate -> def iterator = items.iterator(); iterator.next(); iterator.remove() }
+    }
+
+    private static class OriginFixture {
+        String x
+        void rule() {}
+        void rule(String ignored) {}
     }
 
 }

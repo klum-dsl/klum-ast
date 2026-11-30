@@ -321,7 +321,10 @@ lifecycle results: they do not execute `InstanceValidator`s, create results, or 
 Each framework-created stored result also exposes `getModelType()` and `getOwningRelationship()` as Optional readers.
 They retain the concrete completed Model Class and its immediate authoritative incoming declaration after capture ends,
 including early Builder findings. Missing incoming metadata means unknown. See [stored result context](Validation.md#stored-result-context)
-for absence, copy/LINK and same-version persistence boundaries.
+for absence, copy/LINK and same-version persistence boundaries. Each issue's `getOrigins()` separately identifies its
+producer-known field, relationship constraint, discovered method rule or explicit report, with honest unavailable
+contributors. See [stored issue origins](Validation.md#stored-issue-origins). Issue and origin collections are read-only;
+contribute findings through `result.addIssue(issue)` using a fresh issue instance per result.
 
 The facade may also start at a subtree:
 
