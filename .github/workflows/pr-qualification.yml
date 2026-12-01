@@ -2,7 +2,7 @@ name: PR qualification
 
 on:
   pull_request:
-    types: [ opened, synchronize, reopened, edited ]
+    types: [ opened, synchronize, reopened, edited, ready_for_review ]
   merge_group:
     types: [ checks_requested ]
 
@@ -19,8 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       metadata_only: ${{ steps.event.outcome == 'success' && steps.event.outputs.metadata_only || 'false' }}
+      draft_preview: ${{ steps.event.outcome == 'success' && steps.event.outputs.draft_preview || 'false' }}
+      timing_policy: ${{ steps.event.outcome == 'success' && steps.event.outputs.timing_policy || 'inactive' }}
       concurrency_group: ${{ steps.event.outcome == 'success' && steps.event.outputs.concurrency_group || '' }}
     steps:
       - uses: actions/checkout@v7
@@ -35,18 +38,53 @@ jobs:
         if: steps.tooling.outcome == 'success'
         continue-on-error: true
         # Missing/old/broken tooling cannot admit metadata; normal qualification follows.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/pr-qualification.cjs event
       - name: Record event fallback
         if: steps.event.outcome != 'success'
         run: echo 'Event tooling unavailable; normal qualification required.' >> "$GITHUB_STEP_SUMMARY"
+  draft-preview:
+    needs: event
+    name: KlumAST draft preview (advisory)
+    if: needs.event.result == 'success' && needs.event.outputs.draft_preview == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    concurrency:
+      group: ${{ needs.event.outputs.concurrency_group || format('klum-pr-qualification-preview-run-{0}-{1}', github.run_id, github.run_attempt) }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .qualification-base
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select preview base tooling
+        id: tooling
+        shell: bash
+        run: |
+          echo "QUALIFICATION_TOOLS_SHA=$(git -C .qualification-base rev-parse HEAD)" >> "$GITHUB_ENV"
+          mv .qualification-base "$RUNNER_TEMP/qualification-base"
+          echo "script=$RUNNER_TEMP/qualification-base/.github/scripts/pr-qualification.cjs" >> "$GITHUB_OUTPUT"
+          echo "QUALIFICATION_TOOLS_DIRECTORY=$RUNNER_TEMP/qualification-base" >> "$GITHUB_ENV"
+      - name: Advisory whitespace and base Node checks
+        # Live admission is performed by the event gate. No credentials or persisted preview evidence here.
+        run: node "${{ steps.tooling.outputs.script }}" preview
   qualification:
     needs: event
     # A skipped job reports success. Never emit that under the existing qualification context.
-    name: ${{ needs.event.result == 'success' && needs.event.outputs.metadata_only == 'true' && 'Metadata edit (no qualification)' || 'PR qualification' }}
-    if: always() && (needs.event.result != 'success' || needs.event.outputs.metadata_only != 'true')
+    name: ${{ needs.event.result == 'success' && needs.event.outputs.metadata_only == 'true' && 'Metadata edit (no qualification)' || needs.event.result == 'success' && needs.event.outputs.draft_preview == 'true' && 'Draft deferred (no qualification)' || 'PR qualification' }}
+    if: always() && (needs.event.result != 'success' || (needs.event.outputs.metadata_only != 'true' && needs.event.outputs.draft_preview != 'true'))
     runs-on: ubuntu-latest
     concurrency:
-      group: ${{ needs.event.outputs.concurrency_group || format('klum-pr-qualification-run-{0}-{1}', github.run_id, github.run_attempt) }}
+      group: ${{ needs.event.outputs.concurrency_group || format('klum-pr-qualification-ready-run-{0}-{1}', github.run_id, github.run_attempt) }}
       # Arrival order is not revision order. Preserve running proof; pending jobs may be superseded.
       cancel-in-progress: false
     steps:
@@ -74,6 +112,11 @@ jobs:
             # Bootstrap/full fallback only; PR-supplied tooling cannot admit prose.
             echo "script=$script" >> "$GITHUB_OUTPUT"
           fi
+      - name: Check live ready identity
+        if: github.event_name == 'pull_request' && needs.event.outputs.timing_policy == 'draft-preview-v1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node "${{ steps.tooling.outputs.script }}" ready
       - name: PR change classification
         id: route
         continue-on-error: true

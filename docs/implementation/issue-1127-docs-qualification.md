@@ -66,7 +66,8 @@ stale base tooling selects full, including the initial implementation PR. Full a
 tested run SHA to the pinned merge and re-read head/base/merge before success. This protects the validation interval;
 post-validation movement is handled by the maintainer/Hive pre-merge rule above, not automatic enforcement.
 
-`opened`, `synchronize` and `reopened` recompute the full change set. A separate base-tooling event gate omits only
+`opened`, `synchronize`, `reopened` and `ready_for_review` recompute the full change set. See the
+[D3 runbook](issue-1127-draft-ready-timing.md) for the inactive draft-timing boundary. A separate base-tooling event gate omits only
 positively identified title/body-only `edited` events; they create no new qualification. Every other `edited` event,
 including retargets and missing/malformed/ambiguous changes, runs full. See the
 [metadata-event contract and evidence](issue-1127-metadata-qualification.md) for check naming, concurrency and fallback.

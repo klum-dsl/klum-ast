@@ -80,6 +80,11 @@ boundary and ask for direction.
 - Verify that new executable test classes use the `Test` suffix and that dedicated documentary classes use
   `<Theme>DocumentaryTest`. Existing `*Spec` classes need not be renamed unless a scoped rename improves the change.
 
+## Draft readiness and qualification
+
+Draft deferral remains inactive. Follow the [D3 operational runbook](../implementation/issue-1127-draft-ready-timing.md)
+for separate activation/pilot approval and genuine current qualification before merge under existing Hive authority.
+
 ## Architecture prose qualification authority
 
 The maintainer-approved [D1 prose policy](../implementation/issue-1127-docs-qualification.md) allows a successful prose

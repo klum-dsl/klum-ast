@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast.gradle
 
 import org.yaml.snakeyaml.Yaml
 import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
 import spock.lang.Issue
 import spock.lang.Specification
 import spock.lang.TempDir
@@ -287,25 +288,96 @@ class ReleaseCiWorkflowTest extends Specification {
         !workflow.concurrency
         gate.name == 'PR event classification'
         gate.if == "github.event_name == 'pull_request'"
-        gate.permissions == [contents: 'read']
+        gate.permissions == [contents: 'read', 'pull-requests': 'read']
         !gate.concurrency
         gate.steps[0].with.ref == '${{ github.event.pull_request.base.sha }}'
         gate.steps[0].with.'persist-credentials' == false
         gate.steps[0].'continue-on-error'
         gate.steps[1].run == 'node .github/scripts/pr-qualification.cjs event'
+        gate.steps[1].env == [GH_TOKEN: '${{ github.token }}']
         gate.steps[1].if == "steps.tooling.outcome == 'success'"
         gate.steps[1].'continue-on-error'
         gate.steps[2].if == "steps.event.outcome != 'success'"
         gate.outputs.metadata_only == "\${{ steps.event.outcome == 'success' && steps.event.outputs.metadata_only || 'false' }}"
         gate.outputs.concurrency_group == "\${{ steps.event.outcome == 'success' && steps.event.outputs.concurrency_group || '' }}"
         qualification.needs == 'event'
-        qualification.name == "\${{ needs.event.result == 'success' && needs.event.outputs.metadata_only == 'true' && 'Metadata edit (no qualification)' || 'PR qualification' }}"
-        qualification.if == "always() && (needs.event.result != 'success' || needs.event.outputs.metadata_only != 'true')"
-        qualification.concurrency.group == "\${{ needs.event.outputs.concurrency_group || format('klum-pr-qualification-run-{0}-{1}', github.run_id, github.run_attempt) }}"
+        qualification.name == "\${{ needs.event.result == 'success' && needs.event.outputs.metadata_only == 'true' && 'Metadata edit (no qualification)' || needs.event.result == 'success' && needs.event.outputs.draft_preview == 'true' && 'Draft deferred (no qualification)' || 'PR qualification' }}"
+        qualification.if == "always() && (needs.event.result != 'success' || (needs.event.outputs.metadata_only != 'true' && needs.event.outputs.draft_preview != 'true'))"
+        qualification.concurrency.group == "\${{ needs.event.outputs.concurrency_group || format('klum-pr-qualification-ready-run-{0}-{1}', github.run_id, github.run_attempt) }}"
         qualification.concurrency.'cancel-in-progress' == false
         !readWorkflow('ci.yml').concurrency
         !readWorkflow('ci.yml').jobs.build.concurrency
         release.concurrency == [group: 'publish-${{ inputs.version }}', 'cancel-in-progress': false]
+    }
+
+    @Issue('1127')
+    def 'draft preview has a bounded advisory scope and no product or credential-bearing commands'() {
+        given:
+        Map workflow = readWorkflow('pr-qualification.yml')
+        Map preview = workflow.jobs['draft-preview']
+        Map triggers = workflow.on ?: workflow[true]
+        List steps = preview.steps
+
+        expect:
+        triggers.pull_request.types == ['opened', 'synchronize', 'reopened', 'edited', 'ready_for_review']
+        triggers.merge_group.types == ['checks_requested']
+        workflow.permissions == [contents: 'read', actions: 'read', checks: 'write', 'pull-requests': 'read']
+        preview.name == 'KlumAST draft preview (advisory)'
+        preview.needs == 'event'
+        preview.'timeout-minutes' == 3
+        preview.permissions == [contents: 'read']
+        preview.concurrency.group.contains('needs.event.outputs.concurrency_group')
+        preview.concurrency.group.contains('klum-pr-qualification-preview-run-')
+        preview.concurrency.'cancel-in-progress' == false
+        steps.take(2).every { it.uses == 'actions/checkout@v7' && it.with.'persist-credentials' == false && it.with.'fetch-depth' == 0 }
+        steps[1].with.ref == '${{ github.event.pull_request.base.sha }}'
+        !steps.any { it.env }
+        steps.find { it.name == 'Advisory whitespace and base Node checks' }.run ==
+                'node "${{ steps.tooling.outputs.script }}" preview'
+        steps.size() == 4
+        !preview.toString().contains('secrets.')
+        !steps.any { it.uses?.contains('junit') || it.uses?.contains('upload-artifact') || it.run?.contains('./gradlew') }
+        !steps.any { it.get('continue-on-error') }
+        workflow.jobs.qualification.steps.find { it.name == 'Check live ready identity' }.if ==
+                "github.event_name == 'pull_request' && needs.event.outputs.timing_policy == 'draft-preview-v1'"
+        !workflow.jobs.qualification.steps.find { it.name == 'Check live ready identity' }.get('continue-on-error')
+        workflow.jobs.qualification.steps.findIndexOf { it.name == 'Check live ready identity' } <
+                workflow.jobs.qualification.steps.findIndexOf { it.name == 'Build with Gradle' }
+    }
+
+    @Issue('1127')
+    def 'actual event predicates keep omitted jobs truthfully named in one expression control'() {
+        given:
+        Map workflow = readWorkflow('pr-qualification.yml')
+        Map qualification = workflow.jobs.qualification
+        Map preview = workflow.jobs['draft-preview']
+        Map expressions = [qualificationName: qualification.name[3..-3], qualification: qualification.if, preview: preview.if]
+        List cases = [
+                ['success', 'true', 'false', 'Metadata edit (no qualification)', false, false],
+                ['success', 'false', 'true', 'Draft deferred (no qualification)', false, true],
+                ['success', 'false', 'false', 'PR qualification', true, false],
+                ['success', '', '', 'PR qualification', true, false],
+                ['failure', 'true', 'true', 'PR qualification', true, false],
+                ['skipped', '', '', 'PR qualification', true, false]]
+        List inputs = cases.collect { row ->
+            [event: [result: row[0], outputs: [metadata_only: row[1], draft_preview: row[2]]]]
+        }
+        List expected = cases.collect { row ->
+            [qualificationName: row[3], qualification: row[4], preview: row[5]]
+        }
+        // Evaluate this workflow's actual &&/|| expressions with Node operand semantics in one process.
+        Process process = new ProcessBuilder('node', '-e',
+                'const cases=JSON.parse(process.argv[1]),expressions=JSON.parse(process.argv[2]); const always=()=>true;' +
+                'console.log(JSON.stringify(cases.map(needs=>Object.fromEntries(Object.entries(expressions).map(([k,v])=>[k,eval(v)])))))',
+                JsonOutput.toJson(inputs), JsonOutput.toJson(expressions)).redirectErrorStream(true).start()
+
+        when:
+        String output = process.inputStream.text
+        int exit = process.waitFor()
+
+        then:
+        assert exit == 0: output
+        new JsonSlurper().parseText(output) == expected
     }
 
     @Issue('1127')

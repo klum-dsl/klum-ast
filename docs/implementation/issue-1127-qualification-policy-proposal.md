@@ -2,7 +2,8 @@
 
 Date: 2026-11-28. Governing decision: [ADR 0035](../adr/0035-proportionate-pr-qualification.md), **accepted D1–D6 and O1**.
 Implementation status: **S1 implemented as [manual procedure and Git regression](issue-1127-s1-manual-admission.md); S2–S6 not started.**
-The [D3 draft/ready timing amendment](#draftready-timing-amendment) is **accepted policy as of 2026-11-30; implementation, activation and pilot are not authorized by this document**.
+The [D3 draft/ready timing amendment](#draftready-timing-amendment) was accepted 2026-11-30. Its separately assigned
+[bounded implementation](issue-1127-draft-ready-timing.md) leaves draft deferral **inactive**; activation and pilot still require separate approval.
 Related: [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). The original documentation-only delivery recorded the settled
 policy and implementation sequence. S1 adds the linked manual procedure, decision table and Git regression; it changes
 no workflow, settings, protections, CI behavior, precheck, Vortex integration or production code. The filename is retained so existing evidence/handoff locators remain valid.
@@ -145,6 +146,9 @@ hosted savings, analyzer/precheck or workflow/settings mutation. Preserve histor
 
 ## Draft/ready timing amendment
 
+The [operational runbook](issue-1127-draft-ready-timing.md) owns current routing, observed trust limitations, proposed
+operational acceptance, pilot and rollback. This plan retains scope, sequencing and acceptance controls.
+
 Accepted by the maintainer through Hive on 2026-11-30 after external review:
 [explicit D3 timing amendment](../adr/0035-proportionate-pr-qualification.md#d3-amendment--draft-preview-and-ready-qualification).
 Implement only after policy merge in a separate assignment. Activation and pilot require separate explicit approval after
@@ -172,7 +176,8 @@ Actions policy. No peer changes or messages followed.
 Official sources checked 2026-11-30:
 
 - [GitHub PR events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request):
-  explicitly subscribe to `ready_for_review` and `converted_to_draft`; PR checkout normally tests a synthetic merge.
+  readiness activities require explicit selection; PR checkout normally tests a synthetic merge. This bounded
+  implementation selects promotion only and observes re-draft through live checks, as recorded in the operational runbook.
   Conflicts can prevent PR workflows from starting. Fork secrets/approvals differ; do not introduce `pull_request_target`.
 - [Skipped jobs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions):
   skipped jobs report success even when required. A job-level draft condition under `PR qualification` would be unsafe.
@@ -256,7 +261,7 @@ success as current applicable proof.
    `ReleaseCiWorkflowTest` for distinct advisory/skipped names, unconditional full outcome confirmation and unchanged
    push/release/landing/metadata routes. Keep Sonar latest-result/current-attempt controls; no focused canonical upload.
    Use these maintained seams, not an exhaustive cross-product, simulator or permanent research corpus.
-2. **Reviewed wiring commit:** add explicit promotion and re-draft activities, truthful route naming, live readiness
+2. **Reviewed wiring commit:** subscribe to promotion, use live checks for re-draft, and preserve truthful route naming, live readiness
    checks and isolated concurrency. A draft-omitted job must have a distinct nonauthoritative name before any skip;
    only real selected execution can publish `PR qualification` success. Inventory effective protections/expected sources
    read-only; leave every required context/settings rule intact. If names cannot be kept truthful with those protections,
@@ -280,8 +285,8 @@ Do not assume a trusted producer exists, blanket-require full S2, or invent prot
 speculative-infrastructure workarounds. Bootstrap/old tooling falls back to actual full work or failure. The activation
 mechanism is unqualified by this prose-only change; no concrete decision conflict is established here.
 
-Rollback is a reviewed routing change restoring full qualification for drafts while retaining promotion triggers so a
-ready PR without a push still qualifies. Preserve metadata-only omission, all full producers, check-source requirements,
+The [operational rollback](issue-1127-draft-ready-timing.md#next-activation-natural-pilot-and-rollback) restores full
+qualification for drafts while retaining promotion handling. Preserve metadata-only omission, all full producers, check-source requirements,
 protection and release contracts. Preserve historical preview/failure/cancellation conclusions. No synthetic success,
 manual status repair or settings bypass. Unexpected promotion gaps, stale/false admission, authoritative skipped success,
 Sonar interference or excessive preview cost stop rollout.

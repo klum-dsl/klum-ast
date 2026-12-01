@@ -32,9 +32,9 @@ const path = require('node:path');
 const q = require('./pr-qualification.cjs');
 const repoId = {id: 40505913, full_name: 'klum-dsl/klum-ast'};
 const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40);
-const live = {number: 7, state: 'open', base: {repo: repoId, ref: 'master', sha: a},
+const live = {number: 7, state: 'open', draft: false, mergeable: true, base: {repo: repoId, ref: 'master', sha: a},
   head: {repo: repoId, sha: b}, merge_commit_sha: c};
-const event = {repository: repoId, action: 'opened', pull_request: live};
+const event = {repository: repoId, number: 7, action: 'opened', pull_request: live};
 const api = async p => {
   if (p.includes('/git/ref/heads/')) return {body:{ref:'refs/heads/master',object:{type:'commit',sha:a}}};
   if (p.endsWith('/pulls/7')) return {body: structuredClone(live)};
@@ -137,7 +137,7 @@ test('all supported activity types classify fresh positive identities; unsafe in
   const previous=process.env.QUALIFICATION_TOOLS_SHA;
   process.env.QUALIFICATION_TOOLS_SHA=f.base;
   t.after(()=>{if(previous===undefined)delete process.env.QUALIFICATION_TOOLS_SHA;else process.env.QUALIFICATION_TOOLS_SHA=previous;});
-  for(const action of ['opened','synchronize','reopened']) {
+  for(const action of ['opened','synchronize','reopened','ready_for_review']) {
     const result=await q.classify({eventName:'pull_request',event:{...event,pull_request:current,action},repo:f.repo,runSha:merge},currentApi);
     assert.equal(result.lane,'docs',result.reasons.join(';'));
   }
@@ -202,7 +202,7 @@ test('missing malformed or ambiguous edits retain conservative qualification', (
 });
 test('meaningful jobs share only their PR group; metadata and other events cannot enter it', () => {
   const policy = (input, eventName = 'pull_request', runId = 10, attempt = 1) =>
-    q.qualificationEvent({eventName, event: input, runId, attempt});
+    q.qualificationEvent({eventName, event: input, runId, attempt, previewEnabled: false});
   const source = {...edit(), action: 'synchronize'};
   const meaningful = policy(source);
   const metadata = policy(edit());
@@ -237,7 +237,7 @@ test('event CLI emits only routing outputs and a scope notice; malformed JSON fa
   });
   fs.writeFileSync(input, JSON.stringify(edit()));
   run();
-  assert.equal(fs.readFileSync(output, 'utf8'), 'metadata_only=true\nconcurrency_group=klum-pr-qualification-run-10-1\n');
+  assert.equal(fs.readFileSync(output, 'utf8'), `metadata_only=true\ndraft_preview=false\ntiming_policy=${q.DRAFT_PREVIEW_ENABLED ? 'draft-preview-v1' : 'inactive'}\nconcurrency_group=klum-pr-qualification-metadata-run-10-1\n`);
   assert.match(fs.readFileSync(summary, 'utf8'), /no new qualification/);
   assert.equal(fs.existsSync(path.join(directory, 'pr-qualification.json')), false);
   fs.unlinkSync(output);
@@ -286,7 +286,7 @@ test('queued qualification binds Sonar freshness to the successful current-attem
 test('PR triggering and final validation do not hide retargets or selected work', () => {
   const pr=fs.readFileSync(path.resolve(__dirname,'../workflows/pr-qualification.yml'),'utf8');
   assert.ok(!pr.includes('paths-ignore:')); assert.ok(!pr.includes('branches:')); assert.ok(!pr.includes('pull_request_target:'));
-  assert.match(pr,/types: \[ opened, synchronize, reopened, edited \]/);
+  assert.match(pr,/types: \[ opened, synchronize, reopened, edited, ready_for_review \]/);
   assert.match(pr,/name: Confirm selected validation\n        if: always\(\)/);
 });
 test('shallow history and empty net diffs refuse prose', t => {
@@ -329,4 +329,175 @@ test('known noneligible full changes preserve their complete enumeration for aud
   assert.throws(()=>q.classifyGit(f.repo,f.base,head,f.merge(),report),/path\/status/);
   assert.equal(report.mergeBase,f.base);
   assert.deepEqual(report.records.flatMap(record=>record.paths),['CONTEXT.md','source.java']);
+});
+
+// Regression controls for the D3 timing amendment; no scheduler or hosted race simulator.
+function timingInput(pr = {...live, draft: true}, action = 'synchronize') {
+  const inputEvent = {...event, action, pull_request: pr};
+  return {eventName: 'pull_request', event: inputEvent, runId: 10, attempt: 1,
+    runSha: pr.merge_commit_sha, toolsSha: pr.base.sha, previewEnabled: true};
+}
+function identityApi(pr) {
+  return async p => p.endsWith('/pulls/7') ? {body: structuredClone(pr)} :
+    {body: {ref: `refs/heads/${pr.base.ref}`, object: {type: 'commit', sha: pr.base.sha}}};
+}
+test('inactive timing retains actual qualification; metadata omits without identity reads in either mode', async () => {
+  const unavailable = async () => { throw new Error('must not read API'); };
+  const inactive = await q.routeEvent({...timingInput(), previewEnabled: false}, unavailable);
+  assert.equal(inactive.preview, false);
+  assert.equal(inactive.timingPolicy, 'inactive');
+  for (const previewEnabled of [true, false]) {
+    const metadata = await q.routeEvent({...timingInput(), event: edit(), previewEnabled}, unavailable);
+    assert.equal(metadata.metadata, true); assert.equal(metadata.preview, false);
+    assert.match(metadata.group, /metadata-run-10-1$/);
+  }
+  assert.throws(() => q.preview({...timingInput(), previewEnabled: false}), /inactive/);
+});
+test('only exact live same-repository drafts enter preview; unknown fork retarget and tooling inputs decline preview', async () => {
+  const input = timingInput(), draft = input.event.pull_request;
+  for (const action of ['opened', 'synchronize', 'reopened']) {
+    const result = await q.routeEvent({...input, event: {...input.event, action}}, identityApi(draft));
+    assert.equal(result.preview, true); assert.match(result.group, /preview-pr-7$/);
+  }
+  for (const patch of [{draft: undefined}, {draft: 'true'}, {draft: false}, {state: 'closed'},
+    {mergeable: null}, {mergeable: false}, {merge_commit_sha: null},
+    {base: {...draft.base, sha: b}}, {base: {...draft.base, ref: 'release/4.2.x'}},
+    {head: {...draft.head, repo: {id: 1, full_name: 'fork/repo'}}}]) {
+    const changed = {...draft, ...patch};
+    assert.equal((await q.routeEvent(input, identityApi(changed))).preview, false, JSON.stringify(patch));
+  }
+  for (const patch of [{toolsSha: b}, {runSha: b}, {event: {...input.event, action: 'ready_for_review'}},
+    {event: {...input.event, action: 'edited', changes: {base: {ref: {from: 'other'}}}}},
+    {event: {...input.event, action: 'edited'}}, {event: {...input.event, number: 8}}]) {
+    assert.equal((await q.routeEvent({...input, ...patch}, identityApi(draft))).preview, false);
+  }
+  assert.equal((await q.routeEvent(input, async () => {throw new Error('unavailable');})).preview, false);
+});
+test('preview ready and metadata namespaces isolate pending and redraft arrivals in either order', async () => {
+  const draftInput = timingInput(), draft = draftInput.event.pull_request;
+  const promotion = timingInput(live, 'ready_for_review');
+  const ready = await q.routeEvent(promotion, identityApi(live));
+  assert.match(ready.group, /ready-pr-7$/); assert.equal(ready.preview, false);
+  const duplicate = await q.routeEvent({...promotion, runId: 11}, identityApi(live));
+  assert.equal(duplicate.group, ready.group); // both run; no success or dedup inferred from grouping
+  for (const input of [draftInput, timingInput(draft), {...draftInput, runId: 11}]) {
+    for (const current of [draft, live]) {
+      const preview = await q.routeEvent(input, identityApi(current));
+      assert.notEqual(preview.group, ready.group);
+    }
+  }
+  // A stale full event rejected at admission cannot replace the genuine ready pending slot.
+  for (const current of [draft, {...live, head: {...live.head, sha: a}}, {...live, base: {...live.base, sha: b}}]) {
+    const stale = await q.routeEvent(promotion, identityApi(current));
+    assert.notEqual(stale.group, ready.group); assert.equal(stale.preview, false);
+  }
+  const metadata = await q.routeEvent({...promotion, event: edit()}, identityApi(live));
+  assert.notEqual(metadata.group, ready.group);
+  // A later new promotion asks for qualification again even with unchanged source identities.
+  assert.equal((await q.routeEvent({...promotion, runId: 12}, identityApi(live))).preview, false);
+});
+test('ready confirmation rejects live redraft and unknown readiness even after every full producer succeeds', async () => {
+  const result = {lane: 'full', eventName: 'pull_request', runSha: c, identity: q.pin(event, live)};
+  const outcomes = Object.fromEntries(['policy_tests','prose_tests','build','annotation','junit','compatibility','landing','sonar']
+    .map(name => [name, 'success']));
+  await q.confirm(result, event, outcomes, api, true);
+  // A transient mergeability recomputation after metadata does not change pinned ready identity.
+  await q.confirm(result, event, outcomes, identityApi({...live, mergeable: null}), true);
+  for (const draft of [true, null, undefined, 'false']) {
+    await assert.rejects(q.confirm(result, event, outcomes, identityApi({...live, draft}), true), /readiness/);
+  }
+  await assert.rejects(q.confirm({...result, lane: 'preview'}, event, outcomes, api, true), /Unknown/);
+  const staleEvent = {...event, pull_request: {...live, base: {...live.base, sha: b}}};
+  await assert.rejects(q.confirm(result, staleEvent, outcomes, api, true), /identity differs/);
+});
+test('promotion without push runs complete positive prose admission or full for earlier code', async t => {
+  const f = fixture(t); f.write('CONTEXT.md', '# New\n'); let head = f.commit(), merge = f.merge();
+  const previous = process.env.QUALIFICATION_TOOLS_SHA; process.env.QUALIFICATION_TOOLS_SHA = f.base;
+  t.after(() => { if (previous === undefined) delete process.env.QUALIFICATION_TOOLS_SHA; else process.env.QUALIFICATION_TOOLS_SHA = previous; });
+  async function classifyCurrent() {
+    const current = {...live, base: {...live.base, sha: f.base}, head: {...live.head, sha: head}, merge_commit_sha: merge};
+    const input = {...timingInput(current, 'ready_for_review'), repo: f.repo};
+    await q.readyIdentity(input.event, identityApi(current), f.repo, merge, true);
+    return q.classify(input, identityApi(current));
+  }
+  assert.equal((await classifyCurrent()).lane, 'docs');
+  f.git('checkout', '-q', 'topic'); f.write('source.java', 'code\n'); f.commit();
+  f.write('CONTEXT.md', '# Final prose\n'); head = f.commit();
+  f.git('checkout', '-q', 'master'); f.git('reset', '--hard', f.base); f.git('checkout', '-q', 'topic'); merge = f.merge();
+  assert.equal((await classifyCurrent()).lane, 'full');
+});
+test('preview rejects stale checkout and tooling and checks complete diff whitespace', async t => {
+  const f = fixture(t); f.write('source.java', 'new code\n'); const head = f.commit(), merge = f.merge();
+  const draft = {...live, draft: true, base: {...live.base, sha: f.base}, head: {...live.head, sha: head}, merge_commit_sha: merge};
+  const input = {...timingInput(draft), repo: f.repo};
+  q.previewWhitespace(f.repo, {base: f.base, head});
+  assert.throws(() => q.preview({...input, toolsSha: a}), /not positively admitted/);
+  assert.throws(() => q.preview({...input, runSha: a}), /identity differs/);
+  assert.throws(() => q.preview({...input, toolsDirectory: f.repo}), /tooling differs/);
+  await assert.rejects(q.readyIdentity(input.event, identityApi(draft), f.repo, merge, true), /withheld before product/);
+  f.git('checkout', '-q', 'topic');
+  assert.throws(() => q.preview(input), /Actual checkout/);
+  f.write('source.java', 'trailing whitespace \n'); f.commit();
+  f.write('CONTEXT.md', '# Last prose\n'); const badHead = f.commit();
+  assert.throws(() => q.previewWhitespace(f.repo, {base: f.base, head: badHead}), /Git failed/);
+});
+
+test('preview CLI uses base checks without credentials or persisted evidence', t => {
+  const f = fixture(t);
+  f.git('checkout', '-q', 'master');
+  f.write('.github/scripts/pr-qualification.test.cjs',
+    "const {test}=require('node:test');const assert=require('node:assert/strict');" +
+    "test('installed policy without credentials',()=>assert.equal(process.env.GH_TOKEN,undefined));\n");
+  const base = f.commit(); f.git('checkout', '-B', 'topic', base);
+  // Candidate tests must not be executed by preview.
+  f.write('.github/scripts/pr-qualification.test.cjs', "throw new Error('candidate policy must not run');\n");
+  const head = f.commit(), merge = f.merge();
+  const tools = path.join(f.repo, 'base-tools');
+  f.git('clone', '-q', '--no-hardlinks', f.repo, tools);
+  execFileSync('git', ['-C', tools, 'checkout', '-q', '--detach', base]);
+  const payload = path.join(f.repo, 'event.json'), summary = path.join(f.repo, 'summary');
+  const draft = {...live, draft: true, mergeable: null, base: {...live.base, sha: base}, head: {...live.head, sha: head}, merge_commit_sha: merge};
+  fs.writeFileSync(payload, JSON.stringify({...event, action: 'synchronize', pull_request: draft}));
+  const environment = {...process.env, GITHUB_EVENT_PATH: payload, GITHUB_SHA: merge, GITHUB_STEP_SUMMARY: summary,
+    QUALIFICATION_TOOLS_SHA: base, QUALIFICATION_TOOLS_DIRECTORY: tools};
+  for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'SONAR_TOKEN']) delete environment[name];
+  // Exercise an activated installed command without activating this checkout.
+  const script = path.join(f.repo, 'preview.cjs');
+  fs.writeFileSync(script, fs.readFileSync(path.join(__dirname, 'pr-qualification.cjs'), 'utf8')
+    .replace('const DRAFT_PREVIEW_ENABLED = false;', 'const DRAFT_PREVIEW_ENABLED = true;'));
+  fs.copyFileSync(path.join(__dirname, 'verify-release-ci.cjs'), path.join(f.repo, 'verify-release-ci.cjs'));
+  const output = execFileSync(process.execPath, [script, 'preview'],
+    {cwd: f.repo, env: environment, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+  assert.match(output, /PASS: complete-diff/);
+  assert.match(output, /PASS: installed-base Node/);
+  assert.match(fs.readFileSync(summary, 'utf8'), /No Gradle, JUnit, coverage, Sonar or merge qualification/);
+  assert.equal(fs.existsSync(path.join(f.repo, 'pr-qualification.json')), false);
+});
+
+test('active draft preview rejection fails closed before work while inactive drafts keep ordinary qualification', async t => {
+  const f = fixture(t); f.write('source.java', 'code\n'); const head = f.commit(), merge = f.merge();
+  const draft = {...live, draft: true, mergeable: null, base: {...live.base, sha: f.base},
+    head: {...live.head, sha: head}, merge_commit_sha: merge};
+  const input = {...timingInput(draft), repo: f.repo};
+  const routed = await q.routeEvent(input, identityApi(draft));
+  assert.equal(routed.preview, false);
+  assert.match(routed.reason, /mergeability unknown/);
+  await assert.rejects(q.readyIdentity(input.event, identityApi(draft), f.repo, merge, true), /withheld before product work/);
+  await q.readyIdentity(input.event, identityApi(draft), f.repo, merge, false);
+  const stale = {...draft, base: {...draft.base, sha: a}};
+  await assert.rejects(q.readyIdentity(input.event, identityApi(stale), f.repo, merge, true));
+});
+
+test('current ready forks and retargets keep real full qualification while stale identity is rejected', async t => {
+  const f = fixture(t); f.write('CONTEXT.md', '# New\n'); const head = f.commit(), merge = f.merge();
+  const current = {...live, base: {...live.base, sha: f.base}, head: {...live.head, sha: head}, merge_commit_sha: merge};
+  for (const patch of [{head: {...current.head, repo: {id: 1, full_name: 'fork/repo'}}},
+    {base: {...current.base, ref: 'release/4.2.x'}}]) {
+    const ready = {...current, ...patch};
+    const input = {...timingInput(ready, 'ready_for_review'), repo: f.repo};
+    await q.readyIdentity(input.event, identityApi(ready), f.repo, merge, true);
+    assert.equal((await q.classify(input, identityApi(ready))).lane, 'full');
+  }
+  const input = {...timingInput(current, 'ready_for_review'), repo: f.repo};
+  await assert.rejects(q.readyIdentity(input.event, identityApi({...current, head: {...current.head, sha: a}}), f.repo, merge, true), /identity changed/);
 });
