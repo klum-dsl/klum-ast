@@ -38,7 +38,7 @@ const ALLOW = /^(?:CONTEXT\.md|docs\/adr\/[^/]+\.md|docs\/implementation\/(?:evi
 const MAX_BYTES = 1048576;
 // Activation requires a separate reviewed change after maintainer trust review and pilot approval.
 // This is read from committed base tooling, never a PR label, repository variable or candidate input.
-const DRAFT_PREVIEW_ENABLED = false;
+const DRAFT_PREVIEW_ENABLED = true;
 const TIMING_ACTIVITIES = ['opened', 'synchronize', 'reopened', 'ready_for_review'];
 function requireEvidence(condition, message) { if (!condition) throw new Error(message); }
 function decode(bytes) { return new TextDecoder('utf-8', {fatal: true}).decode(bytes); }

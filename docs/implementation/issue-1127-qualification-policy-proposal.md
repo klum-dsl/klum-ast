@@ -3,7 +3,8 @@
 Date: 2026-11-28. Governing decision: [ADR 0035](../adr/0035-proportionate-pr-qualification.md), **accepted D1–D6 and O1**.
 Implementation status: **S1 implemented as [manual procedure and Git regression](issue-1127-s1-manual-admission.md); S2–S6 not started.**
 The [D3 draft/ready timing amendment](#draftready-timing-amendment) was accepted 2026-11-30. Its separately assigned
-[bounded implementation](issue-1127-draft-ready-timing.md) leaves draft deferral **inactive**; activation and pilot still require separate approval.
+[operational rollout](issue-1127-draft-ready-timing.md) records the separately accepted trust boundary, installed-base switch
+and pending hosted pilot.
 Related: [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). The original documentation-only delivery recorded the settled
 policy and implementation sequence. S1 adds the linked manual procedure, decision table and Git regression; it changes
 no workflow, settings, protections, CI behavior, precheck, Vortex integration or production code. The filename is retained so existing evidence/handoff locators remain valid.

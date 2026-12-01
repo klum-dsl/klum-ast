@@ -82,8 +82,8 @@ boundary and ask for direction.
 
 ## Draft readiness and qualification
 
-Draft deferral remains inactive. Follow the [D3 operational runbook](../implementation/issue-1127-draft-ready-timing.md)
-for separate activation/pilot approval and genuine current qualification before merge under existing Hive authority.
+Draft preview is advisory. Follow the [D3 operational runbook](../implementation/issue-1127-draft-ready-timing.md):
+verify that promotion requests genuine current qualification, and verify authoritative results before merge under existing Hive authority.
 
 ## Architecture prose qualification authority
 
