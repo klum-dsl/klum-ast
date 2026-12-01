@@ -82,12 +82,8 @@ boundary and ask for direction.
 
 ## Draft readiness and qualification
 
-The [D3 timing implementation](../implementation/issue-1127-draft-ready-timing.md) adds explicit promotion/re-draft
-triggers but leaves draft deferral inactive in committed base tooling. Activation and a natural pilot need separate
-maintainer approval after review of the documented enforcement gaps. Current drafts retain actual full/prose checks.
-After activation, advisory preview or a distinctly named deferred/skipped job supplies no merge proof; each promotion,
-including without a push, requests genuine current full/prose qualification. Preserve all required contexts and verify
-the actual readiness cycle, run/attempt, executed outcomes and exact identities before merge under existing authority.
+Draft deferral remains inactive. Follow the [D3 operational runbook](../implementation/issue-1127-draft-ready-timing.md)
+for separate activation/pilot approval and genuine current qualification before merge under existing Hive authority.
 
 ## Architecture prose qualification authority
 

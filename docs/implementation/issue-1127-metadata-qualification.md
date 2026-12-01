@@ -8,8 +8,8 @@ topology selection, reduced coverage, proof reuse, trusted workflow infrastructu
 
 Keep `pull_request.edited`: it also signals base retargets. Before qualification, a small job checks out the event's
 base SHA and invokes its [event classifier](../../.github/scripts/pr-qualification.cjs). Metadata admission still makes
-no API calls or product tasks; the separate [inactive D3 timing seam](issue-1127-draft-ready-timing.md) can read live
-identity only for nonmetadata events after activation.
+no API calls or product tasks. Nonmetadata draft/readiness handling is described in the
+[D3 runbook](issue-1127-draft-ready-timing.md).
 Only an open, identified same-repository PR with complete revision identities and a nonempty `changes` object containing
 exclusively `title` and/or `body` is metadata-only. Each change must contain exactly `from`, with a String old value,
 valid current text (nullable current body) and different values. Base/head changes, unknown keys, source-update markers, missing identities,
@@ -42,8 +42,7 @@ and the documented residual lack of a Sonar-analysis-to-run join remain unchange
 attempts and no failure override is added. Merge groups retain their existing run-level freshness boundary.
 
 [Job-level concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
-uses distinct preview, ready and metadata namespaces under the [D3 timing implementation](issue-1127-draft-ready-timing.md),
-with PR scoping for meaningful work. Metadata receives a unique run/attempt group as an additional isolation
+keeps metadata separate from meaningful work; the [D3 runbook](issue-1127-draft-ready-timing.md) owns preview/ready scoping. Metadata receives a unique run/attempt group as an additional isolation
 guard even though its qualification job is skipped. Unidentified events, gate infrastructure failures and merge groups
 also receive unique run/attempt groups. There is no workflow-level concurrency and no cross-PR group sharing.
 Push and release workflows and their existing groups are unchanged.

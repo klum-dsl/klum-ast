@@ -319,44 +319,57 @@ class ReleaseCiWorkflowTest extends Specification {
         List steps = preview.steps
 
         expect:
-        triggers.pull_request.types == ['opened', 'synchronize', 'reopened', 'edited', 'ready_for_review', 'converted_to_draft']
+        triggers.pull_request.types == ['opened', 'synchronize', 'reopened', 'edited', 'ready_for_review']
         triggers.merge_group.types == ['checks_requested']
         workflow.permissions == [contents: 'read', actions: 'read', checks: 'write', 'pull-requests': 'read']
         preview.name == 'KlumAST draft preview (advisory)'
         preview.needs == 'event'
         preview.'timeout-minutes' == 3
-        preview.permissions == [contents: 'read', 'pull-requests': 'read']
+        preview.permissions == [contents: 'read']
         preview.concurrency.group.contains('needs.event.outputs.concurrency_group')
         preview.concurrency.group.contains('klum-pr-qualification-preview-run-')
         preview.concurrency.'cancel-in-progress' == false
         steps.take(2).every { it.uses == 'actions/checkout@v7' && it.with.'persist-credentials' == false && it.with.'fetch-depth' == 0 }
         steps[1].with.ref == '${{ github.event.pull_request.base.sha }}'
-        steps.find { it.name == 'Pin live draft identity' }.env == [GH_TOKEN: '${{ github.token }}']
-        steps.find { it.name == 'Confirm live draft identity' }.env == [GH_TOKEN: '${{ github.token }}']
-        !steps.find { it.name == 'Advisory whitespace and base Node checks' }.env
-        steps.findAll { it.env }.size() == 2
-        steps.findAll { it.run }.collect { it.run.tokenize().last() }.takeRight(3) == ['preview-start', 'preview-checks', 'preview-confirm']
+        !steps.any { it.env }
+        steps.find { it.name == 'Advisory whitespace and base Node checks' }.run ==
+                'node "${{ steps.tooling.outputs.script }}" preview'
+        steps.size() == 4
         !preview.toString().contains('secrets.')
         !steps.any { it.uses?.contains('junit') || it.uses?.contains('upload-artifact') || it.run?.contains('./gradlew') }
         !steps.any { it.get('continue-on-error') }
         workflow.jobs.qualification.steps.find { it.name == 'Check live ready identity' }.if ==
                 "github.event_name == 'pull_request' && needs.event.outputs.timing_policy == 'draft-preview-v1'"
         !workflow.jobs.qualification.steps.find { it.name == 'Check live ready identity' }.get('continue-on-error')
+        workflow.jobs.qualification.steps.findIndexOf { it.name == 'Check live ready identity' } <
+                workflow.jobs.qualification.steps.findIndexOf { it.name == 'Build with Gradle' }
     }
 
     @Issue('1127')
-    def 'actual event predicates keep omitted jobs truthfully named: #state metadata #metadata preview #draft'() {
+    def 'actual event predicates keep omitted jobs truthfully named in one expression control'() {
         given:
         Map workflow = readWorkflow('pr-qualification.yml')
         Map qualification = workflow.jobs.qualification
         Map preview = workflow.jobs['draft-preview']
         Map expressions = [qualificationName: qualification.name[3..-3], qualification: qualification.if, preview: preview.if]
-        Map needs = [event: [result: state, outputs: [metadata_only: metadata, draft_preview: draft]]]
-        // Evaluate the actual GitHub &&/|| expressions with matching operand semantics, not Groovy Boolean coercion.
+        List cases = [
+                ['success', 'true', 'false', 'Metadata edit (no qualification)', false, false],
+                ['success', 'false', 'true', 'Draft deferred (no qualification)', false, true],
+                ['success', 'false', 'false', 'PR qualification', true, false],
+                ['success', '', '', 'PR qualification', true, false],
+                ['failure', 'true', 'true', 'PR qualification', true, false],
+                ['skipped', '', '', 'PR qualification', true, false]]
+        List inputs = cases.collect { row ->
+            [event: [result: row[0], outputs: [metadata_only: row[1], draft_preview: row[2]]]]
+        }
+        List expected = cases.collect { row ->
+            [qualificationName: row[3], qualification: row[4], preview: row[5]]
+        }
+        // Evaluate this workflow's actual &&/|| expressions with Node operand semantics in one process.
         Process process = new ProcessBuilder('node', '-e',
-                'const needs=JSON.parse(process.argv[1]),expressions=JSON.parse(process.argv[2]); const always=()=>true;' +
-                'console.log(JSON.stringify(Object.fromEntries(Object.entries(expressions).map(([k,v])=>[k,eval(v)]))))',
-                JsonOutput.toJson(needs), JsonOutput.toJson(expressions)).redirectErrorStream(true).start()
+                'const cases=JSON.parse(process.argv[1]),expressions=JSON.parse(process.argv[2]); const always=()=>true;' +
+                'console.log(JSON.stringify(cases.map(needs=>Object.fromEntries(Object.entries(expressions).map(([k,v])=>[k,eval(v)])))))',
+                JsonOutput.toJson(inputs), JsonOutput.toJson(expressions)).redirectErrorStream(true).start()
 
         when:
         String output = process.inputStream.text
@@ -364,19 +377,7 @@ class ReleaseCiWorkflowTest extends Specification {
 
         then:
         assert exit == 0: output
-        Map actual = new JsonSlurper().parseText(output) as Map
-        actual.qualificationName == expectedName
-        actual.qualification == runFull
-        actual.preview == runPreview
-
-        where:
-        state     | metadata | draft   | expectedName                       | runFull | runPreview
-        'success' | 'true'   | 'false' | 'Metadata edit (no qualification)' | false   | false
-        'success' | 'false'  | 'true'  | 'Draft deferred (no qualification)'| false   | true
-        'success' | 'false'  | 'false' | 'PR qualification'                 | true    | false
-        'success' | ''       | ''      | 'PR qualification'                 | true    | false
-        'failure' | 'true'   | 'true'  | 'PR qualification'                 | true    | false
-        'skipped' | ''       | ''      | 'PR qualification'                 | true    | false
+        new JsonSlurper().parseText(output) == expected
     }
 
     @Issue('1127')

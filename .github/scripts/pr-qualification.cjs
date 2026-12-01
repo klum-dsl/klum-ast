@@ -39,7 +39,7 @@ const MAX_BYTES = 1048576;
 // Activation requires a separate reviewed change after maintainer trust review and pilot approval.
 // This is read from committed base tooling, never a PR label, repository variable or candidate input.
 const DRAFT_PREVIEW_ENABLED = false;
-const TIMING_ACTIVITIES = ['opened', 'synchronize', 'reopened', 'ready_for_review', 'converted_to_draft'];
+const TIMING_ACTIVITIES = ['opened', 'synchronize', 'reopened', 'ready_for_review'];
 function requireEvidence(condition, message) { if (!condition) throw new Error(message); }
 function decode(bytes) { return new TextDecoder('utf-8', {fatal: true}).decode(bytes); }
 function git(repo, ...args) {
@@ -149,7 +149,7 @@ function qualificationEvent({eventName, event, runId, attempt, previewEnabled = 
   const number = event?.pull_request?.number;
   const identifiedPr = eventName === 'pull_request' && repoMatches(event?.repository) &&
     Number.isSafeInteger(number) && number > 0 && event.number === number;
-  const draftRequest = event?.pull_request?.draft === true || event?.action === 'converted_to_draft';
+  const draftRequest = event?.pull_request?.draft === true;
   // Unknown/stale active requests use a per-run ready scope until live identity positively agrees.
   const scope = metadata ? 'metadata' : draftRequest ? 'preview' : 'ready';
   const grouped = identifiedPr && !metadata && (!previewEnabled || draftRequest);
@@ -177,7 +177,7 @@ function timingIdentity(event, identity, draft, runSha) {
 function previewIdentity(event, identity, runSha, toolsSha) {
   timingIdentity(event, identity, true, runSha);
   requireEvidence(TIMING_ACTIVITIES.includes(event.action) && event.action !== 'ready_for_review' &&
-    !event.changes && repoMatches(event.pull_request.head?.repo) && identity.mergeable === true &&
+    !event.changes && repoMatches(event.pull_request.head?.repo) &&
     identity.target === 'master' && identity.sameRepository &&
     toolsSha === identity.base, 'Draft preview not positively admitted');
 }
@@ -187,12 +187,13 @@ async function routeEvent(input, api) {
   try {
     const identity = await readIdentity(input.event, api);
     if (input.event.pull_request?.draft === true) {
+      requireEvidence(identity.mergeable === true, 'Draft mergeability unknown or unavailable');
       previewIdentity(input.event, identity, input.runSha, input.toolsSha);
       result.preview = true;
     } else {
       timingIdentity(input.event, identity, false, input.runSha);
       requireEvidence(TIMING_ACTIVITIES.includes(input.event.action) && !input.event.changes,
-        'Unknown or edited event retains isolated full fallback');
+        'Unknown or edited event retains isolated qualification request');
       result.group = `klum-pr-qualification-ready-pr-${identity.number}`;
     }
   } catch (error) { result.reason = error.message; }
@@ -206,28 +207,29 @@ function checkoutIdentity(repo, identity) {
 }
 async function readyIdentity(event, api, repo, runSha, previewEnabled = DRAFT_PREVIEW_ENABLED) {
   const identity = await readIdentity(event, api);
-  if (previewEnabled) timingIdentity(event, identity, false, runSha);
+  if (previewEnabled) {
+    requireEvidence(event.pull_request?.draft !== true && identity.draft !== true,
+      'Draft preview not admitted; qualification withheld before product work');
+    timingIdentity(event, identity, false, runSha);
+  }
   checkoutIdentity(repo, identity);
   return identity;
 }
-async function previewStart(input, api) {
-  requireEvidence(input.previewEnabled ?? DRAFT_PREVIEW_ENABLED, 'Draft preview inactive');
-  const identity = await readIdentity(input.event, api);
-  previewIdentity(input.event, identity, input.runSha, input.toolsSha);
-  checkoutIdentity(input.repo, identity);
-  return {lane: 'preview', identity, runSha: input.runSha, toolsSha: input.toolsSha,
-    commands: ['complete-diff git diff --check', 'base Node qualification regressions'],
-    omissions: ['Gradle', 'JUnit', 'coverage', 'Sonar', 'merge qualification']};
-}
-function previewChecks(result, repo, toolsDirectory) {
-  requireEvidence(result.lane === 'preview', 'Not preview evidence');
-  checkoutIdentity(repo, result.identity);
-  requireEvidence(decode(git(toolsDirectory, 'rev-parse', 'HEAD')).trim() === result.toolsSha &&
-    result.toolsSha === result.identity.base, 'Preview tooling differs from pinned base');
-  previewWhitespace(repo, result.identity);
+function preview({event, repo, runSha, toolsSha, toolsDirectory, previewEnabled = DRAFT_PREVIEW_ENABLED}) {
+  requireEvidence(previewEnabled, 'Draft preview inactive');
+  // Live positive admission belongs to the event gate. This advisory job checks the admitted event snapshot.
+  const identity = pin(event, event.pull_request);
+  previewIdentity(event, identity, runSha, toolsSha);
+  checkoutIdentity(repo, identity);
+  requireEvidence(decode(git(toolsDirectory, 'rev-parse', 'HEAD')).trim() === toolsSha,
+    'Preview tooling differs from pinned base');
+  console.log('Advisory only: no Gradle, JUnit, coverage, Sonar or merge qualification.');
+  previewWhitespace(repo, identity);
+  console.log('PASS: complete-diff git diff --check');
   execFileSync(process.execPath, ['--test', path.join(toolsDirectory, '.github/scripts/pr-qualification.test.cjs')],
     {cwd: toolsDirectory, stdio: 'inherit', timeout: 90000});
-  result.outcomes = {identity: 'success', whitespace: 'success', baseNodeTests: 'success'};
+  console.log('PASS: installed-base Node qualification regressions');
+  return identity;
 }
 function previewWhitespace(repo, identity) {
   requireEvidence(decode(git(repo, 'rev-parse', '--is-shallow-repository')).trim() === 'false', 'Shallow history');
@@ -235,14 +237,6 @@ function previewWhitespace(repo, identity) {
   requireEvidence(bases.length === 1 && SHA.test(bases[0]), 'No unique merge base');
   // No prose allowlist: check the whole PR delta, including earlier executable commits.
   git(repo, 'diff', '--check', '--no-ext-diff', '--no-textconv', bases[0], identity.head, '--');
-}
-async function previewConfirm(result, event, api, previewEnabled = DRAFT_PREVIEW_ENABLED) {
-  requireEvidence(previewEnabled && result.lane === 'preview', 'Draft preview inactive or unknown');
-  requireEvidence(['identity', 'whitespace', 'baseNodeTests'].every(name => result.outcomes?.[name] === 'success'),
-    'Preview checks missing or unsuccessful');
-  const current = await readIdentity(event, api);
-  previewIdentity(event, current, result.runSha, result.toolsSha);
-  requireEvidence(identitySignature(current) === identitySignature(result.identity), 'Draft identity changed during preview');
 }
 function pin(event, live) {
   const pr = event.pull_request;
@@ -341,7 +335,7 @@ async function confirm(result, event, outcomes, api, previewEnabled = DRAFT_PREV
     requireEvidence(result.eventName === 'merge_group' && event.merge_group?.head_sha === result.runSha, 'Unsupported qualification event');
   }
 }
-module.exports = {DRAFT_PREVIEW_ENABLED, routeEvent, timingIdentity, readyIdentity, previewStart, previewChecks, previewWhitespace, previewConfirm, parseRaw, classifyChanges, classifyGit, metadataOnly, qualificationEvent, pin, readIdentity, classify, selectPrSonar, verifySonar, fullBuildStart, confirm, ALLOW};
+module.exports = {DRAFT_PREVIEW_ENABLED, routeEvent, timingIdentity, readyIdentity, preview, previewWhitespace, parseRaw, classifyChanges, classifyGit, metadataOnly, qualificationEvent, pin, readIdentity, classify, selectPrSonar, verifySonar, fullBuildStart, confirm, ALLOW};
 if (require.main === module) {
   (async () => {
     if (process.argv[2] === 'local') {
@@ -362,27 +356,22 @@ if (require.main === module) {
       fs.appendFileSync(env.GITHUB_STEP_SUMMARY, result.metadata
         ? 'Title/body-only edit: no new qualification. Existing build/JUnit/Sonar results are unchanged.\n'
         : result.preview ? 'Draft preview is advisory only; no merge qualification.\n'
-          : 'Source/base or unproven event: normal qualification required.\n');
+          : result.timingPolicy === 'inactive' ? 'Source/base or unproven event: normal qualification required.\n'
+            : 'Ready qualification requires exact live ready admission. Draft or unknown readiness fails closed before product work.\n');
+      if (result.reason) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `Admission notice: ${result.reason}\n`);
       return;
     }
     const api = (...args) => githubApi(env.GH_TOKEN)(...args);
     if (process.argv[2] === 'ready') {
       await readyIdentity(event, api, '.', env.GITHUB_SHA);
-    } else if (process.argv[2] === 'preview-start') {
-      const result = await previewStart({event, repo: '.', runSha: env.GITHUB_SHA,
-        toolsSha: env.QUALIFICATION_TOOLS_SHA}, api);
-      fs.writeFileSync(path, JSON.stringify(result, null, 2) + '\n');
-    } else if (process.argv[2] === 'preview-checks') {
-      const result = JSON.parse(fs.readFileSync(path));
-      previewChecks(result, '.', env.QUALIFICATION_TOOLS_DIRECTORY);
-      fs.writeFileSync(path, JSON.stringify(result, null, 2) + '\n');
-    } else if (process.argv[2] === 'preview-confirm') {
-      const result = JSON.parse(fs.readFileSync(path));
-      await previewConfirm(result, event, api);
-      result.outcomes.finalIdentity = 'success';
-      fs.writeFileSync(path, JSON.stringify(result, null, 2) + '\n');
+    } else if (process.argv[2] === 'preview') {
+      const identity = preview({event, repo: '.', runSha: env.GITHUB_SHA,
+        toolsSha: env.QUALIFICATION_TOOLS_SHA, toolsDirectory: env.QUALIFICATION_TOOLS_DIRECTORY});
       fs.appendFileSync(env.GITHUB_STEP_SUMMARY, '### KlumAST draft preview (advisory)\n\n' +
-        JSON.stringify(result, null, 2) + '\nNo build, JUnit, coverage, Sonar or merge qualification.\n');
+        `Checkout: ${identity.merge}; head: ${identity.head}; base/tooling: ${identity.base}.\n\n` +
+        'Passed: complete-diff git diff --check; installed-base Node qualification regressions.\n\n' +
+        'No Gradle, JUnit, coverage, Sonar or merge qualification. Live admission was checked by the event gate; ' +
+        'this advisory result describes that event snapshot, not current ready qualification.\n');
     } else if (process.argv[2] === 'classify') {
       const result = await classify({eventName: env.GITHUB_EVENT_NAME, event, repo: '.', runSha: env.GITHUB_SHA}, api);
       fs.writeFileSync(path, JSON.stringify(result, null, 2) + '\n');
@@ -421,5 +410,5 @@ if (require.main === module) {
           '```json\n' + JSON.stringify(measurement, null, 2) + '\n```\n\nProse qualification supplies no build, JUnit, Sonar, generated-site or release proof.\n');
       }
     } else throw new Error('Unknown qualification command');
-  })().catch(error => { console.error(`PR qualification rejected: ${error.message}`); process.exitCode = 1; });
+  })().catch(error => { console.error(`${process.argv[2] === 'preview' ? 'Draft preview failed (advisory only)' : 'PR qualification rejected'}: ${error.message}`); process.exitCode = 1; });
 }

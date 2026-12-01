@@ -2,7 +2,7 @@ name: PR qualification
 
 on:
   pull_request:
-    types: [ opened, synchronize, reopened, edited, ready_for_review, converted_to_draft ]
+    types: [ opened, synchronize, reopened, edited, ready_for_review ]
   merge_group:
     types: [ checks_requested ]
 
@@ -52,7 +52,6 @@ jobs:
     timeout-minutes: 3
     permissions:
       contents: read
-      pull-requests: read
     concurrency:
       group: ${{ needs.event.outputs.concurrency_group || format('klum-pr-qualification-preview-run-{0}-{1}', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
@@ -75,17 +74,9 @@ jobs:
           mv .qualification-base "$RUNNER_TEMP/qualification-base"
           echo "script=$RUNNER_TEMP/qualification-base/.github/scripts/pr-qualification.cjs" >> "$GITHUB_OUTPUT"
           echo "QUALIFICATION_TOOLS_DIRECTORY=$RUNNER_TEMP/qualification-base" >> "$GITHUB_ENV"
-      - name: Pin live draft identity
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node "${{ steps.tooling.outputs.script }}" preview-start
       - name: Advisory whitespace and base Node checks
-        # No token, Gradle, JUnit, coverage or Sonar. Candidate tooling is not tested here.
-        run: node "${{ steps.tooling.outputs.script }}" preview-checks
-      - name: Confirm live draft identity
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node "${{ steps.tooling.outputs.script }}" preview-confirm
+        # Live admission is performed by the event gate. No credentials or persisted preview evidence here.
+        run: node "${{ steps.tooling.outputs.script }}" preview
   qualification:
     needs: event
     # A skipped job reports success. Never emit that under the existing qualification context.

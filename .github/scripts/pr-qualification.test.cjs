@@ -286,7 +286,7 @@ test('queued qualification binds Sonar freshness to the successful current-attem
 test('PR triggering and final validation do not hide retargets or selected work', () => {
   const pr=fs.readFileSync(path.resolve(__dirname,'../workflows/pr-qualification.yml'),'utf8');
   assert.ok(!pr.includes('paths-ignore:')); assert.ok(!pr.includes('branches:')); assert.ok(!pr.includes('pull_request_target:'));
-  assert.match(pr,/types: \[ opened, synchronize, reopened, edited, ready_for_review, converted_to_draft \]/);
+  assert.match(pr,/types: \[ opened, synchronize, reopened, edited, ready_for_review \]/);
   assert.match(pr,/name: Confirm selected validation\n        if: always\(\)/);
 });
 test('shallow history and empty net diffs refuse prose', t => {
@@ -351,11 +351,11 @@ test('inactive timing retains actual qualification; metadata omits without ident
     assert.equal(metadata.metadata, true); assert.equal(metadata.preview, false);
     assert.match(metadata.group, /metadata-run-10-1$/);
   }
-  await assert.rejects(q.previewStart({...timingInput(), previewEnabled: false}, unavailable), /inactive/);
+  assert.throws(() => q.preview({...timingInput(), previewEnabled: false}), /inactive/);
 });
-test('only exact live same-repository drafts enter preview; unknown fork retarget and tooling inputs retain full fallback', async () => {
+test('only exact live same-repository drafts enter preview; unknown fork retarget and tooling inputs decline preview', async () => {
   const input = timingInput(), draft = input.event.pull_request;
-  for (const action of ['opened', 'synchronize', 'reopened', 'converted_to_draft']) {
+  for (const action of ['opened', 'synchronize', 'reopened']) {
     const result = await q.routeEvent({...input, event: {...input.event, action}}, identityApi(draft));
     assert.equal(result.preview, true); assert.match(result.group, /preview-pr-7$/);
   }
@@ -380,7 +380,7 @@ test('preview ready and metadata namespaces isolate pending and redraft arrivals
   assert.match(ready.group, /ready-pr-7$/); assert.equal(ready.preview, false);
   const duplicate = await q.routeEvent({...promotion, runId: 11}, identityApi(live));
   assert.equal(duplicate.group, ready.group); // both run; no success or dedup inferred from grouping
-  for (const input of [draftInput, timingInput(draft, 'converted_to_draft'), {...draftInput, runId: 11}]) {
+  for (const input of [draftInput, timingInput(draft), {...draftInput, runId: 11}]) {
     for (const current of [draft, live]) {
       const preview = await q.routeEvent(input, identityApi(current));
       assert.notEqual(preview.group, ready.group);
@@ -426,29 +426,23 @@ test('promotion without push runs complete positive prose admission or full for 
   f.git('checkout', '-q', 'master'); f.git('reset', '--hard', f.base); f.git('checkout', '-q', 'topic'); merge = f.merge();
   assert.equal((await classifyCurrent()).lane, 'full');
 });
-test('preview binds actual checkout parents tooling and complete diff whitespace without prose selection', async t => {
+test('preview rejects stale checkout and tooling and checks complete diff whitespace', async t => {
   const f = fixture(t); f.write('source.java', 'new code\n'); const head = f.commit(), merge = f.merge();
   const draft = {...live, draft: true, base: {...live.base, sha: f.base}, head: {...live.head, sha: head}, merge_commit_sha: merge};
   const input = {...timingInput(draft), repo: f.repo};
-  const result = await q.previewStart(input, identityApi(draft));
-  q.previewWhitespace(f.repo, result.identity);
-  await assert.rejects(q.previewConfirm(result, input.event, identityApi(draft), true), /checks missing/);
-  result.outcomes = {identity: 'success', whitespace: 'success', baseNodeTests: 'success'};
-  await q.previewConfirm(result, input.event, identityApi(draft), true);
-  await assert.rejects(q.previewStart({...input, toolsSha: a}, identityApi(draft)), /not positively admitted/);
-  await assert.rejects(q.previewStart({...input, runSha: a}, identityApi(draft)), /identity differs/);
-  await assert.rejects(q.readyIdentity(input.event, identityApi(draft), f.repo, merge, true), /readiness/);
-  for (const patch of [{draft: false}, {draft: undefined}, {base: {...draft.base, sha: a}}]) {
-    await assert.rejects(q.previewConfirm(result, input.event, identityApi({...draft, ...patch}), true));
-  }
+  q.previewWhitespace(f.repo, {base: f.base, head});
+  assert.throws(() => q.preview({...input, toolsSha: a}), /not positively admitted/);
+  assert.throws(() => q.preview({...input, runSha: a}), /identity differs/);
+  assert.throws(() => q.preview({...input, toolsDirectory: f.repo}), /tooling differs/);
+  await assert.rejects(q.readyIdentity(input.event, identityApi(draft), f.repo, merge, true), /withheld before product/);
   f.git('checkout', '-q', 'topic');
-  await assert.rejects(q.previewStart(input, identityApi(draft)), /Actual checkout/);
+  assert.throws(() => q.preview(input), /Actual checkout/);
   f.write('source.java', 'trailing whitespace \n'); f.commit();
   f.write('CONTEXT.md', '# Last prose\n'); const badHead = f.commit();
-  assert.throws(() => q.previewWhitespace(f.repo, {...result.identity, head: badHead}), /Git failed/);
+  assert.throws(() => q.previewWhitespace(f.repo, {base: f.base, head: badHead}), /Git failed/);
 });
 
-test('preview CLI runs installed base Node checks without a read token and records only completed outcomes', t => {
+test('preview CLI uses base checks without credentials or persisted evidence', t => {
   const f = fixture(t);
   f.git('checkout', '-q', 'master');
   f.write('.github/scripts/pr-qualification.test.cjs',
@@ -461,15 +455,49 @@ test('preview CLI runs installed base Node checks without a read token and recor
   const tools = path.join(f.repo, 'base-tools');
   f.git('clone', '-q', '--no-hardlinks', f.repo, tools);
   execFileSync('git', ['-C', tools, 'checkout', '-q', '--detach', base]);
-  const manifest = path.join(f.repo, 'preview.json'), payload = path.join(f.repo, 'event.json');
-  const identity = {...q.pin(event, live), base, head, merge};
-  fs.writeFileSync(manifest, JSON.stringify({lane: 'preview', identity, runSha: merge, toolsSha: base}));
-  fs.writeFileSync(payload, JSON.stringify(event));
-  const environment = {...process.env, GITHUB_EVENT_PATH: payload, QUALIFICATION_RESULT: manifest,
-    QUALIFICATION_TOOLS_DIRECTORY: tools};
+  const payload = path.join(f.repo, 'event.json'), summary = path.join(f.repo, 'summary');
+  const draft = {...live, draft: true, mergeable: null, base: {...live.base, sha: base}, head: {...live.head, sha: head}, merge_commit_sha: merge};
+  fs.writeFileSync(payload, JSON.stringify({...event, action: 'synchronize', pull_request: draft}));
+  const environment = {...process.env, GITHUB_EVENT_PATH: payload, GITHUB_SHA: merge, GITHUB_STEP_SUMMARY: summary,
+    QUALIFICATION_TOOLS_SHA: base, QUALIFICATION_TOOLS_DIRECTORY: tools};
   for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'SONAR_TOKEN']) delete environment[name];
-  execFileSync(process.execPath, [path.join(__dirname, 'pr-qualification.cjs'), 'preview-checks'],
-    {cwd: f.repo, env: environment, stdio: ['ignore', 'pipe', 'pipe']});
-  assert.deepEqual(JSON.parse(fs.readFileSync(manifest)).outcomes,
-    {identity: 'success', whitespace: 'success', baseNodeTests: 'success'});
+  // Exercise an activated installed command without activating this checkout.
+  const script = path.join(f.repo, 'preview.cjs');
+  fs.writeFileSync(script, fs.readFileSync(path.join(__dirname, 'pr-qualification.cjs'), 'utf8')
+    .replace('const DRAFT_PREVIEW_ENABLED = false;', 'const DRAFT_PREVIEW_ENABLED = true;'));
+  fs.copyFileSync(path.join(__dirname, 'verify-release-ci.cjs'), path.join(f.repo, 'verify-release-ci.cjs'));
+  const output = execFileSync(process.execPath, [script, 'preview'],
+    {cwd: f.repo, env: environment, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+  assert.match(output, /PASS: complete-diff/);
+  assert.match(output, /PASS: installed-base Node/);
+  assert.match(fs.readFileSync(summary, 'utf8'), /No Gradle, JUnit, coverage, Sonar or merge qualification/);
+  assert.equal(fs.existsSync(path.join(f.repo, 'pr-qualification.json')), false);
+});
+
+test('active draft preview rejection fails closed before work while inactive drafts keep ordinary qualification', async t => {
+  const f = fixture(t); f.write('source.java', 'code\n'); const head = f.commit(), merge = f.merge();
+  const draft = {...live, draft: true, mergeable: null, base: {...live.base, sha: f.base},
+    head: {...live.head, sha: head}, merge_commit_sha: merge};
+  const input = {...timingInput(draft), repo: f.repo};
+  const routed = await q.routeEvent(input, identityApi(draft));
+  assert.equal(routed.preview, false);
+  assert.match(routed.reason, /mergeability unknown/);
+  await assert.rejects(q.readyIdentity(input.event, identityApi(draft), f.repo, merge, true), /withheld before product work/);
+  await q.readyIdentity(input.event, identityApi(draft), f.repo, merge, false);
+  const stale = {...draft, base: {...draft.base, sha: a}};
+  await assert.rejects(q.readyIdentity(input.event, identityApi(stale), f.repo, merge, true));
+});
+
+test('current ready forks and retargets keep real full qualification while stale identity is rejected', async t => {
+  const f = fixture(t); f.write('CONTEXT.md', '# New\n'); const head = f.commit(), merge = f.merge();
+  const current = {...live, base: {...live.base, sha: f.base}, head: {...live.head, sha: head}, merge_commit_sha: merge};
+  for (const patch of [{head: {...current.head, repo: {id: 1, full_name: 'fork/repo'}}},
+    {base: {...current.base, ref: 'release/4.2.x'}}]) {
+    const ready = {...current, ...patch};
+    const input = {...timingInput(ready, 'ready_for_review'), repo: f.repo};
+    await q.readyIdentity(input.event, identityApi(ready), f.repo, merge, true);
+    assert.equal((await q.classify(input, identityApi(ready))).lane, 'full');
+  }
+  const input = {...timingInput(current, 'ready_for_review'), repo: f.repo};
+  await assert.rejects(q.readyIdentity(input.event, identityApi({...current, head: {...current.head, sha: a}}), f.repo, merge, true), /identity changed/);
 });
