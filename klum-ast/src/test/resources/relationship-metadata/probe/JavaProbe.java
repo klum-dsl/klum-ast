@@ -26,6 +26,7 @@ import fixture.annotation.Binding;
 import com.blackbuild.klum.ast.Validate;
 import com.blackbuild.klum.ast.runtime.KlumSchemaSupport;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult;
+import java.lang.annotation.Annotation;
 import java.util.Optional;
 import java.util.Set;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue;
@@ -94,14 +95,40 @@ public final class JavaProbe {
         require(support.getValidation().verify().get(0) == result, "Stored verification identity");
         KlumValidationResult legacy = new KlumValidationResult("external");
         require(legacy.getModelType().isEmpty() && legacy.getOwningRelationship().isEmpty(), "Legacy context absence");
-        KlumValidationOrigin bean = KlumValidationOrigin.beanConstraint(Binding.class, "actual", "default");
-        require(bean.getKind() == KlumValidationOrigin.Kind.BEAN_CONSTRAINT, "Java Bean category");
-        require(bean.getBeanConstraintType().orElseThrow() == Binding.class, "Java Bean Class identity");
-        require(bean.getViolationMessageTemplate().orElseThrow().equals("actual"), "Java actual template");
-        require(bean.getDescriptorMessageTemplate().orElseThrow().equals("default"), "Java descriptor template");
-        require(bean.getDeclaringClass().isEmpty() && bean.getMemberName().isEmpty(), "Java unknown declaration");
         require(origin.getBeanConstraintType().isEmpty(), "Java non-Bean absence");
         return relationship;
+    }
+
+    public static KlumValidationIssue importedCron(KlumValidationResult result, Class<?> modelClass,
+                                                  Class<?> owningSchema, Class<?> fieldSchema,
+                                                  Class<? extends Annotation> constraintType) {
+        require(result.getModelType().orElseThrow() == modelClass, "Captured Model Class identity");
+        KlumSchemaRelationship incoming = result.getOwningRelationship().orElseThrow();
+        require(incoming.getDeclaringClass() == owningSchema && incoming.getName().equals("child"),
+                "Captured immediate owning declaration");
+
+        KlumValidationIssue finding = result.getIssues().stream()
+                .filter(issue -> issue.getOrigins().stream()
+                        .anyMatch(origin -> origin.getKind() == KlumValidationOrigin.Kind.BEAN_CONSTRAINT))
+                .findFirst().orElseThrow();
+        Set<KlumValidationOrigin> origins = finding.getOrigins();
+        KlumValidationOrigin field = origins.stream().filter(origin -> origin.getKind() == KlumValidationOrigin.Kind.FIELD)
+                .findFirst().orElseThrow();
+        KlumValidationOrigin bean = origins.stream().filter(origin -> origin.getKind() == KlumValidationOrigin.Kind.BEAN_CONSTRAINT)
+                .findFirst().orElseThrow();
+        require(field.getDeclaringClass().orElseThrow() == fieldSchema && field.getMemberName().orElseThrow().equals("cron"),
+                "Inherited field declaration");
+        require(bean.getBeanConstraintType().orElseThrow() == constraintType, "Provider constraint Class identity");
+        require(bean.getViolationMessageTemplate().orElseThrow().equals("Field '{requiredField}' must be set"), "Actual template");
+        require(bean.getDescriptorMessageTemplate().orElseThrow().equals("Schedule required"), "Descriptor template");
+        require(bean.getDeclaringClass().isEmpty() && bean.getMemberName().isEmpty(), "Provider declaration unavailable");
+        require(origins.size() == 3 && origins.contains(KlumValidationOrigin.unavailable()), "Comparator-equivalent contributors");
+
+        String diagnostic = incoming.getDeclaringClass().getSimpleName() + "#" + incoming.getName()
+                + " → " + field.getDeclaringClass().orElseThrow().getSimpleName() + "#" + field.getMemberName().orElseThrow()
+                + " (@" + bean.getBeanConstraintType().orElseThrow().getSimpleName() + ")";
+        require(diagnostic.equals("RootBase#child → ChildBase#cron (@CronRequired)"), "Bounded declaration diagnostic");
+        return finding;
     }
 
     public static void expired() {

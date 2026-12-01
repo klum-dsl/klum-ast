@@ -312,7 +312,8 @@ unmodifiable live view: replace direct collection insertion with `addIssue()`, a
 consumers. Do not share issue instances between results; combined origins belong to one result. See
 [stored issue origins](Validation.md#stored-issue-origins). The optional Bean adapter now records `BEAN_CONSTRAINT`
 with annotation Class, actual violation template and descriptor default template; these facts do not establish a declaring
-Schema member or unique constraint occurrence. See [stored Bean constraint facts](Validation.md#stored-bean-constraint-facts).
+Schema member or unique constraint occurrence. See [stored Bean constraint facts](Validation.md#stored-bean-constraint-facts)
+and the [captured result example](Validation.md#reading-a-captured-validation-result) for clients replacing text-based attribution.
 
 ## External lifecycle type participants
 

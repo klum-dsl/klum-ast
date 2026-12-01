@@ -23,7 +23,11 @@
  */
 package fixture.consumer;
 import fixture.annotation.Binding;
+import fixture.base.ChildBase;
 import fixture.base.RootBase;
+import fixture.leaf.CronRequired;
+import fixture.leaf.CronRequiredValidator;
+import fixture.leaf.ImportValidator;
 import fixture.leaf.Child;
 import fixture.leaf.Child_DSL;
 import fixture.leaf.Root;
@@ -31,13 +35,29 @@ import fixture.leaf.Root_DSL;
 import fixture.probe.JavaProbe;
 import fixture.probe.StaticReader;
 import fixture.probe.DynamicReader;
+import com.blackbuild.klum.ast.Validate;
 import com.blackbuild.klum.ast.runtime.KlumBuilder;
 import com.blackbuild.klum.ast.runtime.KlumBuilderSupport;
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationException;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult;
 import groovy.lang.Closure;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.metadata.ConstraintDescriptor;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 
 public class Main {
@@ -85,9 +105,89 @@ public class Main {
                 JavaProbe.require(Arrays.stream(method.getGenericParameterTypes()).noneMatch(type -> type.getTypeName().contains(".internal.")), "Internal public parameter type");
             }
         }
+        qualifyCapturedValidation();
         JavaProbe.expired();
         System.out.println("metadata-consumers=true");
     }
+    private static void qualifyCapturedValidation() throws Exception {
+        Child child = StaticWriter.importedChild();
+        var validation = KlumObjectSupport.of(child).getValidation();
+        KlumValidationResult stored = validation.getResult();
+        KlumValidationResult result = capture(stored);
+        JavaProbe.require(result == stored, "Exception retains the stored result");
+        KlumValidationIssue cron = readCaptured(result);
+        StaticReader.captured(result, Child.class, RootBase.class, CronRequired.class);
+        DynamicReader.captured(result, Child.class, RootBase.class, CronRequired.class);
+        KlumValidationIssue unavailable = checkControls(result);
+        Exception cause = unavailable.getException();
+        JavaProbe.require(capture(validation.getResult()) == result && readCaptured(result) == cron
+                && checkControls(result) == unavailable && unavailable.getException() == cause, "Repeated reads preserve identity");
+
+        Object[] restored = roundTrip(new Object[] {child, result, cron, unavailable});
+        KlumValidationResult restoredResult = (KlumValidationResult) restored[1];
+        JavaProbe.require(KlumObjectSupport.of((Child) restored[0]).getValidation().getResult() == restoredResult,
+                "Restored Model still owns the stored result");
+        JavaProbe.require(readCaptured(restoredResult) == restored[2] && checkControls(restoredResult) == restored[3],
+                "Restored result retains its issues and contributes the same facts");
+        JavaProbe.require(CronRequiredValidator.getRejected() == 1 && ImportValidator.getRuns() == 1,
+                "Reading, verifying and restoring never rerun validation");
+    }
+
+    private static KlumValidationResult capture(KlumValidationResult result) {
+        try {
+            result.throwOn(Validate.Level.WARNING);
+            throw new AssertionError("Expected a completed validation failure");
+        } catch (KlumValidationException failure) {
+            JavaProbe.require(failure.getValidationResults().size() == 1, "Expected one captured result");
+            return failure.getValidationResults().get(0);
+        }
+    }
+
+    private static KlumValidationIssue readCaptured(KlumValidationResult result) {
+        return JavaProbe.importedCron(result, Child.class, RootBase.class, ChildBase.class, CronRequired.class);
+    }
+
+    private static KlumValidationIssue checkControls(KlumValidationResult result) {
+        List<KlumValidationIssue> issues = List.copyOf(result.getIssues());
+        // The core, Bean and legacy contributors produce one warning; the lower-level SPI issue is suppressed.
+        JavaProbe.require(issues.size() == 4 && result.getMaxLevel() == Validate.Level.WARNING
+                && issues.stream().allMatch(issue -> issue.getLevel() == Validate.Level.WARNING), "Legacy count and severity");
+        List<KlumValidationIssue> cronIssues = issues.stream().filter(issue -> issue.getMember().equals("cron")).toList();
+        JavaProbe.require(cronIssues.stream().map(KlumValidationIssue::getMessage).toList().equals(
+                List.of("Field 'cron' must be set", "Importer check failed", "Review the import settings")), "Legacy comparator order");
+        KlumValidationIssue unavailable = cronIssues.get(1);
+        JavaProbe.require(unavailable.getOrigins().equals(Set.of(KlumValidationOrigin.unavailable())), "Legacy provenance unavailable");
+        JavaProbe.require(unavailable.getException() instanceof IllegalStateException
+                && unavailable.getException().getMessage().equals("Missing import settings"), "Stored producer exception");
+        KlumValidationIssue explicit = cronIssues.get(2);
+        JavaProbe.require(explicit.getOrigins().equals(Set.of(KlumValidationOrigin.explicitReport(KlumValidationOrigin.ReportTarget.CURRENT))),
+                "Explicit report at a declared field stays explicit");
+        return unavailable;
+    }
+
+    private static Object[] roundTrip(Object[] values) throws IOException, ClassNotFoundException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream stream = new ObjectOutputStream(bytes) {
+            { enableReplaceObject(true); }
+
+            @Override
+            protected Object replaceObject(Object value) throws IOException {
+                if (value instanceof KlumBuilder<?> || value instanceof Annotation
+                        || value instanceof ConstraintValidator<?, ?> || value instanceof ConstraintViolation<?>
+                        || value instanceof ConstraintDescriptor<?>
+                        || (value != null && value.getClass().getName().startsWith("org.hibernate.validator."))) {
+                    throw new InvalidObjectException("Builder, annotation instance or live provider entered the object stream");
+                }
+                return value;
+            }
+        }) {
+            stream.writeObject(values);
+        }
+        try (ObjectInputStream stream = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            return (Object[]) stream.readObject();
+        }
+    }
+
     private static void typedBuilder(Child_DSL.Builder<Child> builder) {
         KlumBuilder<Child> marker = builder;
         KlumBuilderSupport<Child> support = KlumBuilderSupport.of(marker);

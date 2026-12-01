@@ -324,7 +324,8 @@ including early Builder findings. Missing incoming metadata means unknown. See [
 for absence, copy/LINK and same-version persistence boundaries. Each issue's `getOrigins()` separately identifies its
 producer-known field, relationship constraint, discovered method rule, explicit report or Bean constraint facts, with honest unavailable
 contributors. See [stored issue origins](Validation.md#stored-issue-origins). Issue and origin collections are read-only;
-contribute findings through `result.addIssue(issue)` using a fresh issue instance per result.
+contribute findings through `result.addIssue(issue)` using a fresh issue instance per result. For a CLI reading an
+exception after capture, see [Reading a captured validation result](Validation.md#reading-a-captured-validation-result).
 
 The facade may also start at a subtree:
 
