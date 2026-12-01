@@ -39,7 +39,7 @@ public final class KlumValidationOrigin implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The producing rule category, independent of the issue's free-form member text. */
-    public enum Kind { FIELD, RELATIONSHIP_CONSTRAINT, METHOD_RULE, EXPLICIT_REPORT, UNAVAILABLE }
+    public enum Kind { FIELD, RELATIONSHIP_CONSTRAINT, METHOD_RULE, EXPLICIT_REPORT, UNAVAILABLE, BEAN_CONSTRAINT }
 
     /** How an explicit reporter selected its target; EXPLICIT need not differ from the current object. */
     public enum ReportTarget { CURRENT, EXPLICIT }
@@ -52,6 +52,9 @@ public final class KlumValidationOrigin implements Serializable {
     private final String memberName;
     private final Class<? extends Annotation> relationshipConstraintType;
     private final ReportTarget reportTarget;
+    private final Class<? extends Annotation> beanConstraintType;
+    private final String violationMessageTemplate;
+    private final String descriptorMessageTemplate;
 
     private KlumValidationOrigin(Kind kind, Class<?> declaringClass, String memberName,
                                  Class<? extends Annotation> relationshipConstraintType, ReportTarget reportTarget) {
@@ -60,6 +63,21 @@ public final class KlumValidationOrigin implements Serializable {
         this.memberName = memberName;
         this.relationshipConstraintType = relationshipConstraintType;
         this.reportTarget = reportTarget;
+        this.beanConstraintType = null;
+        this.violationMessageTemplate = null;
+        this.descriptorMessageTemplate = null;
+    }
+
+    private KlumValidationOrigin(Class<? extends Annotation> constraintType, String violationMessageTemplate,
+                                 String descriptorMessageTemplate) {
+        this.kind = Kind.BEAN_CONSTRAINT;
+        this.declaringClass = null;
+        this.memberName = null;
+        this.relationshipConstraintType = null;
+        this.reportTarget = null;
+        this.beanConstraintType = Objects.requireNonNull(constraintType, "constraintType");
+        this.violationMessageTemplate = Objects.requireNonNull(violationMessageTemplate, "violationMessageTemplate");
+        this.descriptorMessageTemplate = Objects.requireNonNull(descriptorMessageTemplate, "descriptorMessageTemplate");
     }
 
     /** Snapshots the actual Schema field known by a field-validation producer. */
@@ -92,6 +110,17 @@ public final class KlumValidationOrigin implements Serializable {
         return new KlumValidationOrigin(Kind.EXPLICIT_REPORT, null, null, null, Objects.requireNonNull(target, "target"));
     }
 
+    /**
+     * Snapshots provider-known Bean constraint facts without retaining Jakarta/provider objects.
+     * The actual violation template may differ from the descriptor default. No declaring member or unique
+     * constraint occurrence is claimed. All three facts must be supplied by the producer.
+     */
+    public static KlumValidationOrigin beanConstraint(Class<? extends Annotation> constraintType,
+                                                      String violationMessageTemplate,
+                                                      String descriptorMessageTemplate) {
+        return new KlumValidationOrigin(constraintType, violationMessageTemplate, descriptorMessageTemplate);
+    }
+
     /** A contributor whose producer supplied no attributable origin, including legacy constructor use. */
     public static KlumValidationOrigin unavailable() {
         return UNAVAILABLE;
@@ -102,7 +131,10 @@ public final class KlumValidationOrigin implements Serializable {
         return kind;
     }
 
-    /** Returns the actual declaring Schema or rule Class; empty for explicit and unavailable origins. */
+    /**
+     * Returns the actual declaring Schema or rule Class; empty when no declaration is known,
+     * including Bean, explicit and unavailable origins.
+     */
     public Optional<Class<?>> getDeclaringClass() {
         return Optional.ofNullable(declaringClass);
     }
@@ -122,17 +154,36 @@ public final class KlumValidationOrigin implements Serializable {
         return Optional.ofNullable(reportTarget);
     }
 
+    /** Returns the provider-known constraint annotation Class, only for a Bean constraint origin. */
+    public Optional<Class<? extends Annotation>> getBeanConstraintType() {
+        return Optional.ofNullable(beanConstraintType);
+    }
+
+    /** Returns the actual, uninterpolated violation message template, only for a Bean constraint origin. */
+    public Optional<String> getViolationMessageTemplate() {
+        return Optional.ofNullable(violationMessageTemplate);
+    }
+
+    /** Returns the constraint descriptor's default message template, only for a Bean constraint origin. */
+    public Optional<String> getDescriptorMessageTemplate() {
+        return Optional.ofNullable(descriptorMessageTemplate);
+    }
+
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof KlumValidationOrigin that)) return false;
         return kind == that.kind && Objects.equals(declaringClass, that.declaringClass)
                 && Objects.equals(memberName, that.memberName)
                 && Objects.equals(relationshipConstraintType, that.relationshipConstraintType)
-                && reportTarget == that.reportTarget;
+                && reportTarget == that.reportTarget
+                && Objects.equals(beanConstraintType, that.beanConstraintType)
+                && Objects.equals(violationMessageTemplate, that.violationMessageTemplate)
+                && Objects.equals(descriptorMessageTemplate, that.descriptorMessageTemplate);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(kind, declaringClass, memberName, relationshipConstraintType, reportTarget);
+        return Objects.hash(kind, declaringClass, memberName, relationshipConstraintType, reportTarget,
+                beanConstraintType, violationMessageTemplate, descriptorMessageTemplate);
     }
 }

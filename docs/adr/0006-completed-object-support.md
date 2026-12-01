@@ -12,7 +12,10 @@ closure are implemented. See the [implementation plan](../implementation/adr-000
 The #1151 stored-validation metadata extension below has an accepted semantic contract. V1 implements stored result
 context through `KlumValidationResult.getModelType()` and `getOwningRelationship()`. V2 implements distinct core origins
 through `KlumValidationIssue.getOrigins()` with read-only collections and documented single-result issue ownership.
-Bean facts remain unimplemented, with their exact public names and producer APIs still proposals. See the [#1151 slice plan](../implementation/issue-1151-validation-metadata.md).
+V3 implements provider-known Bean facts on the existing immutable origin through `Kind.BEAN_CONSTRAINT`,
+`beanConstraint(Class<? extends Annotation>, String, String)` and Optional readers `getBeanConstraintType()`,
+`getViolationMessageTemplate()` and `getDescriptorMessageTemplate()`. Declaring member/occurrence remain unknown;
+the adapter captures only Class/String values in its existing mapping pass. See the [#1151 slice plan](../implementation/issue-1151-validation-metadata.md).
 
 Parent decision: [ADR 0003 — Builder-first materialization of DSL Objects](0003-builder-first-materialization.md)
 

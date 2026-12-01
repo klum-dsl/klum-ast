@@ -94,6 +94,13 @@ public final class JavaProbe {
         require(support.getValidation().verify().get(0) == result, "Stored verification identity");
         KlumValidationResult legacy = new KlumValidationResult("external");
         require(legacy.getModelType().isEmpty() && legacy.getOwningRelationship().isEmpty(), "Legacy context absence");
+        KlumValidationOrigin bean = KlumValidationOrigin.beanConstraint(Binding.class, "actual", "default");
+        require(bean.getKind() == KlumValidationOrigin.Kind.BEAN_CONSTRAINT, "Java Bean category");
+        require(bean.getBeanConstraintType().orElseThrow() == Binding.class, "Java Bean Class identity");
+        require(bean.getViolationMessageTemplate().orElseThrow().equals("actual"), "Java actual template");
+        require(bean.getDescriptorMessageTemplate().orElseThrow().equals("default"), "Java descriptor template");
+        require(bean.getDeclaringClass().isEmpty() && bean.getMemberName().isEmpty(), "Java unknown declaration");
+        require(origin.getBeanConstraintType().isEmpty(), "Java non-Bean absence");
         return relationship;
     }
 

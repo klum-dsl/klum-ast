@@ -29,6 +29,10 @@ import com.blackbuild.klum.ast.runtime.internal.AbstractRuntimeTest
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult
 import com.blackbuild.klum.ast.runtime.internal.validation.SingleObjectValidationHandler
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
+import com.blackbuild.klum.ast.validation.bean.internal.JSR380Validator
+import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.DecimalMin
 import spock.lang.Issue
 
 @Issue("258")
@@ -160,6 +164,105 @@ import jakarta.validation.constraints.Min
         result.has(Validate.Level.WARNING)
         result.issues.size() == 1
         result.issues.first().member == "value"
+    }
+
+    @Issue('1151')
+    def 'provider facts distinguish inherited and repeated constraints while retaining comparator collisions'() {
+        given:
+        createClass('''
+            package pk
+            import jakarta.validation.constraints.Min
+            import jakarta.validation.constraints.DecimalMin
+            import com.blackbuild.klum.ast.validation.bean.Level
+
+            class Parent extends TestObject {
+                @Min(value = 20L, message = 'minimum {value}', payload = Level.WARNING)
+                int inherited
+            }
+            @DSL class Foo extends Parent {
+                @Min.List([
+                    @Min(value = 10L, message = 'too small'),
+                    @Min(value = 20L, message = 'too small')
+                ])
+                @DecimalMin(value = '30', message = 'too small')
+                int value
+            }
+        ''')
+        createInstanceOf('pk.Foo')
+        def result = new KlumValidationResult('source')
+
+        when:
+        new JSR380Validator().validateInstance(instance, result)
+        def inherited = result.issues.find { it.member == 'inherited' }
+        def multiple = result.issues.find { it.member == 'value' }
+
+        then:
+        result.issues.size() == 2
+        inherited.level == Validate.Level.WARNING
+        inherited.message == 'minimum 20'
+        inherited.origins == [KlumValidationOrigin.beanConstraint(Min, 'minimum {value}', 'minimum {value}')] as Set
+        multiple.level == Validate.Level.ERROR
+        multiple.message == 'too small'
+        multiple.exception == null
+        multiple.origins == [KlumValidationOrigin.beanConstraint(Min, 'too small', 'too small'),
+                             KlumValidationOrigin.beanConstraint(DecimalMin, 'too small', 'too small')] as Set
+        result.issues.every { issue -> issue.origins.every { origin ->
+            origin.kind == KlumValidationOrigin.Kind.BEAN_CONSTRAINT &&
+                    origin.declaringClass.empty && origin.memberName.empty &&
+                    origin.reportTarget.empty && origin.relationshipConstraintType.empty
+        } }
+    }
+
+    @Issue('1151')
+    def 'class and cascaded container constraints retain provider facts without moving result ownership'() {
+        given:
+        createClass('''
+            package pk
+            import jakarta.validation.*
+            import jakarta.validation.constraints.Min
+            import java.lang.annotation.*
+
+            @Constraint(validatedBy = RejectValidator)
+            @Retention(RetentionPolicy.RUNTIME)
+            @Target([ElementType.TYPE])
+            @interface Reject {
+                String message() default 'descriptor default'
+                Class<?>[] groups() default []
+                Class<? extends Payload>[] payload() default []
+            }
+            class RejectValidator implements ConstraintValidator<Reject, Object> {
+                boolean isValid(Object value, ConstraintValidatorContext context) {
+                    context.disableDefaultConstraintViolation()
+                    context.buildConstraintViolationWithTemplate('actual violation').addConstraintViolation()
+                    false
+                }
+            }
+            class Child {
+                @Min(5L) int slots
+            }
+            @Reject
+            @DSL class Foo extends TestObject {
+                @Valid List<Child> children = [new Child()]
+            }
+        ''')
+        createInstanceOf('pk.Foo')
+        def result = new KlumValidationResult('source')
+
+        when:
+        new JSR380Validator().validateInstance(instance, result)
+        def classIssue = result.issues.find { it.member == '' }
+        def cascade = result.issues.find { it.member == 'children[0].slots' }
+
+        then:
+        result.issues.size() == 2
+        result.modelType.empty // A legacy result is not reassigned to the cascaded leaf.
+        result.breadcrumbPath == 'source'
+        classIssue.message == 'actual violation'
+        classIssue.origins == [KlumValidationOrigin.beanConstraint(getClass('pk.Reject'),
+                'actual violation', 'descriptor default')] as Set
+        cascade.origins == [KlumValidationOrigin.beanConstraint(Min,
+                '{jakarta.validation.constraints.Min.message}', '{jakarta.validation.constraints.Min.message}')] as Set
+        result.issues.every { it.breadcrumbPath == 'source' && it.exception == null }
     }
 
     private static void validateX(Object instance) {

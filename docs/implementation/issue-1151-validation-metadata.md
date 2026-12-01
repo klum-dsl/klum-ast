@@ -1,6 +1,6 @@
 # #1151 implementation plan: stored validation metadata
 
-Status: **V1 result context and V2 core origins implemented following separate maintainer approval; V3–V4 remain future slices**.
+Status: **V1 result context, V2 core origins and V3 provider-known Bean facts implemented locally following separate maintainer approval; V4 remains a future slice**.
 V1 exposes `KlumValidationResult.getModelType(): Optional<Class<?>>` and
 `getOwningRelationship(): Optional<KlumSchemaRelationship>`. Lifecycle capture uses an internal result subtype, retaining
 only serializable Model Class and declaration facts; the relationship read view is resolved on demand.
@@ -10,7 +10,12 @@ Typed field/method factories snapshot declaration facts without retaining reflec
 contributes `UNAVAILABLE`. Comparator-equivalent acceptance merges distinct values into the first representative;
 `getIssues()` and `getOrigins()` are unmodifiable live views. Each issue belongs to one result by Javadoc contract.
 These two deliberate legacy-use restrictions were approved on 2026-11-30; see the ADR insertion refinement.
-Remaining V3/V4 names, producer seams and encoding choices below remain proposals; this document does not authorize later implementation. The [ADR 0006 extension](../adr/0006-completed-object-support.md#stored-validation-metadata-extension--1151)
+V3 adds `Kind.BEAN_CONSTRAINT` and `beanConstraint(Class<? extends Annotation>, String, String)` on the existing
+immutable origin, with Optional `getBeanConstraintType()`, `getViolationMessageTemplate()` and
+`getDescriptorMessageTemplate()` readers. All three provider facts are required by the factory; non-Bean origins expose
+empty readers. It stores only Class/String values and reuses V2 aggregation. Declaring Class/member remain absent.
+V3 captures facts in the existing adapter mapping pass; no second validation or result-owner change occurs.
+V4 names, producer seams and encoding choices below remain proposals; this document does not authorize later implementation. The [ADR 0006 extension](../adr/0006-completed-object-support.md#stored-validation-metadata-extension--1151)
 is the decision source. Related [#1151](https://github.com/klum-dsl/klum-ast/issues/1151); future delivery uses `Related #1151`,
 without automatic closure. There is no 4.3 release commitment.
 
@@ -55,12 +60,12 @@ inherited field `WorkerBase#orphanCleanupCron`. Those are independently known fa
 The consumer can label this immediate context without reading a Model value or parsing any message. Missing incoming
 metadata remains unknown. Explicit reports with member `orphanCleanupCron` must still be labelled explicit reports.
 
-For Bean facts, propose a JDK-only snapshot of constraint annotation type and separately named violation and descriptor
+For Bean facts, V3 uses a JDK-only snapshot of constraint annotation type and separately named violation and descriptor
 message templates. Jakarta Validation 3.0.2 provides both; custom violation templates may differ from descriptor defaults.
 Its standard descriptor supplies no universal Java declaring-member handle. Keep declaration absent when unavailable,
 including ambiguous inherited/getter/composed/repeated cases. Do not retain a live descriptor/violation, annotation proxy,
 invalid value, root/leaf object, arbitrary attributes or provider-specific unwrapping handle. Do not synthesize exceptions.
-The approved contract does not freeze this snapshot's exact fields or public names.
+The concrete factory and reader names are listed above.
 
 Before the first implementation slice, review the exact reader signatures and additive producer factory/overload against
 Java/static Groovy consumers. Preserve old constructors and the `InstanceValidator` SPI without new abstract methods.
@@ -108,8 +113,16 @@ known-plus-unknown contributions exercise the reviewed encoding; order, first is
 
 ### V3 — Provider-known Bean constraint facts
 
-Capture the reviewed snapshot in the optional adapter's existing mapping pass. Commit adapter capture and focused tests
-together; preserve payload severity and core runtime independence from Jakarta/provider objects.
+Implemented locally on the existing immutable origin, using the three readers and typed factory listed above. The
+optional adapter snapshots `descriptor.getAnnotation().annotationType()`, `violation.getMessageTemplate()` and
+`descriptor.getMessageTemplate()` in its existing mapping pass. No provider path is interpreted. Payload severity,
+interpolated message, null exception and result insertion remain unchanged. `KlumValidationOrigin` retains its explicit
+`serialVersionUID = 1L`; issue/result serialized fields are unchanged. Qualification remains same-version only.
+
+Regression coverage extends existing Bean fixtures for ordinary/inherited, class, cascaded container, repeated/composed
+constraints and custom violation templates; the runtime fixture protects distinct/duplicate contributions, suppression,
+first representative/cause and same-version serialization. Existing Java/static/dynamic Groovy JAR and named-module
+reader probes exercise the additive JDK-only public surface. These are V3 controls, not the V4 adopter integration bundle.
 
 Acceptance: ordinary and inherited property constraints, class constraints, cascaded/container violations, multiple and
 composed/repeated constraints, and a custom violation message template. Assert known annotation/template facts, including
@@ -146,7 +159,7 @@ synchronized during authorized delivery, without automatic issue closure.
 For future executable work, start with focused Groovy 3 tests, then affected runtime/compiler/Bean suites and Groovy 4/5.
 This is a shared public cross-module contract: root `check` plus applicable binary/API and JPMS consumer checks is the
 minimum before publication under the testing risk matrix. Preserve normal baseline coverage and hosted Sonar; focused
-success is not whole-product qualification. Reassess inputs and O1 overlap at integration. No qualification was run here.
+success is not whole-product qualification. Reassess inputs and O1 overlap at integration. Local evidence does not establish hosted qualification or delivery.
 
 | Accepted requirement | Slice |
 | --- | --- |

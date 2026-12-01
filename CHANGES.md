@@ -8,7 +8,8 @@
   ([#1151](https://github.com/klum-dsl/klum-ast/issues/1151)); core issue origins now separately retain field, relationship-constraint, discovered method-rule and explicit-report
   facts, including distinct comparator-equivalent contributors and honest unavailable presence. The issue collection is
   now read-only; producers must use `addIssue()` and create a fresh issue per result. See
-  [stored issue origins](docs/user/Validation.md#stored-issue-origins). Bean constraint facts remain separate work.
+  [stored issue origins](docs/user/Validation.md#stored-issue-origins). The optional Bean adapter now retains the provider-known constraint annotation Class, actual violation template and
+  descriptor default template without inferring a declaring member or occurrence.
 
 - Add the minimal explicit `@Struct.RawData` compiler/runtime/schema vertical for exact `Map<String, Object>` fields and
   one-payload Builder methods. Copy bounded acyclic data trees with exact numeric values, replace supplied Maps including

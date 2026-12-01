@@ -231,7 +231,8 @@ assert origin.memberName.orElseThrow() == 'cron'
 | `RELATIONSHIP_CONSTRAINT` | Source owner's declaring Schema field and domain annotation Class through `getRelationshipConstraintType()`. LINK constraints remain on that source owner. |
 | `METHOD_RULE` | Discovered rule's declaring Class and method name, including inner rule classes. This identifies the declaration, independently of the dynamically dispatched body. |
 | `EXPLICIT_REPORT` | `getReportTarget()` identifies `CURRENT` or `EXPLICIT` target selection. No declaring field or method is claimed, even if `issueAt` names a real member. An explicit target may be the current object. |
-| `UNAVAILABLE` | No attributable origin was supplied, including use of the legacy issue constructor and current custom/Bean adapter findings. |
+| `BEAN_CONSTRAINT` | Provider-known annotation Class (`getBeanConstraintType()`), actual violation message template (`getViolationMessageTemplate()`) and descriptor default template (`getDescriptorMessageTemplate()`). No declaring member or unique constraint occurrence is claimed. |
+| `UNAVAILABLE` | No attributable origin was supplied, including use of the legacy issue constructor and unattributed custom findings. |
 
 Comparator-equivalent findings keep one visible issue, its first representative object, message and cause, and the
 existing sorting, equality/hash code and severity. Distinct origins combine: X, Y, X and an unattributed contributor give
@@ -250,8 +251,46 @@ and iterator mutation throw `UnsupportedOperationException`. Producers must use 
 suppression and combines origins consistently. This deliberately removes the old mutable collection bypass.
 
 Origin facts have the same same-version serialization boundary as result context. No live reflection, Builder or provider
-objects are retained. Bean descriptor/template capture remains separate work. Origins grant no automatic permission to
+objects are retained. Origins grant no automatic permission to
 present arbitrary message/cause content and supply no collection occurrence, source coordinate or complete ownership path.
+
+### Stored Bean constraint facts
+
+The optional Bean adapter captures these facts during its normal validation pass. A custom validator can supply an actual
+violation template different from its descriptor default; both remain distinct from the interpolated `issue.getMessage()`.
+Java consumers can read the stored facts directly:
+
+```java
+import java.lang.annotation.Annotation;
+
+if (origin.getKind() == KlumValidationOrigin.Kind.BEAN_CONSTRAINT) {
+    Class<? extends Annotation> type = origin.getBeanConstraintType().orElseThrow();
+    String actual = origin.getViolationMessageTemplate().orElseThrow();
+    String descriptorDefault = origin.getDescriptorMessageTemplate().orElseThrow();
+}
+```
+
+(See: `BeanValidationDocumentaryTest#'records a Jakarta constraint violation at its payload-selected level'`.)
+
+```groovy
+@DSL class Release {
+    @Size(min = 2, payload = Level.WARNING, message = 'Choose at least two approvers')
+    List<String> approvers
+}
+def release = Release.Create.With { approvers 'dana' }
+def origin = KlumObjectSupport.of(release).validation.result.issues.first().origins.first()
+assert origin.beanConstraintType.orElseThrow() == Size
+assert origin.violationMessageTemplate.orElseThrow() == 'Choose at least two approvers'
+assert origin.descriptorMessageTemplate.orElseThrow() == 'Choose at least two approvers'
+assert origin.declaringClass.empty && origin.memberName.empty
+```
+
+Inherited, class-level, composed and cascaded findings retain only the constraint identified by the provider. Provider
+paths remain legacy location text; they are never parsed into a Schema declaration. Cascaded findings stay on the result
+of the object passed to the adapter. Equal origin values deduplicate even when repeated constraints produced them, so the
+set cannot identify or count unique constraint occurrences. Non-Bean origins return empty Bean readers. The core runtime
+has no Jakarta dependency; it stores only annotation Class and String facts, without annotation instances, descriptors,
+violations, attributes or invalid values.
 
 ## Domain-defined relationship constraints
 

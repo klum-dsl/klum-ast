@@ -27,11 +27,13 @@ import com.blackbuild.klum.ast.Validate;
 import com.blackbuild.klum.ast.validation.bean.Level;
 import com.blackbuild.klum.ast.runtime.validation.InstanceValidator;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationIssue;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin;
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+import jakarta.validation.metadata.ConstraintDescriptor;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 
 import java.util.Comparator;
@@ -58,7 +60,8 @@ public class JSR380Validator implements InstanceValidator {
     }
 
     private KlumValidationIssue mapViolationToResult(ConstraintViolation<Object> violation) {
-        Validate.Level level = violation.getConstraintDescriptor().getPayload()
+        ConstraintDescriptor<?> descriptor = violation.getConstraintDescriptor();
+        Validate.Level level = descriptor.getPayload()
                 .stream()
                 .map(Level::getLevelForPayload)
                 .filter(Objects::nonNull)
@@ -69,6 +72,8 @@ public class JSR380Validator implements InstanceValidator {
                 violation.getPropertyPath().toString(),
                 violation.getMessage(),
                 null,
-                level);
+                level,
+                KlumValidationOrigin.beanConstraint(descriptor.getAnnotation().annotationType(),
+                        violation.getMessageTemplate(), descriptor.getMessageTemplate()));
     }
 }

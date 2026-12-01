@@ -265,6 +265,45 @@ WARNING path#method2(): Warning message 2"""
         'iterator.remove' | { items, candidate -> def iterator = items.iterator(); iterator.next(); iterator.remove() }
     }
 
+    @Issue('1151')
+    def 'Bean facts aggregate as immutable values and survive same-version serialization without provider objects'() {
+        given:
+        def result = new KlumValidationResult('path')
+        def x = KlumValidationOrigin.beanConstraint(Deprecated, 'actual', 'default')
+        def differentType = KlumValidationOrigin.beanConstraint(Override, 'actual', 'default')
+        def differentViolation = KlumValidationOrigin.beanConstraint(Deprecated, 'other', 'default')
+        def differentDefault = KlumValidationOrigin.beanConstraint(Deprecated, 'actual', 'other')
+        def cause = new IllegalArgumentException('first cause')
+        def first = new KlumValidationIssue('path', 'member', 'same', cause, Validate.Level.WARNING, x)
+        result.addIssue(first)
+
+        when:
+        [differentType, differentViolation, differentDefault, x, KlumValidationOrigin.unavailable()].each { origin ->
+            result.addIssue(new KlumValidationIssue('path', 'member', 'same', null, Validate.Level.WARNING, origin))
+        }
+        result.suppressIssues('member', Validate.Level.WARNING)
+        result.addIssue(new KlumValidationIssue('path', 'member', 'same', null, Validate.Level.WARNING,
+                KlumValidationOrigin.beanConstraint(Override, 'suppressed', 'default')))
+        def bytes = new ByteArrayOutputStream()
+        new ObjectOutputStream(bytes).withCloseable { it.writeObject(result) }
+        def restored = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())).withCloseable { it.readObject() }
+
+        then:
+        result.issues.size() == 1
+        result.issues.first().is(first)
+        first.exception.is(cause)
+        first.origins == [x, differentType, differentViolation, differentDefault, KlumValidationOrigin.unavailable()] as Set
+        x == KlumValidationOrigin.beanConstraint(Deprecated, 'actual', 'default')
+        x.hashCode() == KlumValidationOrigin.beanConstraint(Deprecated, 'actual', 'default').hashCode()
+        x.declaringClass.empty && x.memberName.empty
+        restored.issues.first().origins == first.origins
+        restored.issues.first().exception.message == 'first cause'
+        restored.message == result.message
+        KlumValidationOrigin.unavailable().beanConstraintType.empty
+        KlumValidationOrigin.explicitReport(KlumValidationOrigin.ReportTarget.CURRENT).violationMessageTemplate.empty
+        KlumValidationOrigin.field(OriginFixture.getDeclaredField('x')).descriptorMessageTemplate.empty
+    }
+
     private static class OriginFixture {
         String x
         void rule() {}
