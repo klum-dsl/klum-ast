@@ -1,16 +1,17 @@
-# #1127 — Inactive draft preview and ready qualification
+# #1127 — Draft preview and ready qualification
 
 Authority: [ADR 0035 D3 amendment](../adr/0035-proportionate-pr-qualification.md#d3-amendment--draft-preview-and-ready-qualification);
 [implementation scope and sequencing](issue-1127-qualification-policy-proposal.md#draftready-timing-amendment).
 Related: [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). S2–S6 remain separate. This internal CI change needs no
 public API, DSL, user-page, migration or CHANGES update.
 
-## Inactive boundary and routing
+## Activation boundary and routing
 
-`DRAFT_PREVIEW_ENABLED = false` in committed base [tooling](../../.github/scripts/pr-qualification.cjs) is the only
-activation seam. Changing it needs separate reviewed activation and explicit pilot approval. Current drafts retain actual
-full/prose qualification. Old/missing/broken base tooling retains normal actual qualification or fails; it cannot admit
-preview. The implementation and its activation change take the existing authoritative path before deferral can apply.
+`DRAFT_PREVIEW_ENABLED` in committed base [tooling](../../.github/scripts/pr-qualification.cjs) is the only activation
+switch. With `false`, drafts retain actual full/prose qualification. The reviewed activation change takes that
+authoritative path against the inactive base; candidate-head code cannot enable preview for its own PR. Once `true` is
+installed on `master`, it applies to all eligible same-repository drafts. Old/missing/broken base tooling retains
+normal actual qualification or fails; it cannot admit preview.
 
 After activation, the base-tooling event gate preserves positive metadata omission without API reads. Preview requires
 an exact, open, mergeable, same-repository draft into master at the live base/head/synthetic merge and matching base tooling.
@@ -54,7 +55,7 @@ missing current proof needs genuine qualification. Duplicate full runs are allow
 is added. Push/release scoping and full producers, including baseline coverage, JUnit, landing and authentic Sonar, remain
 unchanged.
 
-## Observed enforcement and proposed operational acceptance
+## Observed enforcement and accepted operational boundary
 
 Read-only inspection on 2026-12-01 at master `db6b42ee247dc34bfdbc52aeb8487521aceaf6e9` found:
 
@@ -69,11 +70,11 @@ These are **existing operational limitations**, not regressions from preview. Gi
 successful qualification, and a deliberately modified PR workflow can manufacture an Actions-named success. Base tooling
 and the source switch guard the reviewed operational path; they are not independent workflow security enforcement.
 
-**Proposed acceptance, requiring maintainer confirmation:** use the existing Hive-controlled trust model, with independent
+**Maintainer acceptance (2026-12-01, through Hive):** use the existing Hive-controlled trust model, with independent
 review of candidate workflow/routing changes and Hive/maintainer verification of the genuine applicable run/attempt,
 actual integration checkout, live base/head/merge/readiness and all selected executed outcomes immediately before merge.
-Advisory, skipped, stale, fabricated or incomplete success supplies no proof. Activation and pilot each need explicit
-approval. The external review recommends this operational acceptance; this implementation does not grant it.
+Advisory, skipped, stale, fabricated or incomplete success supplies no proof. This acceptance allows preparation of
+the reviewed activation; it does not itself activate preview, merge the activation change or establish pilot evidence.
 
 S2 or broader independent workflow authentication is **not a blanket prerequisite**. A concrete newly discovered
 requirement must be returned for a separate decision while deferral stays inactive. No protections, required contexts,
@@ -87,8 +88,8 @@ Preview never uploads Sonar or contaminates that heuristic. Metadata alone canno
 
 ## Next activation, natural pilot and rollback
 
-After merge and maintainer acceptance of the operational boundary, the next assignment should be a minimal reviewed
-activation change. Do not wait for S2–S6 absent a concrete new requirement. Activation/pilot are not authorized here.
+The first hosted observation is planned for #1151 V3 after the activation change lands. Use the exact active base
+before opening the draft. The pilot is separate from activating the switch; this runbook records no hosted pilot result.
 
 1. Observe one natural same-repository draft receiving advisory preview only, with distinct names and the initial budget.
 2. Promote without a source push. Verify a genuine current full or positively admitted prose run/attempt completes;
