@@ -245,6 +245,19 @@ test('event CLI emits only routing outputs and a scope notice; malformed JSON fa
   assert.throws(run);
   assert.equal(fs.existsSync(output), false);
 });
+test('event CLI logs one bounded admission notice when live identity is unavailable', t => {
+  const {repo} = fixture(t);
+  const input = path.join(repo, 'event.json'), output = path.join(repo, 'output'), summary = path.join(repo, 'summary');
+  fs.writeFileSync(input, JSON.stringify(timingInput().event));
+  const stdout = execFileSync(process.execPath, [path.join(__dirname, 'pr-qualification.cjs'), 'event'], {
+    cwd: repo, encoding: 'utf8',
+    env: {...process.env, GH_TOKEN: '', GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: input,
+      GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary, GITHUB_RUN_ID: '10', GITHUB_RUN_ATTEMPT: '1'},
+  });
+  assert.equal(stdout.trim(), q.DRAFT_PREVIEW_ENABLED ? '::notice::Admission notice: Live identity check unavailable' : '');
+  assert.match(fs.readFileSync(output, 'utf8'), /^draft_preview=false$/m);
+  assert.equal(fs.existsSync(path.join(repo, 'pr-qualification.json')), false);
+});
 test('metadata is not a qualification lane and cannot satisfy selected producers', async () => {
   await assert.rejects(q.confirm({lane: 'metadata'}, edit(), {}, api), /Unknown qualification lane/);
   const result = {lane: 'full', identity: q.pin(event, live), eventName: 'pull_request', runSha: c};
@@ -371,7 +384,9 @@ test('only exact live same-repository drafts enter preview; unknown fork retarge
     {event: {...input.event, action: 'edited'}}, {event: {...input.event, number: 8}}]) {
     assert.equal((await q.routeEvent({...input, ...patch}, identityApi(draft))).preview, false);
   }
-  assert.equal((await q.routeEvent(input, async () => {throw new Error('unavailable');})).preview, false);
+  const unavailable = await q.routeEvent(input, async () => {throw new Error('raw response\n::warning::untrusted');});
+  assert.equal(unavailable.preview, false);
+  assert.equal(unavailable.reason, 'Live identity check unavailable');
 });
 test('preview ready and metadata namespaces isolate pending and redraft arrivals in either order', async () => {
   const draftInput = timingInput(), draft = draftInput.event.pull_request;

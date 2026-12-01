@@ -171,14 +171,18 @@ jobs:
       - name: Publish Test Report
         id: junit
         uses: mikepenz/action-junit-report@v6
-        if: (success() || failure()) && (steps.route.outcome != 'success' || steps.route.outputs.lane != 'docs')
+        if: >-
+          (success() || failure()) && (steps.route.outcome != 'success' || steps.route.outputs.lane != 'docs') &&
+          (steps.build.outcome == 'success' || steps.build.outcome == 'failure')
         with:
           report_paths: '**/build/test-results/*/TEST-*.xml'
           check_name: 'JUnit Test Report'
       - name: Archive compatibility-lane evidence
         id: compatibility
         uses: actions/upload-artifact@v7
-        if: (success() || failure()) && (steps.route.outcome != 'success' || steps.route.outputs.lane != 'docs')
+        if: >-
+          (success() || failure()) && (steps.route.outcome != 'success' || steps.route.outputs.lane != 'docs') &&
+          (steps.build.outcome == 'success' || steps.build.outcome == 'failure')
         with:
           name: compatibility-lane-evidence
           path: |

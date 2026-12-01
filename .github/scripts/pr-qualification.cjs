@@ -40,7 +40,8 @@ const MAX_BYTES = 1048576;
 // This is read from committed base tooling, never a PR label, repository variable or candidate input.
 const DRAFT_PREVIEW_ENABLED = true;
 const TIMING_ACTIVITIES = ['opened', 'synchronize', 'reopened', 'ready_for_review'];
-function requireEvidence(condition, message) { if (!condition) throw new Error(message); }
+class QualificationEvidenceError extends Error {}
+function requireEvidence(condition, message) { if (!condition) throw new QualificationEvidenceError(message); }
 function decode(bytes) { return new TextDecoder('utf-8', {fatal: true}).decode(bytes); }
 function git(repo, ...args) {
   const result = spawnSync('git', ['-C', repo, ...args], {
@@ -196,7 +197,10 @@ async function routeEvent(input, api) {
         'Unknown or edited event retains isolated qualification request');
       result.group = `klum-pr-qualification-ready-pr-${identity.number}`;
     }
-  } catch (error) { result.reason = error.message; }
+  } catch (error) {
+    // Admission notices can appear in public logs. Expose only fixed policy messages.
+    result.reason = error instanceof QualificationEvidenceError ? error.message : 'Live identity check unavailable';
+  }
   return result;
 }
 function checkoutIdentity(repo, identity) {
@@ -358,7 +362,11 @@ if (require.main === module) {
         : result.preview ? 'Draft preview is advisory only; no merge qualification.\n'
           : result.timingPolicy === 'inactive' ? 'Source/base or unproven event: normal qualification required.\n'
             : 'Ready qualification requires exact live ready admission. Draft or unknown readiness fails closed before product work.\n');
-      if (result.reason) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `Admission notice: ${result.reason}\n`);
+      if (result.reason) {
+        const notice = `Admission notice: ${result.reason}`;
+        console.log(`::notice::${notice}`);
+        fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `${notice}\n`);
+      }
       return;
     }
     const api = (...args) => githubApi(env.GH_TOKEN)(...args);

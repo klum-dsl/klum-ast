@@ -402,8 +402,11 @@ class ReleaseCiWorkflowTest extends Specification {
         producersMatch
         pullRequest.find { it.name == 'Build with Gradle' }.run.contains('check --scan sonar')
         pullRequest.find { it.name == 'Qualify annotation propagation artifacts' }.run.contains('--no-parallel --max-workers=2')
-        pullRequest.find { it.name == 'Publish Test Report' }.if.contains('success() || failure()')
-        pullRequest.find { it.name == 'Archive compatibility-lane evidence' }.if.contains('success() || failure()')
+        ['junit', 'compatibility'].every { id ->
+            pullRequest.find { it.id == id }.if ==
+                    "(success() || failure()) && (steps.route.outcome != 'success' || steps.route.outputs.lane != 'docs') && " +
+                    "(steps.build.outcome == 'success' || steps.build.outcome == 'failure')"
+        }
         pullRequest.find { it.name == 'Confirm selected validation' }.if == 'always()'
     }
 
