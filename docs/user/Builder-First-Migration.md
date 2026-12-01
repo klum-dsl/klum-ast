@@ -310,7 +310,9 @@ declaration means unknown. See [stored result context](Validation.md#stored-resu
 independent of member text and the result's incoming declaration. `KlumValidationResult.getIssues()` is now an
 unmodifiable live view: replace direct collection insertion with `addIssue()`, and remove collection mutation from
 consumers. Do not share issue instances between results; combined origins belong to one result. See
-[stored issue origins](Validation.md#stored-issue-origins).
+[stored issue origins](Validation.md#stored-issue-origins). The optional Bean adapter now records `BEAN_CONSTRAINT`
+with annotation Class, actual violation template and descriptor default template; these facts do not establish a declaring
+Schema member or unique constraint occurrence. See [stored Bean constraint facts](Validation.md#stored-bean-constraint-facts).
 
 ## External lifecycle type participants
 

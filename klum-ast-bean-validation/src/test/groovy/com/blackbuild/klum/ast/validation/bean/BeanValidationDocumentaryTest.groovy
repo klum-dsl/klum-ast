@@ -27,7 +27,9 @@ import com.blackbuild.klum.ast.AbstractDSLSpec
 import com.blackbuild.klum.ast.Validate
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import jakarta.validation.constraints.Pattern
+import jakarta.validation.constraints.Size
 import spock.lang.Issue
 import spock.lang.See
 import spock.lang.Tag
@@ -35,7 +37,7 @@ import spock.lang.Tag
 @Tag("documentary")
 class BeanValidationDocumentaryTest extends AbstractDSLSpec {
 
-    @Issue('959')
+    @Issue(['959', '1151'])
     @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Annotation-Propagation.md#combining-propagation-with-bean-validation-composition')
     def 'combines propagated presence with a composed Pattern constraint'() {
         given: 'a separately compiled domain annotation with two independent responsibilities'
@@ -86,6 +88,8 @@ class BeanValidationDocumentaryTest extends AbstractDSLSpec {
         then:
         def malformed = thrown(KlumValidationException)
         malformed.message.contains('Use two uppercase letters')
+        malformed.validationResults*.issues.flatten().first().origins ==
+                [KlumValidationOrigin.beanConstraint(Pattern, 'Use two uppercase letters', 'Use two uppercase letters')] as Set
 
         when: 'null is accepted by Pattern but rejected by the propagated Required rule'
         clazz.Create.One()
@@ -120,7 +124,7 @@ class BeanValidationDocumentaryTest extends AbstractDSLSpec {
         release.approvers == ['dana', 'lee']
     }
 
-    @Issue("491")
+    @Issue(["491", "1151"])
     @See("https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Validation.md#validation-levels-and-jsr380")
     def "records a Jakarta constraint violation at its payload-selected level"() {
         given:
@@ -148,5 +152,11 @@ class BeanValidationDocumentaryTest extends AbstractDSLSpec {
         result.issues*.member == ['approvers']
         result.issues*.level == [Validate.Level.WARNING]
         result.issues*.message == ['Choose at least two approvers']
+        def origin = result.issues.first().origins.first()
+        origin.kind == KlumValidationOrigin.Kind.BEAN_CONSTRAINT
+        origin.beanConstraintType.orElseThrow() == Size
+        origin.violationMessageTemplate.orElseThrow() == 'Choose at least two approvers'
+        origin.descriptorMessageTemplate.orElseThrow() == 'Choose at least two approvers'
+        origin.declaringClass.empty && origin.memberName.empty
     }
 }

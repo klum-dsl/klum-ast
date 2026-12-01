@@ -25,6 +25,8 @@ package com.blackbuild.klum.ast.validation.bean
 
 import com.blackbuild.klum.ast.AbstractDSLSpec
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
+import jakarta.validation.constraints.Min
 import spock.lang.AutoCleanup
 import spock.lang.Issue
 import uk.org.webcompere.systemstubs.properties.SystemProperties
@@ -36,6 +38,7 @@ class RelationshipConstraintBeanValidationTest extends AbstractDSLSpec {
 
     def setup() { sysProps.setup() }
 
+    @Issue(['799', '1151'])
     def 'Bean Validation and source field constraints retain separate results'() {
         given:
         createClass('''
@@ -75,5 +78,12 @@ class RelationshipConstraintBeanValidationTest extends AbstractDSLSpec {
         sourceIssues[0].message.contains('index 0')
         childIssues.any { it.member == 'slots' }
         childIssues.every { it.member != 'pools' }
+        def childResult = KlumObjectSupport.of(plan.pools[0]).validation.result
+        childResult.modelType.orElseThrow() == getClass('pk.Pool')
+        childResult.owningRelationship.orElseThrow().declaringClass == getClass('pk.Plan')
+        childIssues.first().origins == [KlumValidationOrigin.beanConstraint(Min,
+                '{jakarta.validation.constraints.Min.message}', '{jakarta.validation.constraints.Min.message}')] as Set
+        sourceIssues.first().origins.first().kind == KlumValidationOrigin.Kind.RELATIONSHIP_CONSTRAINT
+        KlumObjectSupport.of(plan.pools[0]).validation.result.is(childResult)
     }
 }
