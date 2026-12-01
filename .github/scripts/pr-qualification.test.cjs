@@ -401,6 +401,8 @@ test('ready confirmation rejects live redraft and unknown readiness even after e
   const outcomes = Object.fromEntries(['policy_tests','prose_tests','build','annotation','junit','compatibility','landing','sonar']
     .map(name => [name, 'success']));
   await q.confirm(result, event, outcomes, api, true);
+  // A transient mergeability recomputation after metadata does not change pinned ready identity.
+  await q.confirm(result, event, outcomes, identityApi({...live, mergeable: null}), true);
   for (const draft of [true, null, undefined, 'false']) {
     await assert.rejects(q.confirm(result, event, outcomes, identityApi({...live, draft}), true), /readiness/);
   }

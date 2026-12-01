@@ -157,6 +157,12 @@ function qualificationEvent({eventName, event, runId, attempt, previewEnabled = 
   return {metadata, preview: false, timingPolicy: previewEnabled ? 'draft-preview-v1' : 'inactive',
     group: `klum-pr-qualification-${scope}-${group}`};
 }
+function identitySignature(identity) {
+  // Mergeability is a preview admission fact, not a revision; GitHub can recompute it after metadata edits.
+  const pinned = {...identity};
+  delete pinned.mergeable;
+  return JSON.stringify(pinned);
+}
 function timingIdentity(event, identity, draft, runSha) {
   const pr = event.pull_request;
   requireEvidence(typeof pr?.draft === 'boolean' && pr.draft === draft && identity.draft === draft,
@@ -236,7 +242,7 @@ async function previewConfirm(result, event, api, previewEnabled = DRAFT_PREVIEW
     'Preview checks missing or unsuccessful');
   const current = await readIdentity(event, api);
   previewIdentity(event, current, result.runSha, result.toolsSha);
-  requireEvidence(JSON.stringify(current) === JSON.stringify(result.identity), 'Draft identity changed during preview');
+  requireEvidence(identitySignature(current) === identitySignature(result.identity), 'Draft identity changed during preview');
 }
 function pin(event, live) {
   const pr = event.pull_request;
@@ -330,7 +336,7 @@ async function confirm(result, event, outcomes, api, previewEnabled = DRAFT_PREV
     requireEvidence(result.identity && result.runSha === result.identity.merge, 'Tested merge differs from pinned PR identity');
     const current = await readIdentity(event, api);
     if (previewEnabled) timingIdentity(event, current, false, result.runSha);
-    requireEvidence(JSON.stringify(current) === JSON.stringify(result.identity), 'PR base/head/merge changed during validation');
+    requireEvidence(identitySignature(current) === identitySignature(result.identity), 'PR base/head/merge changed during validation');
   } else {
     requireEvidence(result.eventName === 'merge_group' && event.merge_group?.head_sha === result.runSha, 'Unsupported qualification event');
   }
