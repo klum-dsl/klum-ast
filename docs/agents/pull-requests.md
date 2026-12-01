@@ -80,6 +80,15 @@ boundary and ask for direction.
 - Verify that new executable test classes use the `Test` suffix and that dedicated documentary classes use
   `<Theme>DocumentaryTest`. Existing `*Spec` classes need not be renamed unless a scoped rename improves the change.
 
+## Draft readiness and qualification
+
+The [D3 timing implementation](../implementation/issue-1127-draft-ready-timing.md) adds explicit promotion/re-draft
+triggers but leaves draft deferral inactive in committed base tooling. Activation and a natural pilot need separate
+maintainer approval after review of the documented enforcement gaps. Current drafts retain actual full/prose checks.
+After activation, advisory preview or a distinctly named deferred/skipped job supplies no merge proof; each promotion,
+including without a push, requests genuine current full/prose qualification. Preserve all required contexts and verify
+the actual readiness cycle, run/attempt, executed outcomes and exact identities before merge under existing authority.
+
 ## Architecture prose qualification authority
 
 The maintainer-approved [D1 prose policy](../implementation/issue-1127-docs-qualification.md) allows a successful prose

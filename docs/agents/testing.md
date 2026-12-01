@@ -39,7 +39,9 @@ required checks on that revision. Local evidence never substitutes for pending o
 
 Worker validation proposals cannot reduce the independent minimum under [ADR 0035 D2/D3](../adr/0035-proportionate-pr-qualification.md).
 Use the [S1 procedure](../implementation/issue-1127-s1-manual-admission.md) for proposal disagreements or exceptional D1
-reuse; existing automated qualification remains unchanged.
+reuse. The [bounded D3 timing implementation](../implementation/issue-1127-draft-ready-timing.md) leaves draft deferral
+inactive: drafts still receive actual full/prose qualification. Only a separately activated, positively admitted draft
+may receive advisory preview; promotion without a push requests fresh full/prose work. Preview is never merge proof.
 
 For architecture-only documentation, use the standard exact-revision command after committing the candidate snapshot:
 

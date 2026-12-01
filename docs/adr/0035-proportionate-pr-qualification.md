@@ -5,8 +5,9 @@ Date: 2026-11-28
 Status: **Accepted policy: D1–D6 and O1, including the D3 draft/ready timing amendment accepted 2026-11-30.**
 Implementation status: **S1 operative guidance, manual decision table and Git regression are recorded in the
 [S1 runbook](../implementation/issue-1127-s1-manual-admission.md). No automated admission or CI behavior change.**
-S2–S6 remain unimplemented; workflow, settings, protection, precheck and Vortex behavior is unchanged.
-The [draft/ready amendment below](#d3-amendment--draft-preview-and-ready-qualification) is **accepted policy, not implemented or active**.
+S2–S6 remain unimplemented. The separate [bounded timing implementation](../implementation/issue-1127-draft-ready-timing.md)
+adds promotion/re-draft routing and an **inactive** preview seam; settings, protection, precheck and Vortex are unchanged.
+The [draft/ready amendment below](#d3-amendment--draft-preview-and-ready-qualification) is implemented with draft deferral **off**; activation and pilot need separate approval.
 
 Authority: maintainer decisions relayed through KlumAST Hive on 2026-11-28. Related:
 [#1127](https://github.com/klum-dsl/klum-ast/issues/1127). The
