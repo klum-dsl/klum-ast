@@ -36,6 +36,10 @@ const ROOT = `/repos/${REPOSITORY}`;
 const SHA = /^[0-9a-f]{40}$/;
 const ALLOW = /^(?:CONTEXT\.md|docs\/adr\/[^/]+\.md|docs\/implementation\/(?:evidence\/)?[^/]+\.md)$/;
 const MAX_BYTES = 1048576;
+// Activation requires a separate reviewed change after maintainer trust review and pilot approval.
+// This is read from committed base tooling, never a PR label, repository variable or candidate input.
+const DRAFT_PREVIEW_ENABLED = false;
+const TIMING_ACTIVITIES = ['opened', 'synchronize', 'reopened', 'ready_for_review', 'converted_to_draft'];
 function requireEvidence(condition, message) { if (!condition) throw new Error(message); }
 function decode(bytes) { return new TextDecoder('utf-8', {fatal: true}).decode(bytes); }
 function git(repo, ...args) {
@@ -140,14 +144,99 @@ function metadataOnly(eventName, event) {
       typeof change.from === 'string' && change.from !== pr[field];
   });
 }
-function qualificationEvent({eventName, event, runId, attempt}) {
+function qualificationEvent({eventName, event, runId, attempt, previewEnabled = DRAFT_PREVIEW_ENABLED}) {
   const metadata = metadataOnly(eventName, event);
   const number = event?.pull_request?.number;
   const identifiedPr = eventName === 'pull_request' && repoMatches(event?.repository) &&
     Number.isSafeInteger(number) && number > 0 && event.number === number;
-  // Metadata never enters the meaningful PR group, even if skipped-job handling changes.
-  const group = !metadata && identifiedPr ? `pr-${number}` : `run-${runId}-${attempt}`;
-  return {metadata, group: `klum-pr-qualification-${group}`};
+  const draftRequest = event?.pull_request?.draft === true || event?.action === 'converted_to_draft';
+  // Unknown/stale active requests use a per-run ready scope until live identity positively agrees.
+  const scope = metadata ? 'metadata' : draftRequest ? 'preview' : 'ready';
+  const grouped = identifiedPr && !metadata && (!previewEnabled || draftRequest);
+  const group = grouped ? `pr-${number}` : `run-${runId}-${attempt}`;
+  return {metadata, preview: false, timingPolicy: previewEnabled ? 'draft-preview-v1' : 'inactive',
+    group: `klum-pr-qualification-${scope}-${group}`};
+}
+function timingIdentity(event, identity, draft, runSha) {
+  const pr = event.pull_request;
+  requireEvidence(typeof pr?.draft === 'boolean' && pr.draft === draft && identity.draft === draft,
+    'PR readiness changed or unknown');
+  requireEvidence(event.number === identity.number && pr.state === 'open' && repoMatches(pr.base?.repo) &&
+    pr.base.sha === identity.base && pr.merge_commit_sha === identity.merge && runSha === identity.merge &&
+    Number.isSafeInteger(identity.sourceRepositoryId) && identity.sourceRepositoryId > 0 &&
+    typeof identity.sourceRepository === 'string' && identity.sourceRepository.length > 0 &&
+    pr.head?.repo?.id === identity.sourceRepositoryId && pr.head.repo.full_name === identity.sourceRepository,
+    'Event/base/head/merge identity differs');
+}
+function previewIdentity(event, identity, runSha, toolsSha) {
+  timingIdentity(event, identity, true, runSha);
+  requireEvidence(TIMING_ACTIVITIES.includes(event.action) && event.action !== 'ready_for_review' &&
+    !event.changes && repoMatches(event.pull_request.head?.repo) && identity.mergeable === true &&
+    identity.target === 'master' && identity.sameRepository &&
+    toolsSha === identity.base, 'Draft preview not positively admitted');
+}
+async function routeEvent(input, api) {
+  const result = qualificationEvent(input);
+  if (result.metadata || result.timingPolicy === 'inactive' || input.eventName !== 'pull_request') return result;
+  try {
+    const identity = await readIdentity(input.event, api);
+    if (input.event.pull_request?.draft === true) {
+      previewIdentity(input.event, identity, input.runSha, input.toolsSha);
+      result.preview = true;
+    } else {
+      timingIdentity(input.event, identity, false, input.runSha);
+      requireEvidence(TIMING_ACTIVITIES.includes(input.event.action) && !input.event.changes,
+        'Unknown or edited event retains isolated full fallback');
+      result.group = `klum-pr-qualification-ready-pr-${identity.number}`;
+    }
+  } catch (error) { result.reason = error.message; }
+  return result;
+}
+function checkoutIdentity(repo, identity) {
+  requireEvidence(decode(git(repo, 'rev-parse', 'HEAD')).trim() === identity.merge, 'Actual checkout differs from merge');
+  const parents = decode(git(repo, 'show', '-s', '--format=%P', identity.merge)).trim().split(' ');
+  requireEvidence(parents.length === 2 && parents[0] === identity.base && parents[1] === identity.head,
+    'Merge parents differ from pinned base/head');
+}
+async function readyIdentity(event, api, repo, runSha, previewEnabled = DRAFT_PREVIEW_ENABLED) {
+  const identity = await readIdentity(event, api);
+  if (previewEnabled) timingIdentity(event, identity, false, runSha);
+  checkoutIdentity(repo, identity);
+  return identity;
+}
+async function previewStart(input, api) {
+  requireEvidence(input.previewEnabled ?? DRAFT_PREVIEW_ENABLED, 'Draft preview inactive');
+  const identity = await readIdentity(input.event, api);
+  previewIdentity(input.event, identity, input.runSha, input.toolsSha);
+  checkoutIdentity(input.repo, identity);
+  return {lane: 'preview', identity, runSha: input.runSha, toolsSha: input.toolsSha,
+    commands: ['complete-diff git diff --check', 'base Node qualification regressions'],
+    omissions: ['Gradle', 'JUnit', 'coverage', 'Sonar', 'merge qualification']};
+}
+function previewChecks(result, repo, toolsDirectory) {
+  requireEvidence(result.lane === 'preview', 'Not preview evidence');
+  checkoutIdentity(repo, result.identity);
+  requireEvidence(decode(git(toolsDirectory, 'rev-parse', 'HEAD')).trim() === result.toolsSha &&
+    result.toolsSha === result.identity.base, 'Preview tooling differs from pinned base');
+  previewWhitespace(repo, result.identity);
+  execFileSync(process.execPath, ['--test', path.join(toolsDirectory, '.github/scripts/pr-qualification.test.cjs')],
+    {cwd: toolsDirectory, stdio: 'inherit', timeout: 90000});
+  result.outcomes = {identity: 'success', whitespace: 'success', baseNodeTests: 'success'};
+}
+function previewWhitespace(repo, identity) {
+  requireEvidence(decode(git(repo, 'rev-parse', '--is-shallow-repository')).trim() === 'false', 'Shallow history');
+  const bases = decode(git(repo, 'merge-base', '--all', identity.base, identity.head)).trim().split('\n');
+  requireEvidence(bases.length === 1 && SHA.test(bases[0]), 'No unique merge base');
+  // No prose allowlist: check the whole PR delta, including earlier executable commits.
+  git(repo, 'diff', '--check', '--no-ext-diff', '--no-textconv', bases[0], identity.head, '--');
+}
+async function previewConfirm(result, event, api, previewEnabled = DRAFT_PREVIEW_ENABLED) {
+  requireEvidence(previewEnabled && result.lane === 'preview', 'Draft preview inactive or unknown');
+  requireEvidence(['identity', 'whitespace', 'baseNodeTests'].every(name => result.outcomes?.[name] === 'success'),
+    'Preview checks missing or unsuccessful');
+  const current = await readIdentity(event, api);
+  previewIdentity(event, current, result.runSha, result.toolsSha);
+  requireEvidence(JSON.stringify(current) === JSON.stringify(result.identity), 'Draft identity changed during preview');
 }
 function pin(event, live) {
   const pr = event.pull_request;
@@ -156,7 +245,8 @@ function pin(event, live) {
     live.head?.sha === pr.head?.sha && live.base?.ref === pr.base?.ref, 'PR event identity changed');
   requireEvidence([live.head.sha, live.base.sha, live.merge_commit_sha].every(sha => typeof sha === 'string' && SHA.test(sha)), 'Missing pinned revisions');
   return {number: live.number, head: live.head.sha, base: live.base.sha, target: live.base.ref,
-    merge: live.merge_commit_sha, sameRepository: repoMatches(live.head.repo)};
+    merge: live.merge_commit_sha, sameRepository: repoMatches(live.head.repo), draft: live.draft, mergeable: live.mergeable,
+    sourceRepositoryId: live.head.repo?.id, sourceRepository: live.head.repo?.full_name};
 }
 async function readIdentity(event, api) {
   const identity = pin(event, (await api(`${ROOT}/pulls/${event.pull_request?.number}`)).body);
@@ -165,12 +255,13 @@ async function readIdentity(event, api) {
     ref.object.sha === identity.base, 'Live base tip differs from PR merge evidence');
   return identity;
 }
-async function classify({eventName, event, repo, runSha}, api) {
+async function classify({eventName, event, repo, runSha, previewEnabled = DRAFT_PREVIEW_ENABLED}, api) {
   const result = {version: 1, lane: 'full', started: Date.now(), runSha, eventName, eventBase: event.pull_request?.base?.sha, toolsSha: process.env.QUALIFICATION_TOOLS_SHA, reasons: [], records: []};
   try {
     requireEvidence(eventName === 'pull_request', 'Only pull_request can admit prose');
     result.identity = await readIdentity(event, api);
-    requireEvidence(['opened', 'synchronize', 'reopened', 'edited'].includes(event.action), 'Unsupported PR activity');
+    requireEvidence([...TIMING_ACTIVITIES, 'edited'].includes(event.action), 'Unsupported PR activity');
+    if (previewEnabled) timingIdentity(event, result.identity, false, runSha);
     requireEvidence(event.action !== 'edited', 'Edited event not omitted by metadata gate requires full qualification');
     requireEvidence(result.identity.target === 'master' && result.identity.sameRepository &&
       !event.changes?.base && result.identity.merge === runSha, 'Fork, retarget, unsupported base or stale merge input');
@@ -230,7 +321,7 @@ async function fullBuildStart(api, run, sha) {
     'Full build timestamps differ from current attempt');
   return builds[0].started_at;
 }
-async function confirm(result, event, outcomes, api) {
+async function confirm(result, event, outcomes, api, previewEnabled = DRAFT_PREVIEW_ENABLED) {
   requireEvidence(['docs', 'full'].includes(result.lane), 'Unknown qualification lane');
   const docs = result.lane === 'docs';
   const required = docs ? ['docs'] : ['policy_tests', 'prose_tests', 'build', 'annotation', 'junit', 'compatibility', 'landing', 'sonar'];
@@ -238,12 +329,13 @@ async function confirm(result, event, outcomes, api) {
   if (result.eventName === 'pull_request') {
     requireEvidence(result.identity && result.runSha === result.identity.merge, 'Tested merge differs from pinned PR identity');
     const current = await readIdentity(event, api);
+    if (previewEnabled) timingIdentity(event, current, false, result.runSha);
     requireEvidence(JSON.stringify(current) === JSON.stringify(result.identity), 'PR base/head/merge changed during validation');
   } else {
     requireEvidence(result.eventName === 'merge_group' && event.merge_group?.head_sha === result.runSha, 'Unsupported qualification event');
   }
 }
-module.exports = {parseRaw, classifyChanges, classifyGit, metadataOnly, qualificationEvent, pin, readIdentity, classify, selectPrSonar, verifySonar, fullBuildStart, confirm, ALLOW};
+module.exports = {DRAFT_PREVIEW_ENABLED, routeEvent, timingIdentity, readyIdentity, previewStart, previewChecks, previewWhitespace, previewConfirm, parseRaw, classifyChanges, classifyGit, metadataOnly, qualificationEvent, pin, readIdentity, classify, selectPrSonar, verifySonar, fullBuildStart, confirm, ALLOW};
 if (require.main === module) {
   (async () => {
     if (process.argv[2] === 'local') {
@@ -255,16 +347,37 @@ if (require.main === module) {
     const event = JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH));
     const path = env.QUALIFICATION_RESULT || 'pr-qualification.json';
     if (process.argv[2] === 'event') {
-      const result = qualificationEvent({eventName: env.GITHUB_EVENT_NAME, event,
-        runId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT});
-      fs.appendFileSync(env.GITHUB_OUTPUT, `metadata_only=${result.metadata}\nconcurrency_group=${result.group}\n`);
+      const result = await routeEvent({eventName: env.GITHUB_EVENT_NAME, event,
+        runId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, runSha: env.GITHUB_SHA,
+        toolsSha: DRAFT_PREVIEW_ENABLED && !metadataOnly(env.GITHUB_EVENT_NAME, event)
+          ? decode(git('.', 'rev-parse', 'HEAD')).trim() : undefined},
+        (...args) => githubApi(env.GH_TOKEN)(...args));
+      fs.appendFileSync(env.GITHUB_OUTPUT, `metadata_only=${result.metadata}\ndraft_preview=${result.preview}\ntiming_policy=${result.timingPolicy}\nconcurrency_group=${result.group}\n`);
       fs.appendFileSync(env.GITHUB_STEP_SUMMARY, result.metadata
         ? 'Title/body-only edit: no new qualification. Existing build/JUnit/Sonar results are unchanged.\n'
-        : 'Source/base or unproven event: normal qualification required.\n');
+        : result.preview ? 'Draft preview is advisory only; no merge qualification.\n'
+          : 'Source/base or unproven event: normal qualification required.\n');
       return;
     }
-    const api = githubApi(env.GH_TOKEN);
-    if (process.argv[2] === 'classify') {
+    const api = (...args) => githubApi(env.GH_TOKEN)(...args);
+    if (process.argv[2] === 'ready') {
+      await readyIdentity(event, api, '.', env.GITHUB_SHA);
+    } else if (process.argv[2] === 'preview-start') {
+      const result = await previewStart({event, repo: '.', runSha: env.GITHUB_SHA,
+        toolsSha: env.QUALIFICATION_TOOLS_SHA}, api);
+      fs.writeFileSync(path, JSON.stringify(result, null, 2) + '\n');
+    } else if (process.argv[2] === 'preview-checks') {
+      const result = JSON.parse(fs.readFileSync(path));
+      previewChecks(result, '.', env.QUALIFICATION_TOOLS_DIRECTORY);
+      fs.writeFileSync(path, JSON.stringify(result, null, 2) + '\n');
+    } else if (process.argv[2] === 'preview-confirm') {
+      const result = JSON.parse(fs.readFileSync(path));
+      await previewConfirm(result, event, api);
+      result.outcomes.finalIdentity = 'success';
+      fs.writeFileSync(path, JSON.stringify(result, null, 2) + '\n');
+      fs.appendFileSync(env.GITHUB_STEP_SUMMARY, '### KlumAST draft preview (advisory)\n\n' +
+        JSON.stringify(result, null, 2) + '\nNo build, JUnit, coverage, Sonar or merge qualification.\n');
+    } else if (process.argv[2] === 'classify') {
       const result = await classify({eventName: env.GITHUB_EVENT_NAME, event, repo: '.', runSha: env.GITHUB_SHA}, api);
       fs.writeFileSync(path, JSON.stringify(result, null, 2) + '\n');
       fs.appendFileSync(env.GITHUB_OUTPUT, `lane=${result.lane}\n`);
