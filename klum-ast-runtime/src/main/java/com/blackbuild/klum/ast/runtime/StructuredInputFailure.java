@@ -78,7 +78,7 @@ public final class StructuredInputFailure {
     /** Exact selected public Builder declaration, if known. */
     public Operation getOperation() { return operation; }
 
-    /** Recorded route and target. This identifies selection; it establishes neither execution nor exception origin. */
+    /** Recorded route and target. This records selection independently of execution and exception origin. */
     public SelectedConverter getSelectedConverter() { return selectedConverter; }
 
     /** Expected payload description from the reached route or check, if known. */

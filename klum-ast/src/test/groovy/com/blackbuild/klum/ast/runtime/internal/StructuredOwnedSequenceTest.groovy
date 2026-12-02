@@ -512,9 +512,15 @@ class StructuredOwnedSequenceTest extends AbstractDSLSpec {
 
         then:
         def failure = thrown(KlumModelException)
-        failure.message.contains('/r~1o~0utes/1')
+        failure.breadCrumbPath == '$/s.Service.FromStruct'
+        failure.message == "service.yaml at '/r~1o~0utes/1', external name 'r/o~utes', public Builder " +
+                'setprobe.Service_DSL$Builder: expected successful ordinary child preparation and attachment; ' +
+                "actual java.util.LinkedHashMap at ${failure.breadCrumbPath}"
         failure.cause.class == KlumModelException
-        failure.cause.message.contains('/r~1o~0utes/1/path')
+        failure.cause.breadCrumbPath == '$/s.Service.FromStruct/route[2]'
+        failure.cause.message == "service.yaml at '/r~1o~0utes/1/path', external name 'path', public Builder " +
+                'setprobe.Route_DSL$Builder: expected acyclic input (cyclic container detected); ' +
+                "actual java.util.ArrayList at ${failure.cause.breadCrumbPath}"
         failure.structuredInputFailure.is(failure.cause.structuredInputFailure)
         with(failure.structuredInputFailure) {
             category == Category.PAYLOAD_REJECTED

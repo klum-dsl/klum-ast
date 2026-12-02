@@ -336,7 +336,7 @@ class StructuredInputRuntimeTest extends AbstractDSLSpec {
         input.words.empty
     }
 
-    @Issue('952')
+    @Issue(['952', '1152'])
     def 'cyclic containers stop traversal while repeated acyclic data remains usable'() {
         given:
         def document = documentSchema()
@@ -351,6 +351,13 @@ class StructuredInputRuntimeTest extends AbstractDSLSpec {
         def failure = thrown(KlumModelException)
         failure.message.contains('/child')
         failure.message.contains('cyclic')
+        with(failure.structuredInputFailure) {
+            category == Category.PAYLOAD_REJECTED
+            pointer == '/child'
+            externalName == 'child'
+            schemaMember.name == 'child'
+            operation == null
+        }
         document.events == ['root:create', 'add:3']
 
         when:

@@ -52,7 +52,8 @@ class RootRecipeConsumerTest extends Specification {
 
     @Issue(['1151', '1152'])
     @Tag('documentary')
-    @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#consumer-owned-environment-setup')
+    @See(['https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#consumer-owned-environment-setup',
+          'https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#inspect-a-structured-input-failure'])
     def 'JAR-only clients consume recipe and Struct overlays and consumer-owned lifecycle context with named modules=#named'() {
         when:
         String output = qualify(named)
