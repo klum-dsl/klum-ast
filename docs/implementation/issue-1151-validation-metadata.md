@@ -1,6 +1,7 @@
 # #1151 implementation plan: stored validation metadata
 
-Status: **V1 result context, V2 core origins and V3 provider-known Bean facts implemented locally following separate maintainer approval; V4 remains a future slice**.
+Status: **V1 result context, V2 core origins and V3 provider-known Bean facts implemented. V4 adds local consumer and
+persistence qualification.**
 V1 exposes `KlumValidationResult.getModelType(): Optional<Class<?>>` and
 `getOwningRelationship(): Optional<KlumSchemaRelationship>`. Lifecycle capture uses an internal result subtype, retaining
 only serializable Model Class and declaration facts; the relationship read view is resolved on demand.
@@ -15,7 +16,7 @@ immutable origin, with Optional `getBeanConstraintType()`, `getViolationMessageT
 `getDescriptorMessageTemplate()` readers. All three provider facts are required by the factory; non-Bean origins expose
 empty readers. It stores only Class/String values and reuses V2 aggregation. Declaring Class/member remain absent.
 V3 captures facts in the existing adapter mapping pass; no second validation or result-owner change occurs.
-V4 names, producer seams and encoding choices below remain proposals; this document does not authorize later implementation. The [ADR 0006 extension](../adr/0006-completed-object-support.md#stored-validation-metadata-extension--1151)
+The [ADR 0006 extension](../adr/0006-completed-object-support.md#stored-validation-metadata-extension--1151)
 is the decision source. Related [#1151](https://github.com/klum-dsl/klum-ast/issues/1151); future delivery uses `Related #1151`,
 without automatic closure. There is no 4.3 release commitment.
 
@@ -132,27 +133,28 @@ comparator collisions between Bean origins. Original message/exception access re
 
 ### V4 — Consumer, persistence and documentation qualification
 
-Qualify the combined contract, then align future user guidance in one final coherent commit, or separate consumer and
-user-documentation commits if that makes review clearer. No broader domain or failure framework is part of this slice.
+The documentary scenario in `RelationshipMetadataConsumerTest` reuses the separately packaged relationship fixture.
+An importer captures the normal exception from an existing warning result. Outside the catch block, Java and separately
+compiled static and dynamic Groovy identify the exact concrete Model Class, the inherited immediate owning declaration
+and a real Bean constraint's distinct actual and descriptor templates. Java renders a bounded declaration label from the
+incoming declaration and inherited field origin. The matching core, Bean and unattributed contributors occupy one warning
+in the legacy ordering. A stand-alone explicit report and a stand-alone legacy finding use the same member text and retain
+their own origins. Repeated `verify()` returns the identical stored result and combined issue, with unchanged severity,
+suppression and Bean/SPI invocation counts. One ordinary Java serialization stream verifies identity between the restored
+Model's result and the restored issues, including the producer exception.
 
-Actual adopter control: a ScHelm-shaped CLI/importer captures the normal validation exception/results, then reads the
-stored result after capture ends and renders immediate declaration context and origin without parsing `getMessage()` or
-construction/provider paths. Use Java first, then static/dynamic Groovy; final public names must be reviewed before turning
-this scenario into a documentary example. Explicit-report and absent/custom controls must prevent annotation attribution.
-No full ownership chain or output/disclosure policy is supplied by this feature.
+The existing harness runs on the Java 17 classpath for Groovy 3/4/5 and on the module path for Groovy 4/5, using the
+shipped optional Bean adapter and provider. The existing JAR-only `RootRecipeConsumerTest` verifies the core-only packaged
+boundary through its separately compiled static Groovy `LifecycleClient`: the recipe's stored Service result exposes the
+Model Class, incoming `Application#services` declaration and explicit reporter origin. Its classpath (Groovy 3/4/5) and
+module path (Groovy 4/5) omit the Bean adapter, Jakarta Validation and Hibernate Validator. This reuses the existing
+Schema, consumer compilation and JVM launch in each lane. Earlier controls cover clean/absent results, Template boundaries
+and first-representative aggregation. The Bean origin factory rejects a non-annotation Class, including from raw Java
+and dynamic Groovy callers.
 
-Qualification: Java 17 and separately compiled static/dynamic Groovy 3/4/5 consumers assert exact Class/member facts,
-including inheritance and classloader identity. Exercise applicable Groovy 4/5 JPMS named modules without new broad opens.
-Same-version Model/result/issue serialization retains context, contributions and first exception/cause without live
-Builder/provider objects. Stored read/verify repetitions preserve result/issue identity, validator counters, severity and
-suppression. Clean and absent result controls preserve existing support semantics; Templates remain rejected.
-
-Future documentation belongs in `docs/user/Validation.md` with relevant navigation in `docs/user/Completed-Object-Support.md`
-and `docs/user/Builder-First-Migration.md`; update `CHANGES.md` only for delivered behavior. Include unavailable/custom and
-explicit-report examples, one-edge ownership limits and same-version persistence limits. New executable classes use `Test`
-names and `@Issue("1151")`; mark documentary examples with `@Tag("documentary")` and `@See` linked to the user guide.
-The feature issue and guide must reference the final documentary example. Keep linked issue acceptance and Sonar findings
-synchronized during authorized delivery, without automatic issue closure.
+The [Validation guide example](../user/Validation.md#reading-a-captured-validation-result) links back to the documentary
+test. Synchronize #1151's acceptance links and Sonar findings during authorized delivery. This fixture establishes
+KlumAST consumer evidence for the ScHelm use case.
 
 ## Validation and requirement map
 

@@ -38,6 +38,9 @@ import groovy.transform.CompileStatic
             assert Child.Create.isBuilder(childBuilder)
         }
     }
+    static Child importedChild() {
+        (Child) Root.Create.With { child(Child.Create) { name 'imported' } }.child
+    }
     static void read(Root root) { StaticReader.completed(root.child) }
 }
 class DynamicWriter {

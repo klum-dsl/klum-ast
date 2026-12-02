@@ -29,7 +29,9 @@ import groovy.lang.GroovySystem
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import spock.lang.Issue
+import spock.lang.See
 import spock.lang.Specification
+import spock.lang.Tag
 
 import java.lang.module.ModuleFinder
 import java.nio.file.Files
@@ -42,12 +44,14 @@ import java.util.jar.JarFile
 class RelationshipMetadataConsumerTest extends Specification {
     @Rule TemporaryFolder temporaryFolder = new TemporaryFolder()
 
-    def 'separately compiled Java and dynamic and static Groovy consumers link through public metadata APIs'() {
+    @Tag('documentary')
+    @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Validation.md#reading-a-captured-validation-result')
+    def 'reads a captured validation result in separately compiled Java and Groovy consumers'() {
         when:
         String output = qualify(false)
 
         then:
-        output.trim() == 'metadata-consumers=true'
+        output.readLines().last() == 'metadata-consumers=true'
     }
 
     def 'the supported Groovy module boundary qualifies metadata without extra exports or opens'() {
@@ -56,7 +60,7 @@ class RelationshipMetadataConsumerTest extends Specification {
         String output = GroovySystem.version.startsWith('3.') ? qualifyGroovy3Boundary() : qualify(true)
 
         then:
-        output.trim() == (GroovySystem.version.startsWith('3.') ? 'groovy3-classpath-only=true' : 'metadata-consumers=true')
+        output.readLines().last() == (GroovySystem.version.startsWith('3.') ? 'groovy3-classpath-only=true' : 'metadata-consumers=true')
     }
 
     private String qualify(boolean named) {
@@ -85,7 +89,10 @@ class RelationshipMetadataConsumerTest extends Specification {
         Path leaf = buildArtifact(root, 'leaf', dependencies + [probe, base], named, [], ['Leaf.groovy'], '''
                     module fixture.leaf {
                         requires transitive fixture.base;
+                        requires transitive jakarta.validation;
+                        requires com.blackbuild.klum.ast.validation.bean;
                         requires com.blackbuild.klum.ast.runtime;
+                        provides com.blackbuild.klum.ast.runtime.validation.InstanceValidator with fixture.leaf.ImportValidator;
                         exports fixture.leaf;
                         opens fixture.leaf to com.blackbuild.klum.ast.runtime;
                     }
@@ -172,6 +179,11 @@ class RelationshipMetadataConsumerTest extends Specification {
                 assert !['getModelType', 'getStructure', 'getOwningRelationship', 'KlumBuilderSupport'].any { mirror.contains(it) } : mirror
             }
         }
+        if (name == 'leaf' && !named) {
+            Path services = Files.createDirectories(classes.resolve('META-INF/services'))
+            Files.writeString(services.resolve('com.blackbuild.klum.ast.runtime.validation.InstanceValidator'),
+                    'fixture.leaf.ImportValidator\n')
+        }
         Path jar = root.resolve('fixture.' + name + '.jar')
         execute([javaTool('jar'), '--create', '--file', jar.toString(), '-C', classes.toString(), '.'])
         // Later compilers and execution cannot fall back to Schema/annotation source discovery.
@@ -187,14 +199,16 @@ class RelationshipMetadataConsumerTest extends Specification {
     }
 
     private static List<Path> runtimeAndCompilerJars() {
-        List<Path> jars = ['klumAnnotationsJar', 'klumRuntimeJar', 'klumCompilerJar'].collect {
+        List<Path> jars = ['klumAnnotationsJar', 'klumRuntimeJar', 'klumCompilerJar', 'klumBeanValidationJar'].collect {
             Path.of(System.getProperty(it))
         }
-        jars.addAll(System.getProperty('java.class.path').split(File.pathSeparator).findAll { entry ->
+        String classPath = System.getProperty('java.class.path')
+        String adapterPath = System.getProperty('jpmsAdapterModulePath')
+        jars.addAll((classPath + File.pathSeparator + adapterPath).split(File.pathSeparator).findAll { entry ->
             String name = Path.of(entry).fileName.toString()
             ['groovy-3.', 'groovy-4.', 'groovy-5.', 'anno-docimal-annotations-', 'anno-docimal-ast-',
              'anno-docimal-global-ast-', 'klum-cast-annotations-', 'klum-cast-compile-', 'klum-cast-spi-',
-             'jspecify-'].any { name.startsWith(it) }
+             'jspecify-', 'jakarta.validation-api-', 'hibernate-validator-', 'jboss-logging-', 'classmate-'].any { name.startsWith(it) }
         }.collect { Path.of(it) })
         jars.unique()
     }

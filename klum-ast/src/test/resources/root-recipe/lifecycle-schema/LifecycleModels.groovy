@@ -35,6 +35,7 @@ import com.blackbuild.klum.ast.PostTree
 import com.blackbuild.klum.ast.Required
 import com.blackbuild.klum.ast.Validate
 import com.blackbuild.klum.ast.layer3.AutoLink
+import com.blackbuild.klum.ast.layer3.Notify
 
 @DSL class Environment {
     String region
@@ -85,6 +86,7 @@ import com.blackbuild.klum.ast.layer3.AutoLink
 @DSL class Service {
     @Owner Application application
     @Required @Field(FieldType.LINK) Environment environment
+    @Notify(ifSet = 'Service name supplied by the recipe')
     String name
     String image
     String endpoint

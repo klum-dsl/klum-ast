@@ -15,7 +15,8 @@ through `KlumValidationIssue.getOrigins()` with read-only collections and docume
 V3 implements provider-known Bean facts on the existing immutable origin through `Kind.BEAN_CONSTRAINT`,
 `beanConstraint(Class<? extends Annotation>, String, String)` and Optional readers `getBeanConstraintType()`,
 `getViolationMessageTemplate()` and `getDescriptorMessageTemplate()`. Declaring member/occurrence remain unknown;
-the adapter captures only Class/String values in its existing mapping pass. See the [#1151 slice plan](../implementation/issue-1151-validation-metadata.md).
+the adapter captures only Class/String values in its existing mapping pass. V4 exercises the combined contract in the
+packaged Java and Groovy consumer fixture after capture. See the [#1151 slice plan](../implementation/issue-1151-validation-metadata.md).
 
 Parent decision: [ADR 0003 — Builder-first materialization of DSL Objects](0003-builder-first-materialization.md)
 
@@ -148,8 +149,9 @@ Readers continue to use stored results without rerunning validation, inspecting 
 Preserve severity, suppression, validator memoization, completed-object/Template boundaries and generated DSL signatures.
 Serialization follows ADR 0027's same-version limit with compatible available Schema classes; audit changed serial UIDs
 without inventing historical-stream support. Qualify exact facts through Java, static/dynamic Groovy 3/4/5 and applicable
-JPMS consumers before delivery. Keep live provider objects, reflection handles and Builder/session state out of persisted
-metadata; public API and encoding details remain implementation proposals subject to review.
+JPMS consumers before delivery. The consumer fixture reads the result and origins after exception capture, verifies repeated
+access and exercises same-version serialization. Persisted metadata excludes live provider objects, reflection handles and
+Builder/session state.
 
 [#1115](https://github.com/klum-dsl/klum-ast/issues/1115) owns Schema requirements;
 [#1152](https://github.com/klum-dsl/klum-ast/issues/1152) owns construction/conversion failures. No graph/path reconstruction,

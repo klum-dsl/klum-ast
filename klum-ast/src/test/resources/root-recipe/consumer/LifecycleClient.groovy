@@ -23,8 +23,10 @@
  */
 package fixture.consumer
 
+import com.blackbuild.klum.ast.Validate
 import com.blackbuild.klum.ast.runtime.KlumModelException
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import fixture.lifecycle.Application
 import fixture.lifecycle.Application_DSL
 import fixture.lifecycle.Environment
@@ -79,6 +81,14 @@ class LifecycleClient {
         assert us.phases == environmentPhases
         assert Environment.validations == 2
         assert KlumObjectSupport.of(eu).structure.owningRelationship.empty
+        // This packaged consumer runs with the core JARs and without Bean validation dependencies.
+        def result = KlumObjectSupport.of(orders.services.first()).validation.result
+        assert result.modelType.orElseThrow().is(Service)
+        assert result.owningRelationship.orElseThrow().declaringClass.is(Application)
+        assert result.owningRelationship.orElseThrow().name == 'services'
+        assert result.issues.size() == 1 && result.maxLevel == Validate.Level.WARNING
+        assert result.issues.first().origins == Set.of(
+                KlumValidationOrigin.explicitReport(KlumValidationOrigin.ReportTarget.EXPLICIT))
         assert applicationDocument.image == 'input:v1'
         assert !applicationDocument.containsKey('environment')
     }

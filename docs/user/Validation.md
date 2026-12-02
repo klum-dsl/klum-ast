@@ -292,6 +292,44 @@ set cannot identify or count unique constraint occurrences. Non-Bean origins ret
 has no Jakarta dependency; it stores only annotation Class and String facts, without annotation instances, descriptors,
 violations, attributes or invalid values.
 
+### Reading a captured validation result
+
+A CLI or importer can retain `KlumValidationException.getValidationResults()` and read it after the catch block.
+The reader needs only the captured result and issues. It can name the concrete Model type and its immediate incoming
+declaration independently of any producer-known member. A Bean origin contributes its own constraint type and templates.
+The field and Bean facts can coexist on one issue when their findings compare equal.
+
+(See: `RelationshipMetadataConsumerTest#'reads a captured validation result in separately compiled Java and Groovy consumers'`.)
+
+```java
+KlumValidationResult result = capturedResult;
+Class<?> modelType = result.getModelType().orElseThrow(); // Child
+KlumSchemaRelationship incoming = result.getOwningRelationship().orElseThrow(); // RootBase#child
+
+KlumValidationOrigin field = issue.getOrigins().stream()
+        .filter(origin -> origin.getKind() == KlumValidationOrigin.Kind.FIELD)
+        .findFirst().orElseThrow();
+KlumValidationOrigin bean = issue.getOrigins().stream()
+        .filter(origin -> origin.getKind() == KlumValidationOrigin.Kind.BEAN_CONSTRAINT)
+        .findFirst().orElseThrow();
+String declaration = incoming.getDeclaringClass().getSimpleName() + "#" + incoming.getName()
+        + " → " + field.getDeclaringClass().orElseThrow().getSimpleName()
+        + "#" + field.getMemberName().orElseThrow();
+Class<?> constraintType = bean.getBeanConstraintType().orElseThrow(); // CronRequired
+String actual = bean.getViolationMessageTemplate().orElseThrow(); // Field '{requiredField}' must be set
+String descriptorDefault = bean.getDescriptorMessageTemplate().orElseThrow(); // Schedule required
+```
+
+Here the declaration label is `RootBase#child → ChildBase#cron`. It combines one incoming edge and one field declaration.
+A separate explicit report at `cron` carries only `EXPLICIT_REPORT` with its reporter target. A custom finding created with the
+legacy issue constructor carries `UNAVAILABLE`, which can also appear alongside known origins on a combined issue.
+Treat empty optionals as unavailable and label findings using the facts their origins supply. The example uses no Model
+values, parsed diagnostic text or extra validation pass.
+
+Same-version Java serialization with compatible Schema classes preserves the result, its issue origins and the first
+representative's exception. Captured metadata contains no live Builder or provider objects. Historical streams and Schema
+evolution are outside this compatibility boundary.
+
 ## Domain-defined relationship constraints
 
 A Schema library can define a runtime-retained field annotation with `@RelationshipConstraint`. Its two-parameter Groovy

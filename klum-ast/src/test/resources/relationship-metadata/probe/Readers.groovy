@@ -75,14 +75,21 @@ class StaticReader {
         assert declaringClass.orElseThrow().is(model.getClass().superclass)
         assert origin.memberName.orElseThrow() == 'cron'
         assert origin.reportTarget.empty && origin.relationshipConstraintType.empty
-        KlumValidationOrigin bean = KlumValidationOrigin.beanConstraint(Binding, 'actual', 'default')
-        assert bean.kind == KlumValidationOrigin.Kind.BEAN_CONSTRAINT
-        assert bean.beanConstraintType.orElseThrow().is(Binding)
-        assert bean.violationMessageTemplate.orElseThrow() == 'actual'
-        assert bean.descriptorMessageTemplate.orElseThrow() == 'default'
-        assert bean.declaringClass.empty && bean.memberName.empty
         assert origin.beanConstraintType.empty
+    }
 
+    static void captured(KlumValidationResult result, Class<?> modelClass, Class<?> owningSchema, Class<?> constraintType) {
+        assert result.modelType.orElseThrow().is(modelClass)
+        KlumSchemaRelationship incoming = result.owningRelationship.orElseThrow()
+        assert incoming.declaringClass.is(owningSchema)
+        assert incoming.name == 'child'
+        KlumValidationOrigin bean = result.issues.collectMany { it.origins }.find {
+            it.kind == KlumValidationOrigin.Kind.BEAN_CONSTRAINT
+        }
+        assert bean.beanConstraintType.orElseThrow().is(constraintType)
+        assert bean.violationMessageTemplate.orElseThrow() == "Field '{requiredField}' must be set"
+        assert bean.descriptorMessageTemplate.orElseThrow() == 'Schedule required'
+        assert bean.declaringClass.empty && bean.memberName.empty
     }
 }
 
@@ -108,15 +115,22 @@ class DynamicReader {
         assert origin.declaringClass.orElseThrow().is(model.class.superclass)
         assert origin.memberName.orElseThrow() == 'cron'
         assert origin.reportTarget.empty && origin.relationshipConstraintType.empty
-        KlumValidationOrigin bean = KlumValidationOrigin.beanConstraint(Binding, 'actual', 'default')
-        assert bean.kind == KlumValidationOrigin.Kind.BEAN_CONSTRAINT
-        assert bean.beanConstraintType.orElseThrow().is(Binding)
-        assert bean.violationMessageTemplate.orElseThrow() == 'actual'
-        assert bean.descriptorMessageTemplate.orElseThrow() == 'default'
-        assert bean.declaringClass.empty && bean.memberName.empty
         assert origin.beanConstraintType.empty
-
         assert saved.owningRelationship.orElseThrow() == structure.owningRelationship.orElseThrow()
         assert !structure.getOwningRelationshipAnnotation(Deprecated).present
+    }
+
+    static void captured(result, modelClass, owningSchema, constraintType) {
+        assert result.modelType.orElseThrow().is(modelClass)
+        def incoming = result.owningRelationship.orElseThrow()
+        assert incoming.declaringClass.is(owningSchema)
+        assert incoming.name == 'child'
+        def bean = result.issues.collectMany { it.origins }.find {
+            it.kind == KlumValidationOrigin.Kind.BEAN_CONSTRAINT
+        }
+        assert bean.beanConstraintType.orElseThrow().is(constraintType)
+        assert bean.violationMessageTemplate.orElseThrow() == "Field '{requiredField}' must be set"
+        assert bean.descriptorMessageTemplate.orElseThrow() == 'Schedule required'
+        assert bean.declaringClass.empty && bean.memberName.empty
     }
 }
