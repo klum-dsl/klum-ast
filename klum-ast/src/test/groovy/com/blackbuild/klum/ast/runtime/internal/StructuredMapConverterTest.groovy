@@ -25,7 +25,11 @@ package com.blackbuild.klum.ast.runtime.internal
 
 import com.blackbuild.klum.ast.AbstractDSLSpec
 import com.blackbuild.klum.ast.runtime.KlumModelException
+import com.blackbuild.klum.ast.runtime.StructuredInputFailure.Category
 import com.blackbuild.klum.ast.runtime.generated.GeneratedInput
+import groovy.lang.DelegatingMetaClass
+import groovy.lang.GroovyObject
+import groovy.lang.MetaMethod
 import groovyjarjarasm.asm.AnnotationVisitor
 import groovyjarjarasm.asm.ClassReader
 import groovyjarjarasm.asm.ClassVisitor
@@ -85,6 +89,7 @@ class StructuredMapConverterTest extends AbstractDSLSpec {
         entry.methods()[0].parameterTypes == [String, String] as Class[]
         !entry.methods()[0].getAnnotation(GeneratedInput.Converter).parameterFacts()
     }
+    @Issue(['952', '1152'])
     def 'first value failure retains initializers and prior work and never invokes later operations: #bad'() {
         given:
         def type = schema('''
@@ -125,6 +130,13 @@ class StructuredMapConverterTest extends AbstractDSLSpec {
         observed != null
         observed.message.contains('ordered.yaml')
         observed.message.contains('/intervals/bad~1~0key')
+        with(observed.structuredInputFailure) {
+            category == (bad == 'bad' ? Category.SELECTED_INVOCATION_FAILED : Category.PAYLOAD_REJECTED)
+            pointer == '/intervals/bad~1~0key'
+            externalName == 'intervals'
+            operation.name == 'interval'
+            selectedConverter.name == 'fromString'
+        }
         partial == ['seed', 'converted:one']
         result.intervals.values()*.value == partial
         audit.events == (bad == 'bad' ? ['one', 'bad', 'applied'] : ['one', 'applied'])
@@ -134,6 +146,7 @@ class StructuredMapConverterTest extends AbstractDSLSpec {
         bad << ['bad', null, 12, true, "${12}", new Object(), new StringBuilder('one'), [:], []]
     }
 
+    @Issue(['952', '1152'])
     def 'non-String data keys reject at the reached entry without coercion: #badKey'() {
         given:
         def type = schema('''
@@ -159,11 +172,76 @@ class StructuredMapConverterTest extends AbstractDSLSpec {
         observed.message.contains('keys.yaml')
         observed.message.contains('/intervals')
         observed.message.contains('String data-map key')
+        with(observed.structuredInputFailure) {
+            category == Category.PAYLOAD_REJECTED
+            pointer == '/intervals'
+            externalName == 'intervals'
+            expectedPayload == 'String data-map key'
+        }
         result.intervals.collectEntries { key, value -> [(key): value.value] } == [first: 'one']
         input.size() == 3
 
         where:
         badKey << [null, 3, true, "${3}", new Object(), new StringBuilder('key')]
+    }
+
+    @Issue('1152')
+    def 'selected invocation reports the route both before converter dispatch and after successful conversion'() {
+        given:
+        def type = schema('''
+            class Interval {
+                static List<String> calls = []
+                static Interval fromString(String raw) { calls.add(raw); new Interval() }
+            }
+            class RejectingKeyOrder implements Comparator<String> {
+                static final IllegalStateException FAILURE = new IllegalStateException('Map insertion rejected')
+                int compare(String first, String second) { throw FAILURE }
+            }
+            @DSL class Schedule {
+                Map<String, Interval> intervals = new TreeMap<>(new RejectingKeyOrder())
+            }
+        ''')
+        def converter = artifacts.loadClass('mapconverter.Interval')
+        def comparator = artifacts.loadClass('mapconverter.RejectingKeyOrder')
+        KlumModelException observed
+
+        when:
+        def model = type.Create.With {
+            if (rejectDispatch) {
+                def active = (GroovyObject) delegate
+                def rejecting = new DelegatingMetaClass(active.metaClass) {
+                    @Override
+                    MetaMethod pickMethod(String name, Class[] types) {
+                        name == 'interval' ? null : super.pickMethod(name, types)
+                    }
+                }
+                rejecting.initialize()
+                active.setMetaClass(rejecting)
+            }
+            try { applyStruct([intervals: [first: 'PT5S']], 'schedule.yaml') }
+            catch (KlumModelException failure) { observed = failure }
+        }
+
+        then:
+        observed != null
+        model.intervals.isEmpty()
+        converter.calls == (rejectDispatch ? [] : ['PT5S'])
+        if (rejectDispatch) {
+            assert observed.cause instanceof IllegalArgumentException
+            assert observed.cause.message.contains('Groovy selection does not match')
+        } else {
+            assert observed.cause.is(comparator.FAILURE)
+        }
+        with(observed.structuredInputFailure) {
+            category == Category.SELECTED_INVOCATION_FAILED
+            pointer == '/intervals/first'
+            selectedConverter.name == 'fromString'
+            selectedConverter.targetType == 'mapconverter.Interval'
+            expectedPayload == 'String'
+        }
+
+        where:
+        rejectDispatch << [true, false]
     }
 
     def 'supplied Map iteration order and literal names survive value population'() {
@@ -367,6 +445,7 @@ class StructuredMapConverterTest extends AbstractDSLSpec {
         thrown(KlumModelException)
     }
 
+    @Issue(['952', '1152'])
     def 'CharSequence-only Map converters use their projected payload signature'() {
         given:
         def type = schema('@DSL class Schedule { Map<String, Duration> intervals }')
@@ -379,6 +458,18 @@ class StructuredMapConverterTest extends AbstractDSLSpec {
         ordinary.intervals == [first: Duration.ofSeconds(2)]
         contract.entries().intervals.payload().item().type() == CharSequence
         type.Create.FromStruct([intervals: [first: 'PT2S']]).intervals == ordinary.intervals
+
+        when:
+        type.Create.FromStruct([intervals: [first: new StringBuilder('PT2S')]])
+
+        then:
+        def failure = thrown(KlumModelException)
+        with(failure.structuredInputFailure) {
+            category == Category.PAYLOAD_REJECTED
+            expectedPayload == 'String'
+            operation.descriptor == '(Ljava/lang/String;Ljava/lang/CharSequence;)Ljava/time/Duration;'
+            selectedConverter.descriptor == '(Ljava/lang/CharSequence;)Ljava/time/Duration;'
+        }
     }
 
     def 'separately compiled inherited value routes retain ordinary dispatch and reject descendant shadowing'() {

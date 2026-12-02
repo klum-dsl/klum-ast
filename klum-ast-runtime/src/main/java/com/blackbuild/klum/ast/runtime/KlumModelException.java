@@ -63,8 +63,11 @@ public class KlumModelException extends KlumException {
 
     // Linked by StructuredInputFailures inside the runtime module.
     private static KlumModelException wrapStructuredInput(String message, Throwable cause, Facts facts) {
-        StructuredInputFailure child = cause instanceof KlumModelException failure ? failure.structuredInputFailure : null;
-        return new KlumModelException(message, cause, child != null || facts == null ? child : new StructuredInputFailure(facts));
+        StructuredInputFailure context = cause instanceof KlumModelException child ? child.structuredInputFailure : null;
+        if (context == null && facts != null) {
+            context = new StructuredInputFailure(facts);
+        }
+        return new KlumModelException(message, cause, context);
     }
 
     /** Returns the in-process Struct context, or null when unavailable, including after Java deserialization. */

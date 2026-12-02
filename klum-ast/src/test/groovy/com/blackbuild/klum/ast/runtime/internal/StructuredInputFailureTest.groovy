@@ -117,4 +117,35 @@ class StructuredInputFailureTest extends AbstractDSLSpec {
         then:
         noExceptionThrown()
     }
+
+    def 'root location is empty while a missing construction key has no reached pointer'() {
+        given:
+        createClass('''
+            package failurelocation
+            import com.blackbuild.klum.ast.DSL
+            import com.blackbuild.klum.ast.Key
+            @DSL class Service { @Key String name }
+        ''')
+        def artifacts = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], getClass().classLoader)
+        def service = artifacts.loadClass('failurelocation.Service')
+
+        when:
+        service.Create.FromStruct(input as Map, 'service.yaml')
+
+        then:
+        def failure = thrown(KlumModelException)
+        with(failure.structuredInputFailure) {
+            category == Category.PAYLOAD_REJECTED
+            pointer == location
+            schemaMember?.name == member
+        }
+
+        cleanup:
+        artifacts?.close()
+
+        where:
+        input | location | member
+        null  | ''       | null
+        [:]   | null     | 'name'
+    }
 }

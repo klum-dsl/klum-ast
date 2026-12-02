@@ -297,3 +297,15 @@ paired declarations; they are not integrity checks or stale-JAR detection.
 
 Parameter annotations do **not** add runtime validation. For example, `'not digits'` still reaches this constructor:
 automatic parameter enforcement remains separate in [#971](https://github.com/klum-dsl/klum-ast/issues/971).
+
+## Structured input failure context
+
+When a Struct failure has a [typed context](Structured-Input.md#inspect-a-structured-input-failure),
+`getSelectedConverter()` can identify the compiler-recorded converter declaration and the conversion
+target. For a converter-backed container this is the element or Map value type, which may differ from
+the converter method's declared return type. The expected input payload can still be `String` when
+the selected Builder operation accepts `CharSequence`.
+
+The association describes the selected route. Dispatch can fail before conversion, and assignment
+or attachment can fail after conversion succeeds. Use the existing cause for technical failure
+information. Ordinary generated Builder converter calls continue to use their existing exception behavior.

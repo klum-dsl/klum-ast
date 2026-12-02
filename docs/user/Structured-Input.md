@@ -1440,6 +1440,49 @@ Related language work: [#932](https://github.com/klum-dsl/klum-ast/issues/932); 
 remains [#529](https://github.com/klum-dsl/klum-ast/issues/529).
 
 
+### Inspect a structured input failure
+
+When `FromStruct` or active `applyStruct` attributes a reached failure, the existing
+`KlumModelException` exposes an immutable `StructuredInputFailure` through
+`getStructuredInputFailure()` (Groovy property `structuredInputFailure`). The exception
+retains its message, breadcrumbs and immediate cause.
+
+- `PAYLOAD_REJECTED` identifies a reached input shape, type or value check.
+- `UNADMITTED_INPUT` identifies a name or input with no admitted route at that position.
+- `SELECTED_INVOCATION_FAILED` identifies a failure while dispatching or performing a selected public Builder operation.
+
+The context exposes the opaque source label, escaped JSON Pointer, effective external name,
+Schema declaration, selected public operation, selected converter and target, and expected payload
+description independently. Unavailable facts are `null`. An empty pointer identifies the root,
+an absent key has no reached child pointer, and a non-String key identifies its container.
+An unadmitted spelling can appear in the pointer even when the effective name and declaration
+are unavailable. Declaration owners use binary names, and recorded method signatures use JVM descriptors.
+
+(See: `StructuredYamlDocumentaryTest#'read a typed failure after the caller parses YAML'`.)
+
+```groovy
+@DSL class Service {
+    @Struct.Name('server-port') int port
+}
+
+// Parsed by the caller from service.yaml.
+Map parsed = ['server-port': 'unavailable']
+try {
+    Service.Create.FromStruct(parsed, 'service.yaml')
+} catch (KlumModelException failure) {
+    def context = failure.structuredInputFailure
+    assert context.category == StructuredInputFailure.Category.PAYLOAD_REJECTED
+    assert context.pointer == '/server-port'
+    assert context.schemaMember.name == 'port'
+    assert context.expectedPayload == 'int'
+}
+```
+
+When an existing Struct wrapper catches an immediately attributed child failure, it exposes
+the same context while retaining the child exception as its cause. A contract-read failure,
+an unattributed lifecycle failure, or a Java-deserialized exception can have a `null` context.
+Consumers choose how to render and disclose the facts. See [converter route facts](Converters.md#structured-input-failure-context).
+
 ## Advisory input examples
 
 `@Struct.Examples` provides documentary strings. They are emitted as JSON Schema string examples, without parsing or

@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast.runtime.internal
 
 import com.blackbuild.klum.ast.AbstractDSLSpec
 import com.blackbuild.klum.ast.runtime.KlumModelException
+import com.blackbuild.klum.ast.runtime.StructuredInputFailure.Category
 import groovy.transform.CompileStatic
 import groovyjarjarasm.asm.AnnotationVisitor
 import groovyjarjarasm.asm.ClassReader
@@ -475,6 +476,7 @@ class StructuredOwnedSequenceTest extends AbstractDSLSpec {
         input << [null, [:], 'text', 42, true, new LinkedHashSet()]
     }
 
+    @Issue(['952', '1152'])
     def 'attachment failure reports input index even after comparator-equivalent insertions for #kind'() {
         given:
         def service = schema('@Struct.Name("r/o~utes") ' + kind + '<Route> routes = new TreeSet(new RejectingOrder())')
@@ -488,6 +490,7 @@ class StructuredOwnedSequenceTest extends AbstractDSLSpec {
         failure.message.contains('/r~1o~0utes/2')
         deepest(failure) instanceof IllegalArgumentException
         deepest(failure).message == 'incomparable route'
+        failure.structuredInputFailure == null
         service.children.size() == 3
         service.active.routes*.path == ['/a']
         service.children*.modelPath == ['<root>.routes[0]', '<root>.routes[0]', null]
@@ -497,6 +500,7 @@ class StructuredOwnedSequenceTest extends AbstractDSLSpec {
         kind << ['SortedSet', 'NavigableSet']
     }
 
+    @Issue(['952', '1152'])
     def 'body failures retain the nested input pointer and cyclic containers stop when reached'() {
         given:
         def service = schema('@Struct.Name("r/o~utes") List<Route> routes')
@@ -509,7 +513,16 @@ class StructuredOwnedSequenceTest extends AbstractDSLSpec {
         then:
         def failure = thrown(KlumModelException)
         failure.message.contains('/r~1o~0utes/1')
+        failure.cause.class == KlumModelException
         failure.cause.message.contains('/r~1o~0utes/1/path')
+        failure.structuredInputFailure.is(failure.cause.structuredInputFailure)
+        with(failure.structuredInputFailure) {
+            category == Category.PAYLOAD_REJECTED
+            pointer == '/r~1o~0utes/1/path'
+            externalName == 'path'
+            schemaMember.declaringType == 'setprobe.Route'
+            schemaMember.name == 'path'
+        }
         service.active.routes*.path == ['/first']
     }
 
