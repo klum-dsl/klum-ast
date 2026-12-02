@@ -23,14 +23,21 @@
  */
 package com.blackbuild.klum.ast.runtime;
 
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Facts;
 import com.blackbuild.klum.ast.runtime.internal.process.BreadcrumbCollector;
+
+import java.io.Serial;
 
 /**
  * Denotes an exception thrown during the creation of a model.
  */
 public class KlumModelException extends KlumException {
 
+    @Serial
+    private static final long serialVersionUID = 5188433732195049703L;
+
     private final String breadCrumbPath;
+    private final transient StructuredInputFailure structuredInputFailure;
 
     public KlumModelException() {
         this(null, null);
@@ -41,12 +48,28 @@ public class KlumModelException extends KlumException {
     }
 
     public KlumModelException(String message, Throwable cause) {
+        this(message, cause, null);
+    }
+
+    private KlumModelException(String message, Throwable cause, StructuredInputFailure context) {
         super(message, cause);
+        this.structuredInputFailure = context;
         this.breadCrumbPath = BreadcrumbCollector.getInstance().getFullPath();
     }
 
     public KlumModelException(Throwable cause) {
         this(null, cause);
+    }
+
+    // Linked by StructuredInputFailures inside the runtime module.
+    private static KlumModelException wrapStructuredInput(String message, Throwable cause, Facts facts) {
+        StructuredInputFailure child = cause instanceof KlumModelException failure ? failure.structuredInputFailure : null;
+        return new KlumModelException(message, cause, child != null || facts == null ? child : new StructuredInputFailure(facts));
+    }
+
+    /** Returns the in-process Struct context, or null when unavailable, including after Java deserialization. */
+    public StructuredInputFailure getStructuredInputFailure() {
+        return structuredInputFailure;
     }
 
     public String getBreadCrumbPath() {

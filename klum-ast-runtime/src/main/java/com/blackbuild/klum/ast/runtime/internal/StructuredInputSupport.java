@@ -25,12 +25,16 @@ package com.blackbuild.klum.ast.runtime.internal;
 
 import com.blackbuild.klum.ast.runtime.KlumBuilder;
 import com.blackbuild.klum.ast.runtime.KlumModelException;
+import com.blackbuild.klum.ast.runtime.StructuredInputFailure.Category;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.Entry;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.ScalarAlternatives;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.Key;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.Payload;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.Kind;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.Role;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Facts;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.MethodIdentity;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Route;
 import com.blackbuild.klum.ast.runtime.internal.process.BreadcrumbCollector;
 import com.blackbuild.klum.ast.runtime.internal.process.PhaseDriver;
 import groovy.lang.Closure;
@@ -128,10 +132,15 @@ public final class StructuredInputSupport {
 
     private static KlumModelException problem(String source, String path, Class<?> contract, String name,
                                                String expected, Object actual, Throwable cause) {
+        return problem(source, path, contract, name, expected, actual, cause, null);
+    }
+
+    private static KlumModelException problem(String source, String path, Class<?> contract, String name,
+                                               String expected, Object actual, Throwable cause, Facts facts) {
         String message = source + " at '" + (path.isEmpty() ? "/" : path) + "', external name '" + name
                 + "', public Builder " + contract.getName() + ": expected " + expected + "; actual "
                 + (actual == null ? "null" : actual.getClass().getName());
-        return cause == null ? new KlumModelException(message) : new KlumModelException(message, cause);
+        return StructuredInputFailures.wrap(message, cause, facts);
     }
 
     private enum Position {
@@ -181,6 +190,18 @@ public final class StructuredInputSupport {
     private record Invocation(String source, String path, Entry entry, Method method) {
         private String fieldName() { return entry.source().substring(entry.source().indexOf('#') + 1); }
 
+        private String expectedPayload() {
+            Payload payload = entry.payload();
+            if (entry.role() == Role.COMMAND) return "empty Map";
+            if (payload.kind() == Kind.NESTED_OBJECT) return "domain Map";
+            if (payload.kind() == Kind.RAW_DATA) return "RawData root Map with String keys";
+            if (entry.role() == Role.PROPERTY && payload.item() != null) payload = payload.item();
+            if (payload.kind() == Kind.LIST) return "List";
+            if (payload.kind() == Kind.MAP) return "Map with String keys";
+            if (payload.type() == String.class || payload.type() == CharSequence.class) return "String";
+            return payload.type().getTypeName();
+        }
+
         private void recordInvocation(InternalKlumBuilder<?> builder) {
             BuilderDispatchSupport.recordInvocation(builder, entry.operation());
             BreadcrumbCollector.getInstance().setVerb(entry.operation());
@@ -201,9 +222,16 @@ public final class StructuredInputSupport {
                 while (cause instanceof InvokerInvocationException && cause.getCause() != null) cause = cause.getCause();
                 if (cause instanceof Error error) throw error;
                 throw problem(source, argumentPath, entry.contract(), entry.externalName(),
-                        "successful invocation of " + method, arguments.length == 1 ? arguments[0] : arguments, cause);
+                        "successful invocation of " + method, arguments.length == 1 ? arguments[0] : arguments, cause,
+                        entryFacts(Category.SELECTED_INVOCATION_FAILED, source, argumentPath, entry, method, expectedPayload()));
             }
         }
+    }
+
+    private static Facts entryFacts(Category category, String source, String path, Entry entry, Method method, String expected) {
+        Route route = entry.route();
+        return new Facts(category, source, path, entry.externalName(), route == null ? null : route.schemaMember(),
+                MethodIdentity.of(method), route == null ? null : route.converter(), expected);
     }
 
     private static final class Traversal {
@@ -268,7 +296,7 @@ public final class StructuredInputSupport {
                 for (Entry entry : decoded.entries().values()) planEntry(entry, path);
                 return decoded;
             } catch (KlumModelException failure) {
-                throw new KlumModelException(source + " at '" + (path.isEmpty() ? "/" : path) + "': " + failure.getMessage(), failure);
+                throw StructuredInputFailures.wrap(source + " at '" + (path.isEmpty() ? "/" : path) + "': " + failure.getMessage(), failure, null);
             }
         }
 
