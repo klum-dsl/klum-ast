@@ -19,7 +19,11 @@ If preview is not admitted, a draft **fails closed at ready admission before exp
 valid current draft with temporarily unknown mergeability; it does not execute full fallback. Unknown readiness and stale
 or ambiguous identities also fail closed. Current ready inputs retain ordinary full qualification, or complete positive
 prose admission when eligible; forks and retargets cannot obtain a new preview exemption. Unavailable credentials/tooling
-never supply qualification success.
+never supply qualification success. JUnit reporting and compatibility evidence upload require a successful or failed
+product build step. Final confirmation still runs after a pre-build refusal.
+
+The event gate records an `Admission notice` in the classification job log and step summary when live admission is
+declined. The notice uses a fixed policy reason or a generic message when live identity checks are unavailable.
 
 The [workflow](../../.github/workflows/pr-qualification.yml) subscribes to `ready_for_review`, including promotion without
 a push, and recomputes the complete PR diff. It does **not** subscribe to `converted_to_draft`: re-draft changes no product
