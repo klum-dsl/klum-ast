@@ -70,7 +70,11 @@ public class KlumModelException extends KlumException {
         return new KlumModelException(message, cause, context);
     }
 
-    /** Returns the in-process Struct context, or null when unavailable, including after Java deserialization. */
+    /**
+     * Returns the in-process Struct context, or null when unavailable, including after Java deserialization.
+     * When a Struct wrapper propagates context, it belongs to the attributed failure of the immediate cause.
+     * Read its source label and pointer together because they may identify input from another construction.
+     */
     public StructuredInputFailure getStructuredInputFailure() {
         return structuredInputFailure;
     }

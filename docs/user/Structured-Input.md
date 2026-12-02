@@ -1478,9 +1478,13 @@ try {
 }
 ```
 
-When an existing Struct wrapper catches an immediately attributed child failure, it exposes
-the same context while retaining the child exception as its cause. A contract-read failure,
-an unattributed lifecycle failure, or a Java-deserialized exception can have a `null` context.
+When a Struct wrapper propagates context from its immediate cause, it exposes the same context
+for that cause's attributed failure. For example, a converter can propagate a failure from
+another Struct construction. The source label and pointer may then identify a different input
+document from the outermost construction. Interpret the source label and pointer together.
+
+A contract-read failure, an unattributed lifecycle failure, or a Java-deserialized exception can
+have a `null` context.
 Consumers choose how to render and disclose the facts. See [converter route facts](Converters.md#structured-input-failure-context).
 
 ## Advisory input examples

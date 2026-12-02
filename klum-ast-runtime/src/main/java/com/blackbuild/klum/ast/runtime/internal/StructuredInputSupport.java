@@ -182,6 +182,8 @@ public final class StructuredInputSupport {
     }
 
     private record Invocation(String source, String path, Entry entry, Method method) {
+        // Only field-backed assignment and owned relationship routes use this name. The resolver always
+        // supplies their Schema declaration, and inheritance and naming profiles preserve it.
         private String fieldName() { return entry.route().schemaMember().name(); }
 
         private String expectedPayload() {
