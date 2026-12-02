@@ -123,6 +123,15 @@ public class Main {
         JavaProbe.require(capture(validation.getResult()) == result && readCaptured(result) == cron
                 && checkControls(result) == unavailable && unavailable.getException() == cause, "Repeated reads preserve identity");
 
+        for (int attempt = 0; attempt < 2; attempt++) {
+            List<KlumValidationResult> verified = validation.verify();
+            JavaProbe.require(verified.size() == 1 && verified.get(0) == result, "Verify returns the stored result");
+            JavaProbe.require(readCaptured(verified.get(0)) == cron && checkControls(result) == unavailable,
+                    "Verify preserves issue identity, severity and suppression");
+        }
+        JavaProbe.require(CronRequiredValidator.getRejected() == 1 && ImportValidator.getRuns() == 1,
+                "Repeated verify does not rerun Bean or SPI validation");
+
         Object[] restored = roundTrip(new Object[] {child, result, cron, unavailable});
         KlumValidationResult restoredResult = (KlumValidationResult) restored[1];
         JavaProbe.require(KlumObjectSupport.of((Child) restored[0]).getValidation().getResult() == restoredResult,

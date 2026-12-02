@@ -78,6 +78,8 @@ public final class KlumValidationOrigin implements Serializable {
         this.beanConstraintType = Objects.requireNonNull(constraintType, "constraintType");
         this.violationMessageTemplate = Objects.requireNonNull(violationMessageTemplate, "violationMessageTemplate");
         this.descriptorMessageTemplate = Objects.requireNonNull(descriptorMessageTemplate, "descriptorMessageTemplate");
+        if (!constraintType.isAnnotation())
+            throw new IllegalArgumentException("constraintType must be an annotation type");
     }
 
     /** Snapshots the actual Schema field known by a field-validation producer. */
@@ -114,6 +116,7 @@ public final class KlumValidationOrigin implements Serializable {
      * Snapshots provider-known Bean constraint facts without retaining Jakarta/provider objects.
      * The actual violation template may differ from the descriptor default. No declaring member or unique
      * constraint occurrence is claimed. All three facts must be supplied by the producer.
+     * @throws IllegalArgumentException if the constraint type is not an annotation
      */
     public static KlumValidationOrigin beanConstraint(Class<? extends Annotation> constraintType,
                                                       String violationMessageTemplate,

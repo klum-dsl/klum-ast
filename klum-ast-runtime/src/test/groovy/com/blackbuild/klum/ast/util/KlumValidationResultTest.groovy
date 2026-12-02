@@ -304,6 +304,16 @@ WARNING path#method2(): Warning message 2"""
         KlumValidationOrigin.field(OriginFixture.getDeclaredField('x')).descriptorMessageTemplate.empty
     }
 
+    @Issue('1151')
+    def 'Bean origin rejects an ordinary Class from a dynamic caller'() {
+        when:
+        KlumValidationOrigin.beanConstraint(String, 'actual', 'default')
+
+        then:
+        IllegalArgumentException error = thrown()
+        error.message == 'constraintType must be an annotation type'
+    }
+
     private static class OriginFixture {
         String x
         void rule() {}

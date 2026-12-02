@@ -139,14 +139,22 @@ compiled static and dynamic Groovy identify the exact concrete Model Class, the 
 and a real Bean constraint's distinct actual and descriptor templates. Java renders a bounded declaration label from the
 incoming declaration and inherited field origin. The matching core, Bean and unattributed contributors occupy one warning
 in the legacy ordering. A stand-alone explicit report and a stand-alone legacy finding use the same member text and retain
-their own origins. The fixture checks suppression and producer counts, and uses one ordinary Java serialization stream to
-verify identity between the restored Model's result and the restored issues, including the producer exception.
+their own origins. Repeated `verify()` returns the identical stored result and combined issue, with unchanged severity,
+suppression and Bean/SPI invocation counts. One ordinary Java serialization stream verifies identity between the restored
+Model's result and the restored issues, including the producer exception.
 
 The existing harness runs on the Java 17 classpath for Groovy 3/4/5 and on the module path for Groovy 4/5, using the
-shipped optional Bean adapter and provider. The core-only controls from prior slices still cover clean/absent results,
-Template boundaries and first-representative aggregation. The [Validation guide example](../user/Validation.md#reading-a-captured-validation-result)
-links back to the documentary test. Synchronize #1151's acceptance links and Sonar findings during authorized delivery.
-This fixture establishes KlumAST consumer evidence for the ScHelm use case.
+shipped optional Bean adapter and provider. The existing JAR-only `RootRecipeConsumerTest` verifies the core-only packaged
+boundary through its separately compiled static Groovy `LifecycleClient`: the recipe's stored Service result exposes the
+Model Class, incoming `Application#services` declaration and explicit reporter origin. Its classpath (Groovy 3/4/5) and
+module path (Groovy 4/5) omit the Bean adapter, Jakarta Validation and Hibernate Validator. This reuses the existing
+Schema, consumer compilation and JVM launch in each lane. Earlier controls cover clean/absent results, Template boundaries
+and first-representative aggregation. The Bean origin factory rejects a non-annotation Class, including from raw Java
+and dynamic Groovy callers.
+
+The [Validation guide example](../user/Validation.md#reading-a-captured-validation-result) links back to the documentary
+test. Synchronize #1151's acceptance links and Sonar findings during authorized delivery. This fixture establishes
+KlumAST consumer evidence for the ScHelm use case.
 
 ## Validation and requirement map
 

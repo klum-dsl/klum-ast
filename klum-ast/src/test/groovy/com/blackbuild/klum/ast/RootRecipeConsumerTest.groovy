@@ -50,6 +50,7 @@ import java.util.jar.JarOutputStream
 class RootRecipeConsumerTest extends Specification {
     @Rule TemporaryFolder temporaryFolder = new TemporaryFolder()
 
+    @Issue('1151')
     @Tag('documentary')
     @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#consumer-owned-environment-setup')
     def 'JAR-only clients consume recipe and Struct overlays and consumer-owned lifecycle context with named modules=#named'() {
@@ -109,6 +110,10 @@ class RootRecipeConsumerTest extends Specification {
                     !path.fileName.toString().startsWith('klum-cast-compile-')
         }
         assert runtime.every { it.fileName.toString().endsWith('.jar') }
+        assert !runtime.any { path ->
+            String name = path.fileName.toString()
+            ['klum-ast-bean-validation-', 'jakarta.validation-api-', 'hibernate-validator-'].any { name.startsWith(it) }
+        }
         assert execute(named ? [javaTool('java'), '--module-path', paths(runtime + [legacyConsumer]),
                                 '-m', 'fixture.legacyconsumer/fixture.legacyconsumer.LegacyMain'] :
                 [javaTool('java'), '--class-path', paths(runtime + [legacyConsumer]), 'fixture.legacyconsumer.LegacyMain'])
