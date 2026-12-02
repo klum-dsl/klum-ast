@@ -25,12 +25,16 @@ package com.blackbuild.klum.ast.runtime.internal;
 
 import com.blackbuild.klum.ast.runtime.KlumBuilder;
 import com.blackbuild.klum.ast.runtime.KlumModelException;
+import com.blackbuild.klum.ast.runtime.StructuredInputFailure.Category;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.Entry;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.ScalarAlternatives;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.Key;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.Payload;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.Kind;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.Role;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Facts;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.MethodIdentity;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Route;
 import com.blackbuild.klum.ast.runtime.internal.process.BreadcrumbCollector;
 import com.blackbuild.klum.ast.runtime.internal.process.PhaseDriver;
 import groovy.lang.Closure;
@@ -51,7 +55,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Implementation bridge in the existing non-exported internal package. No metadata leaves this class. */
+/** Internal Struct traversal and invocation through the resolved public Builder contract. */
 public final class StructuredInputSupport {
     private static final String DOMAIN_NAME = "<domain>";
 
@@ -126,12 +130,11 @@ public final class StructuredInputSupport {
             throw new KlumModelException("Structured input requires a nonempty opaque sourceName");
     }
 
-    private static KlumModelException problem(String source, String path, Class<?> contract, String name,
-                                               String expected, Object actual, Throwable cause) {
-        String message = source + " at '" + (path.isEmpty() ? "/" : path) + "', external name '" + name
+    private static String problemMessage(String source, String path, Class<?> contract, String name,
+                                         String expected, Object actual) {
+        return source + " at '" + (path.isEmpty() ? "/" : path) + "', external name '" + name
                 + "', public Builder " + contract.getName() + ": expected " + expected + "; actual "
                 + (actual == null ? "null" : actual.getClass().getName());
-        return cause == null ? new KlumModelException(message) : new KlumModelException(message, cause);
     }
 
     private enum Position {
@@ -179,7 +182,29 @@ public final class StructuredInputSupport {
     }
 
     private record Invocation(String source, String path, Entry entry, Method method) {
-        private String fieldName() { return entry.source().substring(entry.source().indexOf('#') + 1); }
+        // Only field-backed assignment and owned relationship routes use this name. The resolver always
+        // supplies their Schema declaration, and inheritance and naming profiles preserve it.
+        private String fieldName() { return entry.route().schemaMember().name(); }
+
+        private String expectedPayload() {
+            Payload payload = entry.payload();
+            if (entry.role() == Role.PROPERTY && payload.item() != null) payload = payload.item();
+            return switch (payload.kind()) {
+                case EMPTY_OBJECT -> "empty Map";
+                case NESTED_OBJECT -> "domain Map";
+                case RAW_DATA -> "RawData root Map with String keys";
+                case LIST -> "List";
+                case MAP -> "Map with String keys";
+                case ENUM -> enumToken(payload.type());
+                case SCALAR -> expectedScalar(payload.type());
+            };
+        }
+
+        private static String expectedScalar(Class<?> type) {
+            if (type == boolean.class || type == Boolean.class) return "boolean";
+            if (type == String.class || type == CharSequence.class) return "String";
+            return type.getTypeName();
+        }
 
         private void recordInvocation(InternalKlumBuilder<?> builder) {
             BuilderDispatchSupport.recordInvocation(builder, entry.operation());
@@ -200,10 +225,22 @@ public final class StructuredInputSupport {
                 Throwable cause = failure;
                 while (cause instanceof InvokerInvocationException && cause.getCause() != null) cause = cause.getCause();
                 if (cause instanceof Error error) throw error;
-                throw problem(source, argumentPath, entry.contract(), entry.externalName(),
-                        "successful invocation of " + method, arguments.length == 1 ? arguments[0] : arguments, cause);
+                String message = problemMessage(source, argumentPath, entry.contract(), entry.externalName(),
+                        "successful invocation of " + method, arguments.length == 1 ? arguments[0] : arguments);
+                throw StructuredInputFailures.wrap(message, cause,
+                        entryFacts(Category.SELECTED_INVOCATION_FAILED, source, argumentPath, entry, method, expectedPayload()));
             }
         }
+    }
+
+    private static String enumToken(Class<?> type) {
+        return "exact structured enum token of " + type.getName();
+    }
+
+    private static Facts entryFacts(Category category, String source, String path, Entry entry, Method method, String expected) {
+        Route route = entry.route();
+        return new Facts(category, source, path, entry.externalName(), route == null ? null : route.schemaMember(),
+                MethodIdentity.of(method), route == null ? null : route.converter(), expected);
     }
 
     private static final class Traversal {
@@ -223,11 +260,15 @@ public final class StructuredInputSupport {
         }
 
         private Domain domain(Class<?> model, Object input, String path, Position position) {
+            return domain(model, input, path, position, null);
+        }
+
+        private Domain domain(Class<?> model, Object input, String path, Position position, Entry relationship) {
             CompiledBuilderSchema plan = plan(model, path);
             if (!(input instanceof Map<?, ?> map))
-                throw problem(source, path, plan.contract(), DOMAIN_NAME, "domain Map with String keys", input, null);
+                throw domainProblem(plan, relationship, path, "domain Map with String keys", input);
             if (visiting.containsKey(input))
-                throw problem(source, path, plan.contract(), DOMAIN_NAME, ACYCLIC_INPUT, input, null);
+                throw domainProblem(plan, relationship, path, ACYCLIC_INPUT, input);
             Key key = plan.key();
             validatePosition(plan, key, position, path, input);
             String inputKey = null;
@@ -237,9 +278,17 @@ public final class StructuredInputSupport {
             return new Domain(this, plan, map, path, position, inputKey);
         }
 
+        private KlumModelException domainProblem(CompiledBuilderSchema plan, Entry relationship, String path, String expected, Object input) {
+            Facts facts = relationship == null
+                    ? new Facts(Category.PAYLOAD_REJECTED, source, path, null, null, null, null, expected)
+                    : entryFacts(Category.PAYLOAD_REJECTED, source, path, relationship, relationship.dispatch(), expected);
+            return problem(path, plan.contract(), DOMAIN_NAME, expected, input, null, facts);
+        }
+
         private void executeDomain(Domain domain, InternalKlumBuilder<?> builder) {
             CompiledBuilderSchema plan = domain.plan();
-            enter(domain.input(), domain.path(), plan.contract(), DOMAIN_NAME);
+            if (visiting.put(domain.input(), Boolean.TRUE) != null)
+                throw domainProblem(plan, null, domain.path(), ACYCLIC_INPUT, domain.input());
             try {
                 for (Map.Entry<?, ?> supplied : domain.input().entrySet()) {
                     String name = suppliedName(plan, supplied.getKey(), domain.path());
@@ -268,7 +317,7 @@ public final class StructuredInputSupport {
                 for (Entry entry : decoded.entries().values()) planEntry(entry, path);
                 return decoded;
             } catch (KlumModelException failure) {
-                throw new KlumModelException(source + " at '" + (path.isEmpty() ? "/" : path) + "': " + failure.getMessage(), failure);
+                throw StructuredInputFailures.wrap(source + " at '" + (path.isEmpty() ? "/" : path) + "': " + failure.getMessage(), failure, null);
             }
         }
 
@@ -287,8 +336,11 @@ public final class StructuredInputSupport {
         }
 
         private String suppliedName(CompiledBuilderSchema plan, Object supplied, String path) {
-            if (!(supplied instanceof String name))
-                throw problem(source, path, plan.contract(), "<key>", "String domain key", supplied, null);
+            if (!(supplied instanceof String name)) {
+                String expected = "String domain key";
+                throw problem(path, plan.contract(), "<key>", expected, supplied, null,
+                        new Facts(Category.PAYLOAD_REJECTED, source, path, null, null, null, null, expected));
+            }
             return name;
         }
 
@@ -297,13 +349,17 @@ public final class StructuredInputSupport {
         }
 
         private String constructionKeyValue(CompiledBuilderSchema plan, Key key, Position position, String path, Object input) {
-            if (!position.memberKey())
-                throw problem(source, path, plan.contract(), key.externalName(),
+            if (!position.memberKey()) {
+                throw problem(path, plan.contract(), key.externalName(),
                         "no in-document construction key declared by " + key.source() + "; identity belongs to "
-                                + position.authority() + "; inner identity is forbidden even if equal", input, null);
-            if (!(input instanceof String text))
-                throw problem(source, path, plan.contract(), key.externalName(),
-                        "String required construction key declared by " + key.source(), input, null);
+                                + position.authority() + "; inner identity is forbidden even if equal", input, null,
+                        new Facts(Category.UNADMITTED_INPUT, source, path, null, key.declaration(), null, null, null));
+            }
+            if (!(input instanceof String text)) {
+                throw problem(path, plan.contract(), key.externalName(),
+                        "String required construction key declared by " + key.source(), input, null,
+                        keyPayloadFailure(key, path));
+            }
             return text;
         }
 
@@ -311,8 +367,9 @@ public final class StructuredInputSupport {
             if (entry != null) return;
             String spelling = key != null && !key.ignored() && !key.nativeName().equals(key.externalName())
                     ? "; accepted construction key spelling is '" + key.externalName() + "' declared by " + key.source() : "";
-            throw problem(source, path, plan.contract(), name,
-                    "an admitted entry; unavailable declarations: " + plan.rejections() + spelling, input, null);
+            throw problem(path, plan.contract(), name,
+                    "an admitted entry; unavailable declarations: " + plan.rejections() + spelling, input, null,
+                    unadmitted(path));
         }
 
         private String requiredConstructionKey(CompiledBuilderSchema plan, Key key, Position position,
@@ -323,19 +380,31 @@ public final class StructuredInputSupport {
                     return constructionKeyValue(plan, key, position, pointer(path, key.externalName()), supplied.getValue());
                 }
             }
-            throw problem(source, pointer(path, key.externalName()), plan.contract(), key.externalName(),
-                    "required construction key declared by " + key.source() + " (member is absent)", null, null);
+            throw problem(pointer(path, key.externalName()), plan.contract(), key.externalName(),
+                    "required construction key declared by " + key.source() + " (member is absent)", null, null, keyPayloadFailure(key, null));
         }
 
         private void validateMemberKey(CompiledBuilderSchema plan, Key key, String path, Object input) {
-            if (key.ignored())
-                throw problem(source, pointer(path, key.externalName()), plan.contract(), key.externalName(),
+            if (key.ignored()) {
+                throw problem(pointer(path, key.externalName()), plan.contract(), key.externalName(),
                         "available required construction key declared by " + key.source()
-                                + "; " + key.ignoreReason() + "; use an explicit rootKey for a root, or Schema derivation/keyed Map for a child", input, null);
+                                + "; " + key.ignoreReason() + "; use an explicit rootKey for a root, or Schema derivation/keyed Map for a child", input, null,
+                        new Facts(Category.UNADMITTED_INPUT, source, null, null, key.declaration(), null, null, null));
+            }
             List<String> collisions = plan.keyCollisions();
-            if (!collisions.isEmpty())
-                throw problem(source, pointer(path, key.externalName()), plan.contract(), key.externalName(),
-                        "unambiguous required construction key; external-name collision: " + key.source() + ", " + String.join(", ", collisions), input, null);
+            if (!collisions.isEmpty()) {
+                throw problem(pointer(path, key.externalName()), plan.contract(), key.externalName(),
+                        "unambiguous required construction key; external-name collision: " + key.source() + ", " + String.join(", ", collisions), input, null,
+                        unadmitted(null));
+            }
+        }
+
+        private Facts keyPayloadFailure(Key key, String path) {
+            return new Facts(Category.PAYLOAD_REJECTED, source, path, key.externalName(), key.declaration(), null, null, "String");
+        }
+
+        private Facts unadmitted(String path) {
+            return new Facts(Category.UNADMITTED_INPUT, source, path, null, null, null, null, null);
         }
 
         private void execute(Entry entry, Object input, String path, InternalKlumBuilder<?> builder) {
@@ -352,7 +421,7 @@ public final class StructuredInputSupport {
                 }
                 case OWNED_OBJECT -> {
                     if (!(input instanceof Map)) throw bad(entry, path, "domain Map for " + entry.payload().type().getName(), input, null);
-                    Domain child = domain(entry.payload().type(), input, path, directPosition(entry));
+                    Domain child = domain(entry.payload().type(), input, path, directPosition(entry), entry);
                     Invocation invocation = new Invocation(source, path, entry, null);
                     invocation.recordInvocation(builder);
                     builder.createSingleChildWithConfiguration(invocation.fieldName(), entry.payload().type(), false,
@@ -397,7 +466,7 @@ public final class StructuredInputSupport {
 
         private void executeVirtualChild(Entry entry, Object input, String path, InternalKlumBuilder<?> builder) {
             if (!(input instanceof Map)) throw bad(entry, path, "domain Map for " + entry.payload().type().getName(), input, null);
-            Domain child = domain(entry.payload().type(), input, path, Position.DIRECT);
+            Domain child = domain(entry.payload().type(), input, path, Position.DIRECT, entry);
             Invocation invocation = new Invocation(source, path, entry, entry.dispatch());
             invocation.recordInvocation(builder);
             builder.createVirtualChildWithConfiguration(entry.operation(), entry.payload().type(), child::execute,
@@ -407,7 +476,7 @@ public final class StructuredInputSupport {
         private void executeAlternative(Entry entry, Object input, String path, InternalKlumBuilder<?> builder) {
             if (!(input instanceof Map<?, ?> map))
                 throw bad(entry, path, "closed literal alias Map", input, null);
-            enter(input, path, entry.contract(), entry.externalName());
+            enter(entry, input, path);
             try {
                 BreadcrumbCollector.withInputScope(new Invocation(source, path, entry, null).fieldName(), () -> {
                     executeAliasGroups(entry, map, path, builder);
@@ -422,26 +491,30 @@ public final class StructuredInputSupport {
                     throw bad(entry, path, "literal String alias in " + entry.alternatives().keySet(), supplied.getKey(), null);
                 String aliasPath = pointer(path, alias);
                 var alternative = entry.alternatives().get(alias);
-                if (alternative == null)
-                    throw bad(entry, aliasPath, "literal alias in " + entry.alternatives().keySet(), supplied.getValue(), null);
+                if (alternative == null) {
+                    throw problem(aliasPath, entry.contract(), entry.externalName(),
+                            "literal alias in " + entry.alternatives().keySet(), supplied.getValue(), null,
+                            entryFacts(Category.UNADMITTED_INPUT, source, aliasPath, entry, null, null));
+                }
                 executeChildren(entry, supplied.getValue(), aliasPath, builder, alternative);
             }
         }
 
         private void executeSequence(Entry entry, Object input, String path, InternalKlumBuilder<?> builder) {
             if (!(input instanceof List<?> list)) throw bad(entry, path, "List of child-body Maps", input, null);
-            enter(input, path, entry.contract(), entry.externalName());
+            enter(entry, input, path);
             try {
                 Invocation invocation = new Invocation(source, path, entry, null);
                 for (int index = 0; index < list.size(); index++) {
                     String location = pointer(path, Integer.toString(index));
-                    Domain child = domain(entry.payload().type(), list.get(index), location, Position.DIRECT);
+                    Domain child = domain(entry.payload().type(), list.get(index), location, Position.DIRECT, entry);
                     invocation.recordInvocation(builder);
                     try {
                         builder.addNewDslElementToCollectionWithConfiguration(invocation.fieldName(), entry.payload().type(), false,
                                 child.key(), child::execute);
                     } catch (RuntimeException failure) {
-                        throw bad(entry, location, "successful ordinary child preparation and attachment", list.get(index), failure);
+                        throw problem(location, entry.contract(), entry.externalName(),
+                                "successful ordinary child preparation and attachment", list.get(index), failure, null);
                     }
                 }
             } finally { visiting.remove(input); }
@@ -455,14 +528,14 @@ public final class StructuredInputSupport {
                                      CompiledBuilderSchema.LiteralAlternative alternative) {
             if (!(input instanceof Map<?, ?> map))
                 throw bad(entry, path, "Map of literal String instance keys to domain Maps", input, null);
-            enter(input, path, entry.contract(), entry.externalName());
+            enter(entry, input, path);
             try {
                 Invocation invocation = new Invocation(source, path, entry, null);
                 for (Map.Entry<?, ?> supplied : map.entrySet()) {
                     if (!(supplied.getKey() instanceof String key))
                         throw bad(entry, path, "String instance key", supplied.getKey(), null);
                     Domain child = domain(alternative == null ? entry.payload().type() : alternative.payload().type(),
-                            supplied.getValue(), pointer(path, key), Position.MAP_VALUE);
+                            supplied.getValue(), pointer(path, key), Position.MAP_VALUE, entry);
                     if (alternative == null) {
                         invocation.recordInvocation(builder);
                         builder.addNewDslElementToMapWithConfiguration(invocation.fieldName(), entry.payload().type(), false,
@@ -481,7 +554,7 @@ public final class StructuredInputSupport {
             Entry entry = invocation.entry();
             String path = invocation.path();
             if (!(input instanceof List<?> list)) throw bad(entry, path, "List", input, null);
-            enter(input, path, entry.contract(), entry.externalName());
+            enter(entry, input, path);
             try {
                 for (int i = 0; i < list.size(); i++) {
                     String location = pointer(path, Integer.toString(i));
@@ -495,7 +568,7 @@ public final class StructuredInputSupport {
             Entry entry = invocation.entry();
             String path = invocation.path();
             if (!(input instanceof Map<?, ?> map)) throw bad(entry, path, "Map with String keys", input, null);
-            enter(input, path, entry.contract(), entry.externalName());
+            enter(entry, input, path);
             try {
                 for (Map.Entry<?, ?> supplied : map.entrySet()) {
                     if (!(supplied.getKey() instanceof String key)) throw bad(entry, path, "String data-map key", supplied.getKey(), null);
@@ -521,7 +594,7 @@ public final class StructuredInputSupport {
                 case ENUM -> enumValue(entry, payload.type(), input, path);
                 case LIST -> {
                     if (!(input instanceof List<?> list)) throw bad(entry, path, "List", input, null);
-                    enter(input, path, entry.contract(), entry.externalName());
+                    enter(entry, input, path);
                     try {
                         List<Value> items = new ArrayList<>();
                         for (int i = 0; i < list.size(); i++)
@@ -531,7 +604,7 @@ public final class StructuredInputSupport {
                 }
                 case MAP -> {
                     if (!(input instanceof Map<?, ?> map)) throw bad(entry, path, "Map with String keys", input, null);
-                    enter(input, path, entry.contract(), entry.externalName());
+                    enter(entry, input, path);
                     try {
                         List<MapItem> items = new ArrayList<>();
                         for (Map.Entry<?, ?> item : map.entrySet()) {
@@ -552,7 +625,7 @@ public final class StructuredInputSupport {
 
         private Object rawValue(Entry entry, Object input, String path) {
             if (!(input instanceof Map<?, ?> || input instanceof List<?>)) return rawLeaf(entry, input, path);
-            enter(input, path, entry.contract(), entry.externalName());
+            enter(entry, input, path);
             try {
                 if (input instanceof Map<?, ?> map) return rawMap(entry, map, path);
                 List<Object> copy = new ArrayList<>();
@@ -636,21 +709,29 @@ public final class StructuredInputSupport {
                 try {
                     constant = EnumInputNames.tokens(type).get(token);
                 } catch (RuntimeException failure) {
-                    throw bad(entry, path, "valid packaged enum declarations for " + type.getName(), input, failure);
+                    throw problem(path, entry.contract(), entry.externalName(),
+                            "valid packaged enum declarations for " + type.getName(), input, failure, null);
                 }
             }
             if (constant == null)
-                throw bad(entry, path, "exact structured enum token of " + type.getName(), input, null);
+                throw bad(entry, path, enumToken(type), input, null);
             return new EnumValue(type, constant);
         }
 
-        private void enter(Object container, String path, Class<?> contract, String name) {
+        private void enter(Entry entry, Object container, String path) {
             if (visiting.put(container, Boolean.TRUE) != null)
-                throw problem(source, path, contract, name, ACYCLIC_INPUT, container, null);
+                throw bad(entry, path, ACYCLIC_INPUT, container, null);
+        }
+
+        private KlumModelException problem(String path, Class<?> contract, String name, String expected,
+                                           Object actual, Throwable cause, Facts facts) {
+            return StructuredInputFailures.wrap(problemMessage(source, path, contract, name, expected, actual), cause, facts);
         }
 
         private KlumModelException bad(Entry entry, String path, String expected, Object actual, Throwable cause) {
-            return problem(source, path, entry.contract(), entry.externalName(), expected, actual, cause);
+            Method selected = entry.scalarAlternatives() == null ? entry.dispatch() : null;
+            return problem(path, entry.contract(), entry.externalName(), expected, actual, cause,
+                    entryFacts(Category.PAYLOAD_REJECTED, source, path, entry, selected, expected));
         }
     }
 }

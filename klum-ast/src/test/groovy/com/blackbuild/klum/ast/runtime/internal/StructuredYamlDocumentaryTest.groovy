@@ -24,6 +24,8 @@
 package com.blackbuild.klum.ast.runtime.internal
 
 import com.blackbuild.klum.ast.AbstractDSLSpec
+import com.blackbuild.klum.ast.runtime.KlumModelException
+import com.blackbuild.klum.ast.runtime.StructuredInputFailure.Category
 import spock.lang.Issue
 import spock.lang.See
 import spock.lang.Tag
@@ -35,6 +37,38 @@ class StructuredYamlDocumentaryTest extends AbstractDSLSpec {
     private URLClassLoader artifacts
 
     def cleanup() { artifacts?.close() }
+
+    @Issue('1152')
+    @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#inspect-a-structured-input-failure')
+    def 'read a typed failure after the caller parses YAML'() {
+        given:
+        createClass '''
+            package yamlfailure
+            import com.blackbuild.klum.ast.DSL
+            import com.blackbuild.klum.ast.Struct
+            @DSL class Service {
+                @Struct.Name('server-port') int port
+            }
+        '''
+        def service = packagedSchema('yamlfailure.Service')
+        Map parsed = parseYaml '''
+server-port: unavailable
+'''
+
+        when:
+        service.Create.FromStruct(parsed, 'service.yaml')
+
+        then:
+        def failure = thrown(KlumModelException)
+        def context = failure.structuredInputFailure
+        context.category == Category.PAYLOAD_REJECTED
+        context.sourceLabel == 'service.yaml'
+        context.pointer == '/server-port'
+        context.externalName == 'server-port'
+        context.schemaMember.name == 'port'
+        context.operation.name == 'port'
+        context.expectedPayload == 'int'
+    }
 
     @See(['https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#adopt-yaml-for-a-schema',
           'https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#factory-roots',

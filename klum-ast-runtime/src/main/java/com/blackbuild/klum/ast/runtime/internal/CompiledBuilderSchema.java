@@ -24,6 +24,8 @@
 package com.blackbuild.klum.ast.runtime.internal;
 
 import com.blackbuild.klum.ast.Struct.ConstraintProjection.Policy;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Member;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Route;
 
 import java.lang.reflect.Method;
 import java.util.Collections;
@@ -70,24 +72,24 @@ final class CompiledBuilderSchema {
                  List<Method> methods, Method dispatch, Payload payload, String keyType, String excludedKey, String fixedChildKey,
                  String nameOrigin, String documentation, boolean schemaKey, boolean sourceDeprecated, List<String> examples,
                  Map<String, LiteralAlternative> alternatives, boolean rawInputRequired, String fieldDocumentation,
-                 ScalarAlternatives scalarAlternatives) {
+                 ScalarAlternatives scalarAlternatives, Route route) {
         Entry(String externalName, Role role, String source, Class<?> contract, String operation,
               List<Method> methods, Method dispatch, Payload payload, String keyType, String excludedKey, String fixedChildKey,
               String nameOrigin, String documentation, boolean schemaKey, boolean sourceDeprecated, List<String> examples,
-              Map<String, LiteralAlternative> alternatives, boolean rawInputRequired, String fieldDocumentation) {
+              Map<String, LiteralAlternative> alternatives, boolean rawInputRequired, String fieldDocumentation, Route route) {
             this(externalName, role, source, contract, operation, methods, dispatch, payload, keyType, excludedKey, fixedChildKey,
-                    nameOrigin, documentation, schemaKey, sourceDeprecated, examples, alternatives, rawInputRequired, fieldDocumentation, null);
+                    nameOrigin, documentation, schemaKey, sourceDeprecated, examples, alternatives, rawInputRequired, fieldDocumentation, null, route);
         }
         Entry withScalarAlternatives(Entry stringArm, ParameterConstraints integerFacts, ParameterConstraints stringFacts) {
             return new Entry(externalName, role, source, contract, operation, methods, dispatch, payload, keyType, excludedKey,
                     fixedChildKey, nameOrigin, documentation, schemaKey, sourceDeprecated, examples, alternatives,
-                    rawInputRequired, fieldDocumentation, new ScalarAlternatives(this, stringArm, integerFacts, stringFacts));
+                    rawInputRequired, fieldDocumentation, new ScalarAlternatives(this, stringArm, integerFacts, stringFacts), null);
         }
         Entry(String externalName, Role role, String source, Class<?> contract, String operation,
               List<Method> methods, Method dispatch, Payload payload, String keyType, String excludedKey, String fixedChildKey,
               String nameOrigin, String documentation, boolean schemaKey, boolean sourceDeprecated, List<String> examples, boolean rawInputRequired) {
             this(externalName, role, source, contract, operation, methods, dispatch, payload, keyType, excludedKey, fixedChildKey,
-                    nameOrigin, documentation, schemaKey, sourceDeprecated, examples, Map.of(), rawInputRequired, null);
+                    nameOrigin, documentation, schemaKey, sourceDeprecated, examples, Map.of(), rawInputRequired, null, null);
         }
         Entry {
             alternatives = Collections.unmodifiableMap(new LinkedHashMap<>(alternatives));
@@ -135,7 +137,7 @@ final class CompiledBuilderSchema {
     }
 
     record Key(String nativeName, String externalName, boolean ignored, String source, Class<?> contract,
-               boolean sourceDeprecated, String ignoreReason, List<String> examples, String documentation) {
+               boolean sourceDeprecated, String ignoreReason, List<String> examples, String documentation, Member declaration) {
         Key { examples = List.copyOf(examples); }
     }
     record Rejection(String source, String reason, String collisionName) {

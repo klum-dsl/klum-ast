@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast.runtime.internal
 
 import com.blackbuild.klum.ast.AbstractDSLSpec
 import com.blackbuild.klum.ast.runtime.KlumModelException
+import com.blackbuild.klum.ast.runtime.StructuredInputFailure.Category
 import spock.lang.Issue
 import spock.lang.Tag
 import spock.lang.See
@@ -224,7 +225,7 @@ class StructuredInputRuntimeTest extends AbstractDSLSpec {
                             'root:apply', 'root:tree']
     }
 
-    @Issue('952')
+    @Issue(['952', '1152'])
     def 'active Builder retains only reached operations on payload failure: #input'() {
         given:
         def document = documentSchema()
@@ -246,6 +247,8 @@ class StructuredInputRuntimeTest extends AbstractDSLSpec {
         failure.message.contains('bad.yaml')
         failure.message.contains(pointer)
         failure.message.contains(contract)
+        failure.structuredInputFailure.sourceLabel == 'bad.yaml'
+        failure.structuredInputFailure.pointer == pointer
         document.events == events + ['root:apply', 'root:tree']
 
         where:
@@ -286,7 +289,7 @@ class StructuredInputRuntimeTest extends AbstractDSLSpec {
         [values: ['first', null, 'third'], multiply: 4]      | '/values/1' | []        | [:]
     }
 
-    @Issue('952')
+    @Issue(['952', '1152'])
     def 'root failure returns no Model after earlier effects and cleans up for the next root'() {
         given:
         def document = documentSchema()
@@ -299,6 +302,15 @@ class StructuredInputRuntimeTest extends AbstractDSLSpec {
         def failure = thrown(KlumModelException)
         result == null
         failure.message.contains('/unknown')
+        with(failure.structuredInputFailure) {
+            category == Category.UNADMITTED_INPUT
+            pointer == '/unknown'
+            externalName == null
+            schemaMember == null
+            operation == null
+            selectedConverter == null
+            expectedPayload == null
+        }
         document.events == ['root:create', 'add:3']
 
         when:
@@ -324,7 +336,7 @@ class StructuredInputRuntimeTest extends AbstractDSLSpec {
         input.words.empty
     }
 
-    @Issue('952')
+    @Issue(['952', '1152'])
     def 'cyclic containers stop traversal while repeated acyclic data remains usable'() {
         given:
         def document = documentSchema()
@@ -339,6 +351,13 @@ class StructuredInputRuntimeTest extends AbstractDSLSpec {
         def failure = thrown(KlumModelException)
         failure.message.contains('/child')
         failure.message.contains('cyclic')
+        with(failure.structuredInputFailure) {
+            category == Category.PAYLOAD_REJECTED
+            pointer == '/child'
+            externalName == 'child'
+            schemaMember.name == 'child'
+            operation == null
+        }
         document.events == ['root:create', 'add:3']
 
         when:

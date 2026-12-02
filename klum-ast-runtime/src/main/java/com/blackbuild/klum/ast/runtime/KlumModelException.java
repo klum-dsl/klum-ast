@@ -23,14 +23,21 @@
  */
 package com.blackbuild.klum.ast.runtime;
 
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Facts;
 import com.blackbuild.klum.ast.runtime.internal.process.BreadcrumbCollector;
+
+import java.io.Serial;
 
 /**
  * Denotes an exception thrown during the creation of a model.
  */
 public class KlumModelException extends KlumException {
 
+    @Serial
+    private static final long serialVersionUID = 5188433732195049703L;
+
     private final String breadCrumbPath;
+    private final transient StructuredInputFailure structuredInputFailure;
 
     public KlumModelException() {
         this(null, null);
@@ -41,12 +48,35 @@ public class KlumModelException extends KlumException {
     }
 
     public KlumModelException(String message, Throwable cause) {
+        this(message, cause, null);
+    }
+
+    private KlumModelException(String message, Throwable cause, StructuredInputFailure context) {
         super(message, cause);
+        this.structuredInputFailure = context;
         this.breadCrumbPath = BreadcrumbCollector.getInstance().getFullPath();
     }
 
     public KlumModelException(Throwable cause) {
         this(null, cause);
+    }
+
+    // Linked by StructuredInputFailures inside the runtime module.
+    private static KlumModelException wrapStructuredInput(String message, Throwable cause, Facts facts) {
+        StructuredInputFailure context = cause instanceof KlumModelException child ? child.structuredInputFailure : null;
+        if (context == null && facts != null) {
+            context = new StructuredInputFailure(facts);
+        }
+        return new KlumModelException(message, cause, context);
+    }
+
+    /**
+     * Returns the in-process Struct context, or null when unavailable, including after Java deserialization.
+     * When a Struct wrapper propagates context, it belongs to the attributed failure of the immediate cause.
+     * Read its source label and pointer together because they may identify input from another construction.
+     */
+    public StructuredInputFailure getStructuredInputFailure() {
+        return structuredInputFailure;
     }
 
     public String getBreadCrumbPath() {

@@ -23,6 +23,9 @@
  */
 package fixture.consumer;
 
+import com.blackbuild.klum.ast.runtime.KlumModelException;
+import com.blackbuild.klum.ast.runtime.StructuredInputFailure;
+import com.blackbuild.klum.ast.runtime.StructuredInputFailure.Category;
 import fixture.recipe.Application;
 import fixture.recipe.Application_DSL;
 import fixture.recipe.Environment;
@@ -94,8 +97,34 @@ public class Main {
                 !LegacyApplication.Create.FromClasspath().getService().equals("legacy") ||
                 !LegacyApplication.Create.FromClasspath(LegacyApplication.class.getClassLoader()).getService().equals("legacy"))
             throw new AssertionError("No-overlay Factory calls changed");
+        checkFailure(javaRejectedRegion(), "java.yml");
+        checkFailure(StaticStructClient.rejectedRegion(), "static.yml");
+        checkFailure(DynamicStructClient.rejectedRegion(), "dynamic.yml");
         LifecycleClient.qualify();
         System.out.println("recipe-struct-and-lifecycle-consumers=true");
+    }
+
+    private static StructuredInputFailure javaRejectedRegion() {
+        try {
+            Environment.Create.FromStruct(Map.of("region", 42), "java.yml");
+        } catch (KlumModelException failure) {
+            return failure.getStructuredInputFailure();
+        }
+        throw new AssertionError("Expected invalid region to fail");
+    }
+
+    private static void checkFailure(StructuredInputFailure context, String label) {
+        if (context == null || context.getCategory() != Category.PAYLOAD_REJECTED
+                || !label.equals(context.getSourceLabel()) || !"/region".equals(context.getPointer())
+                || !"region".equals(context.getExternalName()) || !"String".equals(context.getExpectedPayload())
+                || !"fixture.recipe.Environment".equals(context.getSchemaMember().getDeclaringType())
+                || !"region".equals(context.getSchemaMember().getName())
+                || !"fixture.recipe.Environment_DSL$Builder".equals(context.getOperation().getDeclaringType())
+                || !"region".equals(context.getOperation().getName())
+                || !"(Ljava/lang/String;)Ljava/lang/String;".equals(context.getOperation().getDescriptor())
+                || context.getSelectedConverter() != null) {
+            throw new AssertionError("Packaged Struct reader lost reached context for " + label);
+        }
     }
 
     private static void checkStruct(Application app, Environment selected) {

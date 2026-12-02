@@ -27,6 +27,10 @@ import com.blackbuild.klum.ast.Struct.ConstraintProjection.Policy;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.ParameterConstraints;
 import com.blackbuild.klum.ast.Struct.Naming.Profile;
 import com.blackbuild.klum.ast.runtime.KlumModelException;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Converter;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Member;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.MethodIdentity;
+import com.blackbuild.klum.ast.runtime.internal.StructuredInputFailures.Route;
 import groovy.lang.Closure;
 import org.apache.groovy.util.BeanUtils;
 
@@ -380,7 +384,7 @@ final class InputContractResolver {
         return new Entry(name, entry.role(), entry.source(), entry.contract(), entry.operation(), entry.methods(), entry.dispatch(),
                 entry.payload(), entry.keyType(), entry.excludedKey(), entry.fixedChildKey(),
                 KEBAB_NAME, entry.documentation(), entry.schemaKey(), entry.sourceDeprecated(), entry.examples(),
-                entry.alternatives(), entry.rawInputRequired(), entry.fieldDocumentation());
+                entry.alternatives(), entry.rawInputRequired(), entry.fieldDocumentation(), entry.route());
     }
 
     private Key profileKey(Key key) throws IOException, ClassNotFoundException {
@@ -391,7 +395,7 @@ final class InputContractResolver {
         }
         if (!literal.names().rename().isEmpty() || key.ignored()) return key;
         return new Key(key.nativeName(), InputNamingProfiles.kebab(key.nativeName(), key.source()), key.ignored(),
-                key.source(), key.contract(), key.sourceDeprecated(), key.ignoreReason(), key.examples(), key.documentation());
+                key.source(), key.contract(), key.sourceDeprecated(), key.ignoreReason(), key.examples(), key.documentation(), key.declaration());
     }
 
     private static Key inheritKey(Key key, Key inherited) {
@@ -431,7 +435,7 @@ final class InputContractResolver {
     private static Key constructionKey(BuilderContext context, Literals literal) {
         return new Key(literal.key(), literal.names().rename().isEmpty() ? literal.key() : literal.names().rename(),
                 literal.names().ignored(), context.model().getName() + "#" + literal.key(), context.builder(), literal.sourceDeprecated(),
-                ignoreReason(literal.names()), literal.examples(), literal.sourceDocumentation());
+                ignoreReason(literal.names()), literal.examples(), literal.sourceDocumentation(), fieldDeclaration(context, literal.key()));
     }
 
     private void collectDeclarations(BuilderContext context,
@@ -507,7 +511,7 @@ final class InputContractResolver {
         Literals literal = metadata.methods().get(signature(accessor));
         String source = context.model().getName() + "#" + field;
         Type fieldType = accessor.getParameterCount() == 0 ? accessor.getGenericReturnType() : accessor.getGenericParameterTypes()[0];
-        ConverterConstraints converter = converter(context, field, fieldType, literal, methods);
+        Converter converter = resolveConverter(context, field, fieldType, literal, methods);
         if (literal.alternatives().isEmpty() && methods.stream().anyMatch(method ->
                 Role.LITERAL_ALTERNATIVE_MAP.name().equals(metadata.methods().get(signature(method)).role())))
             throw invalid("Missing literal alternative association on " + source);
@@ -552,7 +556,12 @@ final class InputContractResolver {
         entries.add(new Entry(name, role, source, context.builder(), operation, calls, dispatch, payload,
                 role == Role.KEYED_OWNED_MAP ? String.class.getName() : null, key, literal.fixed() ? field : null,
                 literal.names().origin(), literal.doc(), Boolean.TRUE.equals(literal.schemaKey()), literal.sourceDeprecated(),
-                literal.examples(), Map.of(), literal.rawInputRequired(), literal.sourceDocumentation()));
+                literal.examples(), Map.of(), literal.rawInputRequired(), literal.sourceDocumentation(),
+                new Route(fieldDeclaration(context, field), converter)));
+    }
+
+    private static Member fieldDeclaration(BuilderContext context, String field) {
+        return new Member(context.model().getName(), field, null);
     }
 
     private static Payload rawDataPayload(Type type, String source) {
@@ -576,7 +585,7 @@ final class InputContractResolver {
         String name = literal.names().rename().isEmpty() ? field : literal.names().rename();
         entries.add(new Entry(name, role, source, context.builder(), field, List.of(), null, payload, null, null, null,
                 literal.names().origin(), literal.doc(), false, literal.sourceDeprecated(), literal.examples(), Map.of(),
-                literal.rawInputRequired(), literal.sourceDocumentation()));
+                literal.rawInputRequired(), literal.sourceDocumentation(), new Route(fieldDeclaration(context, field), null)));
     }
 
     /** Resolve only compiler-recorded field/target associations; construction uses the internal owned Map route. */
@@ -602,7 +611,7 @@ final class InputContractResolver {
         entries.add(new Entry(name, Role.LITERAL_ALTERNATIVE_MAP, source, context.builder(), field, List.of(), null,
                 first.payload(), String.class.getName(), literal.alternatives().get(0).key(), null,
                 literal.names().origin(), literal.doc(), false, literal.sourceDeprecated(), literal.examples(),
-                alternatives, literal.rawInputRequired(), literal.sourceDocumentation()));
+                alternatives, literal.rawInputRequired(), literal.sourceDocumentation(), new Route(fieldDeclaration(context, field), null)));
     }
 
     private LiteralAlternative resolveAlternative(BuilderContext context, String field, Type fieldType, Literals literal,
@@ -634,8 +643,8 @@ final class InputContractResolver {
         return value;
     }
 
-    private ConverterConstraints converter(BuilderContext context, String field, Type fieldType, Literals literal,
-                                             List<Method> methods) {
+    private Converter resolveConverter(BuilderContext context, String field, Type fieldType, Literals literal,
+                                       List<Method> methods) {
         List<Method> converters = methods.stream()
                 .filter(method -> context.metadata().methods().get(signature(method)).converter() != null).toList();
         if (converters.size() != literal.converterCount())
@@ -659,7 +668,7 @@ final class InputContractResolver {
             ConverterConstraints constraints = selected.parameterFacts() ? converterReader.read(domain, selected)
                     : new ConverterConstraints("", "", Policy.OMIT, List.of());
             converterConstraints.computeIfAbsent(context.builder(), ignored -> new LinkedHashMap<>()).put(field, constraints);
-            return constraints;
+            return new Converter(new MethodIdentity(selected.owner(), selected.name(), selected.descriptor()), domain.getName());
         } catch (ReflectiveOperationException | IOException | LinkageError | RuntimeException failure) {
             throw invalid("Cannot resolve converter for " + location + ": " + failure.getMessage()
                     + "; expose one supported route and recompile matched domain/Schema artifacts with the complete API classpath");

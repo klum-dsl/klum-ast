@@ -23,6 +23,8 @@
  */
 package fixture.consumer
 
+import com.blackbuild.klum.ast.runtime.KlumModelException
+import com.blackbuild.klum.ast.runtime.StructuredInputFailure
 import fixture.recipe.Application
 import fixture.recipe.Environment
 import groovy.transform.CompileStatic
@@ -41,6 +43,14 @@ import groovy.transform.CompileStatic
         [Environment.Create.FromStruct([region: 'struct']) { assert region == 'struct'; region 'overlay' },
          Environment.Create.FromStruct([region: 'struct'], 'static.yml') { assert region == 'struct'; region 'overlay' }]
     }
+    static StructuredInputFailure rejectedRegion() {
+        try {
+            Environment.Create.FromStruct([region: 42], 'static.yml')
+        } catch (KlumModelException failure) {
+            return failure.getStructuredInputFailure()
+        }
+        throw new AssertionError('Expected invalid region to fail')
+    }
 }
 class DynamicStructClient {
     static List<Application> create(Environment selected) {
@@ -55,5 +65,14 @@ class DynamicStructClient {
     static List<Environment> unkeyed() {
         [Environment.Create.FromStruct([region: 'struct']) { assert region == 'struct'; region 'overlay' },
          Environment.Create.FromStruct([region: 'struct'], 'dynamic.yml') { assert region == 'struct'; region 'overlay' }]
+    }
+
+    static StructuredInputFailure rejectedRegion() {
+        try {
+            Environment.Create.FromStruct([region: 42], 'dynamic.yml')
+        } catch (KlumModelException failure) {
+            return failure.structuredInputFailure
+        }
+        throw new AssertionError('Expected invalid region to fail')
     }
 }

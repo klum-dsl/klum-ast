@@ -2,6 +2,11 @@
 
 ## Features
 
+- Expose typed reached-failure context on `KlumModelException` from `FromStruct` and active `applyStruct`.
+  Preserve the exception message, breadcrumbs and cause while exposing available input, declaration,
+  selected operation and converter facts. See [structured input failures](docs/user/Structured-Input.md#inspect-a-structured-input-failure)
+  ([#1152](https://github.com/klum-dsl/klum-ast/issues/1152)).
+
 - Retain concrete completed Model Class and immediate authoritative incoming Schema declaration on stored validation
   results, including early Builder findings, through Optional readers. Preserve honest absence and original LINK target
   context without rerunning validation or reconstructing paths. See [stored result context](docs/user/Validation.md#stored-result-context)
