@@ -138,7 +138,9 @@ public abstract class GroovyDependenciesExtension {
                 throw new IllegalArgumentException("Invalid Groovy version format: " + groovyVersion);
             }
 
-            this.spockVersion = "2.4-groovy-" + matcher.group(1) + "." + matcher.group(2);
+            String groovyFamily = matcher.group(1) + "." + matcher.group(2);
+            String spockGroovyFamily = groovyFamily.equals("5.1") ? "5.0" : groovyFamily;
+            this.spockVersion = "2.4-groovy-" + spockGroovyFamily;
         }
 
         String getGroovyDependency() {

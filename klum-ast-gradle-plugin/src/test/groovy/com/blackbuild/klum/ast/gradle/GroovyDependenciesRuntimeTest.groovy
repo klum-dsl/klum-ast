@@ -31,6 +31,8 @@ import spock.lang.Specification
 import spock.lang.Tag
 import spock.lang.TempDir
 
+import static org.gradle.testkit.runner.TaskOutcome.SUCCESS
+
 @Issue('886')
 class GroovyDependenciesRuntimeTest extends Specification {
 
@@ -107,6 +109,53 @@ class GroovyDependenciesRuntimeTest extends Specification {
 
         where:
         [version, skipSpock] << ['3.0.25', '4.0.32', '5.0.6'].collectMany { [ [it, false], [it, true] ] }
+    }
+
+    @Issue('1110')
+    def "Groovy 5.1.3 compiles a Spock specification (explicit Spock dependency: #explicitSpock)"() {
+        given:
+        prepareConsumer('5.1.3', false)
+        if (explicitSpock) {
+            new File(projectDir, 'build.gradle') << '''
+                dependencies {
+                    spock 'org.spockframework:spock-junit4:2.4-groovy-5.0'
+                }
+            '''.stripIndent()
+        }
+        File testSources = new File(projectDir, 'src/test/groovy')
+        testSources.mkdirs()
+        new File(testSources, 'ConsumerTest.groovy').text = '''
+            import spock.lang.Specification
+
+            class ConsumerTest extends Specification {
+                def "Groovy can compile a Spock feature"() {
+                    expect:
+                    [1, 2].sum() == 3
+                }
+            }
+        '''.stripIndent()
+        new File(projectDir, 'build.gradle') << """
+            tasks.register('verifyTestDependencies') {
+                dependsOn tasks.named('compileTestGroovy')
+                doLast {
+                    def modules = configurations.testCompileClasspath.resolvedConfiguration.resolvedArtifacts*.moduleVersion*.id
+                    assert modules.find { it.group == 'org.apache.groovy' && it.name == 'groovy' }?.version == '5.1.3'
+                    assert modules.find { it.group == 'org.spockframework' && it.name == 'spock-core' }?.version == '2.4-groovy-5.0'
+                    assert configurations.spock.dependencies*.name == ['$directSpockModule']
+                }
+            }
+        """.stripIndent()
+
+        when:
+        BuildResult result = run('verifyTestDependencies')
+
+        then:
+        result.task(':compileTestGroovy').outcome == SUCCESS
+
+        where:
+        explicitSpock | directSpockModule
+        false         | 'spock-core'
+        true          | 'spock-junit4'
     }
 
     private File prepareConsumer(String version, boolean inherited) {
