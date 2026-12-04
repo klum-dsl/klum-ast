@@ -20,6 +20,18 @@ Resolve the annotation against the declared concrete child type. At runtime, use
 
 The existing generated Builder field fact carries optional child field identities. The classfile reader supplies those identities to projection for the admitted ownership position. The projector distinguishes a fixed ownership definition by the owning field identity, child type, and key position. Ordinary references share the usual child definition. Recursive ownership continues to resolve against the field declarations rather than individual instance paths. Struct route selection uses its existing entries.
 
+### Literal-alternative Maps
+
+An owning-field fixed default requires a concrete **declared** child type in
+[`FixedDefaultDeclarations.prepareOwnerPlacements`](../../klum-ast/src/main/java/com/blackbuild/klum/ast/compiler/internal/ast/FixedDefaultDeclarations.java).
+A `LITERAL_ALTERNATIVE_MAP` requires an abstract declared map value type in
+[`StructuredInputAdmissionPlan.recordLiteralAlternative`](../../klum-ast/src/main/java/com/blackbuild/klum/ast/compiler/internal/ast/StructuredInputAdmissionPlan.java).
+Concrete alias targets do not satisfy the owning-field constraint. The
+[`LiteralAlternativeMetadataTest`](../../klum-ast/src/test/groovy/com/blackbuild/klum/ast/runtime/internal/LiteralAlternativeMetadataTest.groovy)
+reads both generated contracts from classfiles. It uses the same concrete child and inherited scalar field through a
+literal-alternative Map and a concrete keyed Map, verifies the fixed identity only on the latter, and exercises both
+Struct routes before asserting compiler rejection of the annotation on the abstract declaration.
+
 ## Inherited field identity
 
 [`DSLASTTransformation.rejectShadowedInstanceStorage`](../../klum-ast/src/main/java/com/blackbuild/klum/ast/compiler/internal/ast/DSLASTTransformation.java) rejects redeclaring an instance field, including across separately compiled DSL ancestors. [`DslPropertyShadowingTest`](../../klum-ast/src/test/groovy/com/blackbuild/klum/ast/DslPropertyShadowingTest.groovy) covers both source orders and binary ancestors.

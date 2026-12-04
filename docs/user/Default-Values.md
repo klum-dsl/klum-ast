@@ -346,6 +346,9 @@ annotation members name stored scalar fields of the relationship's declared conc
 `@FixedReplicas(replicas = 1) Service primary` fixes the replica count for `primary`. Another `Service secondary` field
 can have a different fixed value or leave its replica count configurable. The same rule applies to each owned collection
 element or map value. The annotation supplies values to children that are created through the field.
+[Literal collection alternatives](Structured-Input.md#literal-collection-alternative) require an abstract declared
+map value type. The compiler rejects owning-field fixed defaults on such a Map, even when every alias selects a
+concrete subtype.
 
 Class-level and owning-field fixed values for the same child member must agree. An aggregation-only link cannot declare
 fixed defaults, and an existing Model attached through an optional link retains the policy of its original construction.
