@@ -28,6 +28,11 @@ Applying the plugin (provided the Groovy plugin is also applied) does the follow
 - Configure all test tasks with `useJunitPlatform()` 
 - Spock dependencies can be skipped with "skipSpock = true"
 
+For an explicitly configured Groovy 5.1 patch version such as `5.1.3`, the plugin defaults to
+`org.spockframework:spock-core:2.4-groovy-5.0` and keeps the configured Groovy version. This is a dependency-selection
+rule. KlumAST's Groovy 5 compatibility lane continues to cover Groovy 5.0.
+An explicit dependency on the `spock` configuration takes precedence over the default.
+
 If the plugin is applied to a child project, it will inherit the configured Groovy versions from the root project, if applicable (even if the Groovy plugin is not applied to the root project). That way, the Groovy version can be set in a single place. In a klum project, this is usually the only situation where the convention plugin needs to be used directly, as the other two plugins will apply it automatically.
 
 ### Runtime Groovy modules

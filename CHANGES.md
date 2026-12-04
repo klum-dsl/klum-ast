@@ -34,6 +34,9 @@
 
 ## Fixes
 
+- Select the published Spock 2.4 Groovy 5.0 artifact for explicitly configured Groovy 5.1 patch versions. KlumAST's
+  Groovy 5 compatibility lane continues to cover Groovy 5.0. See [Gradle plugin guidance](docs/user/Gradle-Plugins.md#comblackbuildconventiongroovy)
+  ([#1110](https://github.com/klum-dsl/klum-ast/issues/1110)).
 - Copy nested JDK immutable value-factory and legacy empty/singleton List, Map and Set values without constructing their
   private runtime implementations. Preserve encounter order, nested-value isolation and exact TreeMap/TreeSet comparators.
   See [copy boundaries](docs/user/Copy-Strategies.md#nested-standard-value-containers)
