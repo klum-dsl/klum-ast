@@ -269,6 +269,111 @@ class FixedDefaultsDocumentaryTest extends AbstractDSLSpec {
         failure.message.contains('Fixed default annotation @fixeddefaults.NonPublicFixed must be public')
     }
 
+    def "concise fixed defaults bind to primitive storage and preserve replacement warning policy"() {
+        given:
+        createSecondaryClass '''
+            package fixeddefaults
+            import com.blackbuild.klum.ast.layer3.DefaultValues
+            import java.lang.annotation.*
+            @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.TYPE)
+            @DefaultValues(fixed = true, valueTarget = 'replicas')
+            @interface ReplicaLimit { int value() default 1 }
+        '''
+        createClass '''
+            package fixeddefaults
+            @DSL @ReplicaLimit
+            class PrimitiveApplication { int replicas }
+        '''
+
+        when:
+        def absent = clazz.Create.With {}
+        def initial = clazz.Create.With { replicas 0 }
+        def assigned = clazz.Create.With { replicas 3 }
+
+        then:
+        [absent, initial, assigned]*.replicas == [1, 1, 1]
+        issues(absent).empty
+        issues(initial).empty
+        issues(assigned)*.level == [Validate.Level.WARNING]
+        issues(assigned)*.member == ['replicas']
+    }
+
+    def "fixed string and enum values coexist with owner-provided defaults"() {
+        given:
+        createSecondaryClass '''
+            package fixeddefaults
+            import com.blackbuild.klum.ast.layer3.DefaultValues
+            import java.lang.annotation.*
+            enum Mode { SAFE, FAST }
+            @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.TYPE)
+            @DefaultValues(fixed = true)
+            @interface ReleasePolicy { String channel(); Mode mode() }
+        '''
+        createSecondaryClass '''
+            package fixeddefaults
+            interface ReleaseDefaults { String getChannel(); String getRepository() }
+            @DSL class Product implements ReleaseDefaults {
+                String channel
+                String repository
+                Release release
+            }
+            @DSL @OwnerProvidedDefaults(ReleaseDefaults)
+            @ReleasePolicy(channel = '', mode = Mode.SAFE)
+            class Release implements ReleaseDefaults {
+                @Owner Product product
+                String channel
+                String repository
+                Mode mode
+            }
+        '''
+
+        and:
+        def fast = getClass('Mode').FAST
+
+        when:
+        def release = getClass('Product').Create.With {
+            channel 'owner-channel'
+            repository 'owner-repository'
+            release { mode fast }
+        }.release
+
+        then:
+        release.channel == ''
+        release.mode.name() == 'SAFE'
+        release.repository == 'owner-repository'
+        issues(release)*.member == ['mode']
+    }
+
+    def "rejects a fixed domain with #reason"() {
+        given:
+        createSecondaryClass """
+            package fixeddefaults
+            import com.blackbuild.klum.ast.layer3.DefaultValues
+            import java.lang.annotation.*
+            @Retention(RetentionPolicy.$retention) @Target(ElementType.TYPE)
+            @DefaultValues(fixed = true, ignoreUnknownFields = $ignoreUnknown)
+            @interface Policy { String channel() default 'stable' }
+        """
+
+        when:
+        createClass """
+            package fixeddefaults
+            @DSL @Policy class Application { $field }
+        """
+
+        then:
+        def failure = thrown(MultipleCompilationErrorsException)
+        failure.message.contains(diagnostic)
+
+        where:
+        reason                     | retention | ignoreUnknown | field                                      | diagnostic
+        'class retention'          | 'CLASS'   | false         | 'String channel'                           | 'must have runtime retention'
+        'ignored unknown members'  | 'RUNTIME' | true          | 'String channel'                           | 'must resolve every member to a stored Model field'
+        'a construction key'       | 'RUNTIME' | false         | '@Key String channel'                      | 'must target a stored scalar Model field of the same type'
+        'a construction-only field'| 'RUNTIME' | false         | '@Field(FieldType.BUILDER) String channel' | 'must target a stored scalar Model field of the same type'
+        'a mismatched scalar'       | 'RUNTIME' | false         | 'Integer channel'                          | 'must target a stored scalar Model field of the same type'
+    }
+
     private void compileDomains() {
         createSecondaryClass """
             package fixeddefaults
