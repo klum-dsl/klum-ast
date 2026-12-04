@@ -56,7 +56,7 @@ intentional lifecycle step, not an automatic completion action.
 
 On startup, a user return, a task report, or a periodic reconciliation, refresh the supplied evidence sources and relevant task threads. Prefer live tracker, PR, CI, and repository state to stale summaries. State the evidence revision or timestamp.
 
-Refreshing is read-only: do not edit repository files, issues, labels, milestones, projects, pull requests, releases, or task state merely to build the overview. Do not create a task or start work automatically because an item is ready; wait for the user's selection or explicit authorization.
+Refreshing is read-only: do not edit repositories, trackers, or task state merely to build the overview. Readiness is not authorization. After refresh, continue work already covered by the user's authorization under the repository overlay; seek authorization for new scope.
 
 ### 2. Select the smallest honest horizon
 
@@ -95,8 +95,8 @@ Give the new task the stable short label, callback ID, a bounded outcome, local 
 If a task fails to report, inspect its thread before inferring status. Reconcile every report against live evidence and explain only material changes.
 
 The Hive is the sole dispatcher and authoritative worker record for this horizon. It alone records admissions,
-capacity, and completion handoffs. A worker may retain permanent authority only for the explicitly scoped local
-operations in its assignment; it cannot dispatch ordinary work. The only permitted child work is explicitly declared
+capacity, and completion handoffs. A worker acts within its assignment and the repository's publication rules;
+it cannot dispatch ordinary work. The only permitted child work is explicitly declared
 two-axis local review: before it starts, the Hive names the child, the two review axes, its scope, and its capacity
 count; its start, result, validation, and stop condition are audited in the callback/evidence record. Undeclared,
 non-review, remote, or cross-repository children are prohibited.
@@ -140,7 +140,7 @@ Cross-Hive routing applies only to Hives that the local overlay classifies as pe
 
 ### 6. Run an explicitly bounded AFK window
 
-AFK mode is an exception to the normal no-auto-start rule, not a second orchestrator. Enter it only when the user explicitly supplies all of the following: a fixed duration or deadline, a capacity mode, and a maximum model/reasoning level. Render the active window and its ceiling visibly. An AFK window is one-shot and non-renewing: a later window requires a new explicit authorization. A request that omits capacity is **passive reconciliation-only**, not permission to launch work.
+AFK mode is a separate, bounded admission grant, not a second orchestrator or a prerequisite for work already authorized under normal policy. Enter it only when the user explicitly supplies all of the following: a fixed duration or deadline, a capacity mode, and a maximum model/reasoning level. Render the active window and its ceiling visibly. An AFK window is one-shot and non-renewing: a later window requires a new explicit authorization. A request that omits capacity is **passive reconciliation-only**, not permission to launch work under AFK.
 
 Capacity is a ceiling on concurrently active implementation tasks: `passive` = 0, `low` = 1, `normal` = 2, and `high` = 3. A repository overlay may lower that number for its own risk, but may never raise it. Use the least costly model and reasoning level that fits each admitted task, never exceeding the declared ceiling.
 
@@ -150,7 +150,7 @@ Every admitted task is a fresh, user-visible worktree task with a stable short l
 
 An unexpected decision, exception, ambiguous evidence, failed admission check, or policy conflict is a safe stop: launch no replacement work and return the candidate with its evidence and question to the human queue. At the deadline, on an early return from AFK, or when capacity is reduced, stop new launches, let already admitted work reach its safe local boundary, and then provide the complete handoff: task reports, local branch/commit state, validation, unresolved human queue, and every external condition. The Hive returns the full refreshed overview and reconciled decision matrix before it presents or considers further dispatch.
 
-Use the existing orchestrator and, when the platform supports it, exactly one one-shot deadline heartbeat for the AFK window. Do not create another orchestrator, a recurring automation, or a self-renewing heartbeat. On exit, the normal no-auto-start rule immediately resumes. Cross-orchestrator impact triage remains required, but during AFK it may only route non-blocking information; it cannot dispatch remote, cross-repository, or additional work.
+Use the existing orchestrator and, when the platform supports it, exactly one one-shot deadline heartbeat for the AFK window. Do not create another orchestrator, a recurring automation, or a self-renewing heartbeat. On exit, the AFK grant ends and ordinary authorization rules apply. Cross-orchestrator impact triage remains required, but during AFK it may only route non-blocking information; it cannot dispatch remote, cross-repository, or additional work.
 
 ### 6a. Use explicit, time-bounded Mobile Mode
 
@@ -181,7 +181,7 @@ Treat a **completed worker** as a worker that reports `COMPLETED` after finishin
 
 Treat a **substantive worker** as a worker that has started a bounded execution outcome and reported `RUNNING` or later state; do not count an unstarted, administrative, or placeholder task. Treat an item as **available** only when it remains `ready` under this skill: its work is actionable, it has no material open prerequisite, and no user-visible task is already doing it. Do not relabel delivery-pending, waiting, or blocked work as available.
 
-On every received worker execution-completion report, reconcile enough current task-thread, repository, tracker, PR, CI, and dependency evidence to present the concise next available choices. Keep the completed worker's execution outcome, its live delivery state, and every external condition separate. Present the smallest useful set of genuinely available choices, normally two to four; name blocked dependencies separately instead of presenting their dependents as startable. In Mobile Mode, use the compact vertical presentation and present at most one material decision at a time. This is a handoff for user selection, not authorization to start another task.
+On every received worker execution-completion report, reconcile current task-thread, repository, tracker, PR, CI, and dependency evidence. Keep execution outcome, live delivery, and external conditions separate. Continue authorized work under the repository overlay. Where user selection is needed, present the smallest useful set of genuinely available choices and name blocked dependencies separately. In Mobile Mode, present at most one material decision at a time. A completion report is not new authorization.
 
 When the report ends the last substantive worker, perform a mandatory **full refresh** before the handoff. A full refresh reads the live relevant issue, PR, dependency, task-thread, and repository state; renders the compact dependency graph (or Mobile Mode's compact vertical equivalent); and reconciles the decision matrix. It remains read-only and must not create or start a task, mutate a repository or remote, or infer delivery from a completed worker.
 
@@ -212,7 +212,7 @@ Callback thread: {{callback_thread_id}}.
 Read and refresh: {{local_evidence_sources}}.
 Apply these local overlays and exclusions: {{scope_overlays}}.
 
-Follow the repository-local work-orchestrator skill. Refresh without mutation; keep execution state, delivery state, and external conditions separate. Render a compact graph only when dependencies need it, followed by a concise decision table; in Mobile Mode use compact vertical sections with no Mermaid or wide tables. Recommend model/reasoning before creating user-visible work, wait for explicit selection or authorization, record each created task, and reconcile callback reports with live evidence. At task creation or material scope change, perform the skill's non-blocking cross-orchestrator impact triage exactly once per unchanged candidate.
+Follow the repository-local work-orchestrator skill. Refresh without mutation; keep execution state, delivery state, and external conditions separate. Render a compact graph only when dependencies need it, followed by a concise decision table; in Mobile Mode use compact vertical sections with no Mermaid or wide tables. Recommend model/reasoning before creating user-visible work, apply the existing scope authorization or wait for selection if it is missing, record each created task, and reconcile callbacks with live evidence. At task creation or material scope change, perform the skill's non-blocking cross-orchestrator impact triage exactly once per unchanged candidate.
 
 When a worker reaches `(ready:PR)`, require its final callback to include a concise review/change brief: two to five outcome bullets; key files grouped as implementation, tests, and user-facing documentation (or `none`); grouped auxiliary changes; meaningful validation; and review focus or compatibility risk (or `none`). In Mobile Mode it must also state behavior, risks, and the exact desktop-review focus in short labeled sections; it must not point only to an app diff. Workers request, but never self-apply, an archive-safe terminal status; the Hive applies it only after explicit final reconciliation under the repository overlay.
 ```
@@ -233,7 +233,7 @@ Before handing off an overview or an orchestrator task, verify:
 - [ ] On Mobile Mode entry, every worker with a still-pending PR, issue, or other user interaction repeated the request when useful in the compact mobile format, including the single needed action and any desktop-review caveat.
 - [ ] Every Mobile Mode `(ready:PR)` brief states behavior, key file groups, validation, risks, and the precise desktop-review focus; desktop diff review and all normal safety/release gates remain outstanding where applicable.
 - [ ] Any archive-safe terminal title was explicitly reconciled by the Hive: execution and delivery are complete; audit/evidence is complete or has no unfilled required fields; no local, remote, external-delivery, decision, human-action, or task-scope condition remains; and useful completed/delivery history is retained.
-- [ ] Every `COMPLETED` worker report produced a read-only next-work handoff with only genuinely available choices and separately named blocked dependencies; the last substantive worker also received the mandatory full refresh, compact graph, and reconciled matrix without auto-starting work.
+- [ ] Every `COMPLETED` worker report was reconciled before continuing authorized work or presenting genuinely available choices and blocked dependencies. When the last substantive worker finished, the mandatory full refresh was read-only.
 - [ ] Every external condition is explicit and linked when a durable link exists.
 - [ ] Created tasks have a stable label, callback ID, thread record, and required status-reporting language; missing reports were checked rather than guessed.
 - [ ] At task creation and material scope changes, relevant active orchestrators were compared for repository, scope, and shared-boundary impact; exactly one triage outcome was selected.
@@ -250,7 +250,7 @@ Before handing off an overview or an orchestrator task, verify:
 
 For KlumAST, use root `AGENTS.md` as the authoritative task-title and delivery/archive policy; use `docs/agents/short-term-backlog.md` for model-selection and task-boundary rules; use `docs/agents/issue-tracker.md` and `docs/agents/pull-requests.md` for GitHub and publication authority. Apply `klum-review-release` for release reconciliation, `klum-curate-issues` for issue inventories, `klum-grill-issue` for unresolved maintainer decisions, and `klum-implement-issue` only for accepted implementation work. The current release plan, issue-culture artifacts, ADRs, local GitHub state, and task threads supply the release-specific evidence.
 
-In an AFK window, tests, CI load, and local resource pressure may reduce concurrency below the generic cap. License-plugin conflicts are hard stops under `AGENTS.md`; do not adapt files or configuration to evade them. The only autonomous reconciliation is the local task and repository inventory. Uncertain classification and all GitHub changes stay in the human queue. These are overlays, not copies of the generic protocol.
+Follow the [approved-feature mandate](../../../docs/agents/short-term-backlog.md#execute-approved-features) for routine progression and stopping conditions. Work relying on AFK authority stays within its local-only overlay; tests, CI load, and local resource pressure may reduce that window's concurrency. License-plugin conflicts remain hard stops under `AGENTS.md`; do not adapt files or configuration to evade them.
 
 ## Baseline reflection
 
