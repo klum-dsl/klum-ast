@@ -46,7 +46,7 @@ public final class FixedDefaults {
             for (Class<?> layer : DslHelper.getDslHierarchyOf(model)) {
                 Arrays.stream(layer.getDeclaredAnnotations())
                         .filter(FixedDefaults::isFixed)
-                        .forEach(annotation -> collect(values, model, layer, annotation));
+                        .forEach(annotation -> collect(values, layer, annotation));
             }
             return Collections.unmodifiableMap(values);
         }
@@ -78,7 +78,7 @@ public final class FixedDefaults {
 
     public static void validate(Object model, KlumValidationResult result) {
         forModel(model.getClass()).forEach((name, fixed) -> {
-            if (!Objects.equals(DslHelper.getAttributeValue(name, model), fixed.value())) {
+            if (!Objects.equals(DslHelper.getFieldValue(model, fixed.field()), fixed.value())) {
                 result.addIssue(new KlumValidationIssue(result.getBreadcrumbPath(), name,
                         fixed.message("Completed value differs from the"), null, Validate.Level.ERROR,
                         KlumValidationOrigin.field(fixed.field())));
@@ -86,13 +86,14 @@ public final class FixedDefaults {
         });
     }
 
-    private static void collect(Map<String, Value> values, Class<?> model, Class<?> layer, Annotation annotation) {
+    private static void collect(Map<String, Value> values, Class<?> layer, Annotation annotation) {
         Class<? extends Annotation> type = annotation.annotationType();
         String origin = "@" + type.getName() + " on " + layer.getName();
         for (var member : type.getDeclaredMethods()) {
             String name = member.getName().equals("value")
                     ? type.getAnnotation(DefaultValues.class).valueTarget() : member.getName();
-            Field field = DslHelper.getField(model, name).orElseThrow(() ->
+            // The compiler resolved this name on the annotated layer before emitting its field identity.
+            Field field = DslHelper.getField(layer, name).orElseThrow(() ->
                     new KlumSchemaException("Unknown fixed field '" + name + "' from " + origin));
             Object expected;
             try {

@@ -65,7 +65,7 @@ class KlumJsonSchemaGenerationTest extends Specification {
         given:
         fixture('3', false, false, false, false, false, false, false, false, false, false, null, false, false, this.&fixedDefaultSources)
         new File(consumer, 'build.gradle').append('''
-klumSchema.jsonSchema.rootTypes.set(['example.ReplicaBase', 'example.FixedApplication', 'example.FlexibleApplication'])
+klumSchema.jsonSchema.rootTypes.set(['example.ReplicaBase', 'example.FixedApplication', 'example.StaticReplicaShadow', 'example.FlexibleApplication'])
 klumSchema.jsonSchema.bodyRootTypes.set(['example.FixedApplication'])
 ''')
 
@@ -77,6 +77,7 @@ klumSchema.jsonSchema.bodyRootTypes.set(['example.FixedApplication'])
         document('example.FlexibleApplication').'$defs'.'example.FlexibleApplication_DSL$Builder'.properties.keySet() == ['replica-count'] as Set
         def fixed = document('example.FixedApplication').'$defs'.'example.FixedApplication_DSL$Builder'
         fixed.properties.keySet() == ['name'] as Set
+        document('example.StaticReplicaShadow').'$defs'.'example.StaticReplicaShadow_DSL$Builder'.properties.keySet() == ['name'] as Set
         !fixed.additionalProperties
         document('example.FixedApplication.builder-body').'$defs'.'example.FixedApplication_DSL$Builder'.properties.keySet() == ['name'] as Set
         !trap.exists()
@@ -103,6 +104,7 @@ import com.blackbuild.klum.ast.DSL
     String name
 }
 @DSL class FlexibleApplication extends ReplicaBase {}
+@DSL class StaticReplicaShadow extends FixedApplication { private static Integer replicas = 9 }
 """)
     }
 

@@ -15,3 +15,9 @@ Enforce fixed values before type-level Default participants, owner-provided defa
 The compiler emits exact declaring-field identities as optional facts on the subtype's generated Builder contract. The classfile reader accepts existing protocol contracts without the optional array. JSON Schema omits the selected field property under its effective external spelling. The shared input contract retains the admitted entry for interpreter execution. Existing readers treat the new array as unknown and fail with their recompilation guidance. Runtime reads the original typed values for validation and defaulting. Projection reads the compiler-folded identity facts without running Schema code or reading values from annotation instances.
 
 Owner placement needs position-specific projection because two relationships to the same concrete child type can have different fixed-value policies. Current JSON Schema definitions share child contracts by type and key position.
+
+## Inherited field identity
+
+[`DSLASTTransformation.rejectShadowedInstanceStorage`](../../klum-ast/src/main/java/com/blackbuild/klum/ast/compiler/internal/ast/DSLASTTransformation.java) rejects redeclaring an instance field, including across separately compiled DSL ancestors. [`DslPropertyShadowingTest`](../../klum-ast/src/test/groovy/com/blackbuild/klum/ast/DslPropertyShadowingTest.groovy) covers both source orders and binary ancestors.
+
+Static state is outside that rule. A descendant can declare a private static field with the inherited member's name. Runtime resolves the field from the class that uses the fixed-default annotation and validates that declaring field directly on the completed Model. The packaged static-shadow regression confirms that the inherited instance value changes, the static value stays intact, and JSON Schema still omits the inherited property.

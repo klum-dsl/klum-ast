@@ -182,6 +182,35 @@ class FixedDefaultsDocumentaryTest extends AbstractDSLSpec {
         failure.message.contains('fixeddefaults.Different')
     }
 
+    def "a descendant static field does not change the inherited fixed instance field"() {
+        given:
+        compileDomains()
+        createSecondaryClass '''
+            package fixeddefaults
+            @DSL @FixedReplicas class OrderApplication extends Application {}
+        '''
+        createSecondaryClass '''
+            package fixeddefaults
+            @DSL class StaticShadow extends OrderApplication {
+                private static Integer replicas = 9
+                static Integer staticValue() { replicas }
+            }
+        '''
+        def binaries = binaries()
+        def schema = binaries.loadClass('fixeddefaults.StaticShadow')
+
+        when:
+        def model = schema.Create.FromStruct(['replica-count': 2])
+
+        then:
+        model.getReplicas() == 1
+        schema.staticValue() == 9
+        issues(model)*.level == [Validate.Level.WARNING]
+
+        cleanup:
+        binaries?.close()
+    }
+
     def "rejects a fixed default annotation member that matches no stored field"() {
         given:
         compileDomains()
