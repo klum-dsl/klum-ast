@@ -6,9 +6,9 @@ The class-level slice for [#1107](https://github.com/klum-dsl/klum-ast/issues/11
 
 A runtime-retained domain annotation marked `@DefaultValues(fixed = true)` targets a DSL class. Each member designates a stored scalar Model field, including inherited fields and values supplied as annotation-member defaults. A primitive member can target its boxed field type. Construction keys and required Struct fields are incompatible with fixed values.
 
-At the end of Default, replace an earlier different value and record a warning on the Builder's validation result. Equal values are left in place. Boxed null and the JVM initial value of a primitive count as unset for warnings. Model validation reports an error if a mutation after defaulting leaves a different completed value. Type-level fixed declarations are inherited. Equal fixed values for one field coalesce, while conflicting values raise a Schema error during construction with both declaration origins.
+At the start of each Default visit, replace an earlier different value and record a warning on the Builder's validation result. Equal values are left in place. Boxed null and the JVM initial value of a primitive count as unset for warnings. Model validation reports an error if a mutation after defaulting leaves a different completed value. Type-level fixed declarations are inherited. Equal fixed values for one field coalesce, while conflicting values raise a Schema error during construction with both declaration origins.
 
-Ordinary `@DefaultValues` retains its existing default selection and precedence. It runs before the fixed values are applied. The ordinary Groovy Builder and Struct input routes remain callable. YAML decoded into Struct follows those same rules.
+Enforce fixed values before type-level Default participants, owner-provided defaults, containing-field and type annotation defaults, direct field defaults and field participants, and Default callbacks. These steps can read the fixed value. The ordinary fallback mechanisms skip fixed fields and keep their relative precedence for all other fields. The phase applies the fixed value once. A subsequent conflicting mutation remains subject to completed-Model validation. The ordinary Groovy Builder and Struct input routes remain callable. YAML decoded into Struct follows those same rules.
 
 ## Projection and binary contract
 

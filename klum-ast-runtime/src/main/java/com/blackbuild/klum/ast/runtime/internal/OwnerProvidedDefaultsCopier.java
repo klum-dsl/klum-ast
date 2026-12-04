@@ -51,6 +51,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Objects;
 
 import static com.blackbuild.klum.ast.runtime.internal.DslHelper.getClassFromType;
@@ -70,11 +71,11 @@ final class OwnerProvidedDefaultsCopier {
         this.target = target;
     }
 
-    static void applyTo(InternalKlumBuilder<?> target) {
-        new OwnerProvidedDefaultsCopier(target).applyDeclaredContracts();
+    static void applyTo(InternalKlumBuilder<?> target, Set<String> fixedFields) {
+        new OwnerProvidedDefaultsCopier(target).applyDeclaredContracts(fixedFields);
     }
 
-    private void applyDeclaredContracts() {
+    private void applyDeclaredContracts(Set<String> fixedFields) {
         Map<String, ContractProperty> properties = new LinkedHashMap<>();
         for (Class<?> layer : DslHelper.getDslHierarchyOf(target.getModelType())) {
             for (OwnerProvidedDefaults annotation : layer.getDeclaredAnnotationsByType(OwnerProvidedDefaults.class)) {
@@ -85,7 +86,7 @@ final class OwnerProvidedDefaultsCopier {
                     reportMissingDonor(contract, donorField);
                     continue;
                 }
-                contractPropertyNames(contract).forEach(name ->
+                contractPropertyNames(contract).stream().filter(name -> !fixedFields.contains(name)).forEach(name ->
                         properties.putIfAbsent(name, new ContractProperty(name, donor)));
             }
         }

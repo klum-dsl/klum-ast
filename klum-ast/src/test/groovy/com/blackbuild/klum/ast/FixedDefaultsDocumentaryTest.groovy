@@ -53,6 +53,7 @@ class FixedDefaultsDocumentaryTest extends AbstractDSLSpec {
         expect:
         order.Create.FromStruct([:]).replicas == 1
         issues(order.Create.FromStruct(['replica-count': 1])).empty
+        issues(ordinary.Create.With {}).empty
         binaries.loadClass('fixeddefaults.MatchingDefaults').Create.With {}.replicas == 1
         binaries.loadClass('fixeddefaults.Sibling').Create.FromStruct(['replica-count': 2]).replicas == 2
 
@@ -61,7 +62,7 @@ class FixedDefaultsDocumentaryTest extends AbstractDSLSpec {
             order.Create.With { replicas 2 },
             order.Create.FromStruct(['replica-count': 2]),
             order.Create.With { applyStruct(['replica-count': 2]) },
-            ordinary.Create.With {}
+            ordinary.Create.With { replicas 4 }
         ]
 
         then:
@@ -71,6 +72,71 @@ class FixedDefaultsDocumentaryTest extends AbstractDSLSpec {
 
         cleanup:
         binaries?.close()
+    }
+
+    def "field defaults and Default callbacks observe the authoritative fixed value"() {
+        given:
+        compileDomains()
+        createSecondaryClass """
+            package fixeddefaults
+            @DSL @FixedReplicas class Derived extends Application {
+                @Default(code = { replicas * 2 }) Integer workers
+                Integer observed
+                @Default void observe() { observed = replicas }
+            }
+        """
+        def binaries = binaries()
+
+        when:
+        def model = binaries.loadClass('fixeddefaults.Derived').Create.FromStruct(['replica-count': 3])
+
+        then:
+        model.replicas == 1
+        model.workers == 2
+        model.observed == 1
+        issues(model)*.level == [Validate.Level.WARNING]
+
+        cleanup:
+        binaries?.close()
+    }
+
+    def "ordinary fallbacks leave a fixed zero available to derived defaults"() {
+        given:
+        compileDomains()
+        createClass """
+            package fixeddefaults
+            @DSL @FixedReplicas(replicas = 0) @OrdinaryReplicas(replicas = 4)
+            class FixedZero {
+                @Default(code = { 7 }) Integer replicas
+                @Default(code = { replicas + 1 }) Integer workers
+            }
+        """
+
+        when:
+        def model = clazz.Create.With {}
+
+        then:
+        model.replicas == 0
+        model.workers == 1
+        issues(model).empty
+    }
+
+    def "a Default callback that overwrites a fixed value fails validation"() {
+        given:
+        compileDomains()
+        createClass """
+            package fixeddefaults
+            @DSL @FixedReplicas class Mutation extends Application {
+                @Default void mutate() { replicas = 3 }
+            }
+        """
+
+        when:
+        clazz.Create.With {}
+
+        then:
+        def failure = thrown(KlumValidationException)
+        failure.message.contains("Completed value differs from the fixed value for 'replicas'")
     }
 
     def "a later mutation to a fixed value is a completed Model validation error"() {

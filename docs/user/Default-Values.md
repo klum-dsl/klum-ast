@@ -109,7 +109,7 @@ configurable recipient properties when the Schema compiles. Unannotated Schemas 
 runtime behavior. Only JavaBean properties declared by the contract and its superinterfaces participate; repeated
 contracts are allowed and deduplicate shared properties.
 
-Owner-provided defaults are the first action inside the Default phase, after owners have been assigned and before
+Owner-provided defaults run after owners have been assigned and before
 `@DefaultValues`, field defaults, and `@Default` lifecycle code. They do not introduce a new lifecycle phase or plugin
 ordering seam. The policy is fixed and conservative:
 
@@ -327,10 +327,11 @@ class OrderApplication extends Application {}
 assert OrderApplication.Create.With { replicas 2 }.replicas == 1
 ```
 
-At the end of the Default phase, the fixed value replaces an earlier different value, including ordinary defaults and
-explicit Groovy or Struct assignments. Replacement is reported as a validation warning when an earlier value can be
-identified. For a primitive field, an explicit assignment of its JVM initial value is indistinguishable from an unset
-field. A later mutation that leaves a
+At the start of the Default phase visit, the fixed value replaces a different value already present, such as a Groovy
+or Struct assignment. Default participants and subsequent defaults can then use the fixed value. Ordinary defaults
+skip the fixed field. For example, `@Default(code = { replicas * 2 }) Integer workers` observes the fixed replica count.
+Replacement is reported as a validation warning when an earlier value can be identified. For a primitive field, an
+explicit assignment of its JVM initial value is indistinguishable from an unset field. A later mutation that leaves a
 different value on the completed Model is a validation error. See
 `FixedDefaultsDocumentaryTest#'uses a fixed inherited value and records replacement warnings'`.
 

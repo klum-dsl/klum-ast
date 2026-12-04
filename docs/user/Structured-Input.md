@@ -516,10 +516,10 @@ A class-level [fixed default](Default-Values.md#fixed-values) omits the field's 
 JSON Schema for that Schema class and its descendants. A renamed field is omitted under its renamed spelling. The same
 field can still appear in the JSON Schema of the base class or a sibling without the fixed value.
 
-`FromStruct` and active `applyStruct` still accept the member, including in YAML decoded into Struct. At the end of the
-Default phase, a different value supplied earlier is replaced and reported as a validation warning. If a later lifecycle
-mutation changes the completed value, validation reports an error. Recompile Schemas that declare fixed defaults and use
-matching compiler, runtime, and schema generator versions.
+`FromStruct` and active `applyStruct` still accept the member, including in YAML decoded into Struct. At the start of the
+Default phase visit, a different value supplied earlier is replaced and reported as a validation warning. Subsequent
+defaults can use the fixed value. If a later lifecycle mutation changes the completed value, validation reports an error.
+Recompile Schemas that declare fixed defaults and use matching compiler, runtime, and schema generator versions.
 
 ## Raw-input presence
 

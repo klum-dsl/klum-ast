@@ -2,8 +2,8 @@
 
 ## Features
 
-- Set class-level fixed values with a typed `@DefaultValues(fixed = true)` annotation. Replace earlier values during
-  defaulting with a warning and validate the completed Model. Omit the effective property from JSON Schema while
+- Set class-level fixed values with a typed `@DefaultValues(fixed = true)` annotation. Replace earlier values with a warning
+  before dependent defaults run, and validate the completed Model. Omit the effective property from JSON Schema while
   retaining Struct admission. See [fixed values](docs/user/Default-Values.md#fixed-values)
   ([#1107](https://github.com/klum-dsl/klum-ast/issues/1107)).
 

@@ -1274,8 +1274,9 @@ and DSL conversions, custom/composed/repeated parameter constraints, Size, opera
 ## Class-level fixed defaults — #1107
 
 A class-level `@DefaultValues(fixed = true)` domain annotation binds typed scalar values to stored Model fields. The
-Default phase applies the fixed value after ordinary defaults and reports an earlier differing value as a warning when
-it can identify one. Completed-Model validation reports a later difference as an error. Class declarations apply to
+Default phase applies the fixed value at the start of each Builder visit so that participants and ordinary defaults can
+read it. Ordinary fallbacks skip fixed fields and retain their relative order for other fields. An identifiable earlier
+differing value produces a warning. Completed-Model validation reports a later difference as an error. Class declarations apply to
 descendants, and competing fixed values for one field must agree.
 
 The compiled Builder contract carries only the affected field identities as an optional projection fact. JSON Schema
