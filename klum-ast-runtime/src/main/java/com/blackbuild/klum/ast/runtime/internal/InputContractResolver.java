@@ -126,10 +126,25 @@ final class InputContractResolver {
             return new CompiledBuilderSchema(builder, model, entries, rejected.stream().distinct()
                     .sorted(Comparator.comparing(Rejection::source).thenComparing(Rejection::reason)).toList(),
                     key, reader.metadata(builder).key(), keyCollisions(key, entries, rejected), constraintProfiles(builder),
-                    fixedDefaults(builder, key, entries));
+                    fixedDefaults(builder, key, entries), ownedFixedDefaults(entries));
         } catch (ReflectiveOperationException | LinkageError | IOException | RuntimeException failure) {
             throw failure(builder.getName(), failure);
         }
+    }
+
+    private Map<String, Set<String>> ownedFixedDefaults(Map<String, Entry> entries)
+            throws IOException, ClassNotFoundException {
+        Map<String, Set<String>> fixed = new LinkedHashMap<>();
+        for (Entry entry : entries.values()) {
+            if (entry.role() != Role.OWNED_OBJECT && entry.role() != Role.OWNED_SEQUENCE
+                    && entry.role() != Role.KEYED_OWNED_MAP) continue;
+            for (Literals literal : reader.metadata(entry.contract()).methods().values()) {
+                if (!literal.ownedFixedDefaults().isEmpty()
+                        && entry.source().equals(schemaName(entry.contract()) + "#" + literal.field()))
+                    fixed.put(entry.source(), literal.ownedFixedDefaults());
+            }
+        }
+        return fixed;
     }
 
     private Set<String> fixedDefaults(Class<?> builder, Key key, Map<String, Entry> entries)

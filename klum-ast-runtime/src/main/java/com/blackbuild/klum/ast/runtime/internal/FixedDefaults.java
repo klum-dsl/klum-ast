@@ -34,6 +34,7 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -46,7 +47,7 @@ public final class FixedDefaults {
             for (Class<?> layer : DslHelper.getDslHierarchyOf(model)) {
                 Arrays.stream(layer.getDeclaredAnnotations())
                         .filter(FixedDefaults::isFixed)
-                        .forEach(annotation -> collect(values, layer, annotation));
+                        .forEach(annotation -> collect(values, layer, layer.getName(), annotation));
             }
             return Collections.unmodifiableMap(values);
         }
@@ -67,8 +68,25 @@ public final class FixedDefaults {
         }
     }
 
-    static Map<String, Value> forModel(Class<?> model) {
-        return VALUES.get(model);
+    static Map<String, Value> forModel(Class<?> model, SchemaRelationshipDeclaration relationship) {
+        Map<String, Value> classValues = VALUES.get(model);
+        if (relationship == null) return classValues;
+
+        Class<?> owner = relationship.getDeclaringClass();
+        Field field;
+        try {
+            field = owner.getDeclaredField(relationship.getName());
+        } catch (NoSuchFieldException e) {
+            throw new KlumSchemaException("Missing owning field " + owner.getName() + "#" + relationship.getName(), e);
+        }
+        var annotations = Arrays.stream(field.getDeclaredAnnotations()).filter(FixedDefaults::isFixed).toList();
+        if (annotations.isEmpty()) return classValues;
+        Class<?> child = Collection.class.isAssignableFrom(field.getType()) || Map.class.isAssignableFrom(field.getType())
+                ? DslHelper.getClassFromType(DslHelper.getElementType(field)) : field.getType();
+        Map<String, Value> values = new LinkedHashMap<>(classValues);
+        String site = owner.getName() + "#" + field.getName();
+        annotations.forEach(annotation -> collect(values, child, site, annotation));
+        return values;
     }
 
     private static boolean isFixed(Annotation annotation) {
@@ -77,7 +95,7 @@ public final class FixedDefaults {
     }
 
     public static void validate(Object model, KlumValidationResult result) {
-        forModel(model.getClass()).forEach((name, fixed) -> {
+        forModel(model.getClass(), InternalKlumObjectSupport.getOwningRelationship(model)).forEach((name, fixed) -> {
             if (!Objects.equals(DslHelper.getFieldValue(model, fixed.field()), fixed.value())) {
                 result.addIssue(new KlumValidationIssue(result.getBreadcrumbPath(), name,
                         fixed.message("Completed value differs from the"), null, Validate.Level.ERROR,
@@ -86,9 +104,9 @@ public final class FixedDefaults {
         });
     }
 
-    private static void collect(Map<String, Value> values, Class<?> layer, Annotation annotation) {
+    private static void collect(Map<String, Value> values, Class<?> layer, String site, Annotation annotation) {
         Class<? extends Annotation> type = annotation.annotationType();
-        String origin = "@" + type.getName() + " on " + layer.getName();
+        String origin = "@" + type.getName() + " on " + site;
         for (var member : type.getDeclaredMethods()) {
             String name = member.getName().equals("value")
                     ? type.getAnnotation(DefaultValues.class).valueTarget() : member.getName();

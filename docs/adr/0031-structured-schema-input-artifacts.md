@@ -1282,5 +1282,7 @@ descendants, and competing fixed values for one field must agree.
 The compiled Builder contract carries only the affected field identities as an optional projection fact. JSON Schema
 omits the effective field property. Struct continues to admit the route, including when a YAML decoder supplies the
 input. This projection does not add a runtime JSON Schema gate or a separate admitted-input registry. A current-protocol
-parent without the optional facts keeps its existing field declarations. Owning-member placement is deferred until the
-producer and projector can carry a position-specific policy. See [the class-level slice](../implementation/issue-1107-fixed-defaults.md).
+parent without the optional facts keeps its existing field declarations. Owning-field fixed defaults carry child field
+identities on the existing relationship's generated field declaration. An owned position with fixed facts has its own
+JSON Schema definition while unannotated uses keep their ordinary type and key-position definition. See
+[the implementation slices](../implementation/issue-1107-fixed-defaults.md).

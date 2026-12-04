@@ -7,6 +7,9 @@
   retaining Struct admission. See [fixed values](docs/user/Default-Values.md#fixed-values)
   ([#1107](https://github.com/klum-dsl/klum-ast/issues/1107)).
 
+- Apply typed fixed defaults at individual owning fields, including owned collection elements and map values. Generated
+  JSON Schema omits fixed child properties at those positions. See [fixed values on an owning field](docs/user/Default-Values.md#fixed-values-on-an-owning-field).
+
 - Expose typed reached-failure context on `KlumModelException` from `FromStruct` and active `applyStruct`.
   Preserve the exception message, breadcrumbs and cause while exposing available input, declaration,
   selected operation and converter facts. See [structured input failures](docs/user/Structured-Input.md#inspect-a-structured-input-failure)

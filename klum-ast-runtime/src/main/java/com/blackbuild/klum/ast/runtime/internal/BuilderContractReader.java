@@ -129,9 +129,10 @@ final class BuilderContractReader {
                     String exclusion, String detail, boolean operation, boolean query,
                     List<ConstraintRule> constraints, String constraintProjection,
                     Integer parameterConstraintCount, List<ConstraintRule> parameterConstraints, String parameterConstraintProjection,
-                    List<String> examples, List<String> operationExamples, Integer converterCount, ConverterSelection converter, String scopeCreator, boolean plainVirtualSink, List<AlternativeFacts> alternatives, String sequenceElement, boolean fieldRawData, boolean operationRawData) {
+                    List<String> examples, List<String> operationExamples, Integer converterCount, ConverterSelection converter, String scopeCreator, boolean plainVirtualSink, List<AlternativeFacts> alternatives, String sequenceElement, boolean fieldRawData, boolean operationRawData, Set<String> ownedFixedDefaults) {
         Literals {
             alternatives = List.copyOf(alternatives);
+            ownedFixedDefaults = Set.copyOf(ownedFixedDefaults);
             constraints = constraints == null ? null : List.copyOf(constraints);
             parameterConstraints = parameterConstraints == null ? null : List.copyOf(parameterConstraints);
             examples = examples == null ? null : List.copyOf(examples);
@@ -158,7 +159,8 @@ final class BuilderContractReader {
                 freeze(value.names), freeze(value.operationNames), value.operationFact, value.fixed,
                 value.schemaKey, Boolean.TRUE.equals(value.rawInputRequired), value.sourceDeprecated, value.operationDeprecated, value.authoritative, value.operationRole, value.exclusion, value.detail,
                 value.operation, value.query, value.constraints, value.constraintProjection,
-                value.parameterConstraintCount, value.parameterConstraints, value.parameterConstraintProjection, value.examples, value.operationExamples, value.converterCount, value.converter, value.scopeCreator, value.plainVirtualSink, value.alternatives, value.sequenceElement, Boolean.TRUE.equals(value.fieldRawData), Boolean.TRUE.equals(value.operationRawData));
+                value.parameterConstraintCount, value.parameterConstraints, value.parameterConstraintProjection, value.examples, value.operationExamples, value.converterCount, value.converter, value.scopeCreator, value.plainVirtualSink, value.alternatives, value.sequenceElement, Boolean.TRUE.equals(value.fieldRawData), Boolean.TRUE.equals(value.operationRawData),
+                value.ownedFixedDefaults == null ? Set.of() : value.ownedFixedDefaults);
     }
 
     private static NameFacts freeze(MutableNameFacts value) {
@@ -283,6 +285,7 @@ final class BuilderContractReader {
     }
 
     private static final class MutableLiterals {
+        Set<String> ownedFixedDefaults;
         String location = "construction key";
         String key;
         String field;
@@ -637,24 +640,28 @@ final class BuilderContractReader {
         }
         private AnnotationVisitor fixedDefaults() {
             if (!seen.add("fixedDefaults")) throw invalid("Duplicate schema member fixedDefaults");
-            return new AnnotationVisitor(Opcodes.ASM9) {
-                @Override public void visit(String member, Object value) {
-                    if (!(value instanceof String source) || source.indexOf('#') <= 0
-                            || source.indexOf('#') != source.lastIndexOf('#') || source.endsWith("#")
-                            || !result.fixedDefaults.add(source))
-                        throw invalid("Invalid or duplicate fixed-field source " + value);
-                }
-                @Override public void visitEnum(String member, String descriptor, String value) {
-                    throw invalid("Unexpected enum fixed-field source");
-                }
-                @Override public AnnotationVisitor visitAnnotation(String member, String descriptor) {
-                    throw invalid("Unexpected annotation fixed-field source");
-                }
-                @Override public AnnotationVisitor visitArray(String member) {
-                    throw invalid("Unexpected array fixed-field source");
-                }
-            };
+            return fixedFieldIdentities(result.fixedDefaults);
         }
+    }
+
+    private static AnnotationVisitor fixedFieldIdentities(Set<String> identities) {
+        return new AnnotationVisitor(Opcodes.ASM9) {
+            @Override public void visit(String member, Object value) {
+                if (!(value instanceof String source) || source.indexOf('#') <= 0
+                        || source.indexOf('#') != source.lastIndexOf('#') || source.endsWith("#")
+                        || !identities.add(source))
+                    throw invalid("Invalid or duplicate fixed-field source " + value);
+            }
+            @Override public void visitEnum(String member, String descriptor, String value) {
+                throw invalid("Unexpected enum fixed-field source");
+            }
+            @Override public AnnotationVisitor visitAnnotation(String member, String descriptor) {
+                throw invalid("Unexpected annotation fixed-field source");
+            }
+            @Override public AnnotationVisitor visitArray(String member) {
+                throw invalid("Unexpected array fixed-field source");
+            }
+        };
     }
 
     private static final class ExclusionAnnotationVisitor extends AnnotationVisitor {
@@ -1112,6 +1119,11 @@ final class BuilderContractReader {
         }
 
         @Override public AnnotationVisitor visitArray(String member) {
+            if (annotation.equals(FIELD) && member.equals("ownedFixedDefaults")) {
+                if (literal.ownedFixedDefaults != null) throw invalid("Duplicate owned fixed defaults");
+                literal.ownedFixedDefaults = new LinkedHashSet<>();
+                return fixedFieldIdentities(literal.ownedFixedDefaults);
+            }
             if (member.equals(EXAMPLES) && Set.of(FIELD, KEY_ANNOTATION, OPERATION_FACT).contains(annotation))
                 return examplesArray();
             if (annotation.equals(OPERATION_FACT) && member.equals("parameterConstraints")) {

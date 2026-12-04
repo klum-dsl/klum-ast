@@ -85,6 +85,8 @@ public final class GeneratedInput {
         String value();
         /** Owned sequence relationship; element invocation name for ordinary construction attribution, not an overload selection. */
         String sequenceElement() default "";
+        /** Fixed child field identities for this owning use. */
+        String[] ownedFixedDefaults() default {};
         /** Compiler-folded origin; explicitly emitted by current producers. */
         String nameOrigin() default "";
         String rename() default "";

@@ -45,6 +45,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -95,7 +96,7 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
             try {
                 Class<?> builder = Class.forName(builderName(root), false, getClass().getClassLoader());
                 resolver = new InputContractResolver();
-                String rootDefinition = definition(builder, position, root, root);
+                String rootDefinition = definition(builder, position, root, root, Set.of());
                 Map<String, Object> document = new LinkedHashMap<>();
                 document.put("$schema", DIALECT);
                 document.put("$ref", reference(rootDefinition));
@@ -156,13 +157,15 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
         return root + BUILDER;
     }
 
-    private String definition(Class<?> builder, KeyPosition position, String source, String rootModel) throws ClassNotFoundException {
+    private String definition(Class<?> builder, KeyPosition position, String source, String rootModel,
+                              Set<String> ownedFixed) throws ClassNotFoundException {
         Class<?> factory = Class.forName(builder.getName().substring(0, builder.getName().length() - "Builder".length())
                 + "Factory", false, builder.getClassLoader());
         CompiledBuilderSchema schema = resolver.read(builder, factory);
         validateKeyPosition(schema, position, source);
         boolean keyless = position == KeyPosition.KEYLESS;
         String identity = builder.getName() + (keyless && !schema.keyName().isEmpty() ? "::keyless" : "");
+        if (!ownedFixed.isEmpty()) identity += "::fixed@" + source;
         if (definitions.containsKey(identity)) return identity;
         if (rootModel != null && !schema.model().getName().equals(rootModel))
             throw new IllegalArgumentException("Resolved Builder contract '" + builder.getName() + "' belongs to DSL Model '"
@@ -186,8 +189,10 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
             required.add(schema.key().externalName());
         }
         for (CompiledBuilderSchema.Entry entry : schema.entries().values()) {
-            if (schema.fixedDefault(entry)) continue;
-            properties.put(entry.externalName(), property(entry, groupRedefined));
+            if (ownedFixed.contains(entry.source()) && entry.rawInputRequired())
+                throw unrepresentable(schema, position, source, "fixed field also requires raw input: " + entry.source());
+            if (schema.fixedDefault(entry) || ownedFixed.contains(entry.source())) continue;
+            properties.put(entry.externalName(), property(entry, groupRedefined, schema.ownedFixedDefaults(entry)));
             if (entry.rawInputRequired()) required.add(entry.externalName());
         }
         if (!required.isEmpty()) object.put("required", List.copyOf(required));
@@ -199,7 +204,7 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
     private Map<String, Object> literalAlternatives(CompiledBuilderSchema.Entry entry) throws ClassNotFoundException {
         Map<String, Object> properties = new LinkedHashMap<>();
         for (CompiledBuilderSchema.LiteralAlternative alternative : entry.alternatives().values())
-            properties.put(alternative.alias(), map(payload(alternative.payload(), keyPosition(entry), entry.source())));
+            properties.put(alternative.alias(), map(payload(alternative.payload(), keyPosition(entry), entry.source(), Set.of())));
         Map<String, Object> aliases = new LinkedHashMap<>();
         aliases.put("type", OBJECT_TYPE);
         aliases.put(ADDITIONAL_PROPERTIES, false);
@@ -207,7 +212,8 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
         return aliases;
     }
 
-    private Map<String, Object> property(CompiledBuilderSchema.Entry entry, boolean groupRedefined) throws ClassNotFoundException {
+    private Map<String, Object> property(CompiledBuilderSchema.Entry entry, boolean groupRedefined,
+                                         Set<String> ownedFixed) throws ClassNotFoundException {
         if (entry.scalarAlternatives() != null) {
             ScalarAlternatives family = entry.scalarAlternatives();
             return new LinkedHashMap<>(Map.of("anyOf", List.of(
@@ -215,7 +221,7 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
                     familyBranch(family.stringArm(), family.stringConstraints(), groupRedefined))));
         }
         Map<String, Object> value = entry.role() == CompiledBuilderSchema.Role.LITERAL_ALTERNATIVE_MAP
-                ? literalAlternatives(entry) : payload(entry.payload(), keyPosition(entry), entry.source());
+                ? literalAlternatives(entry) : payload(entry.payload(), keyPosition(entry), entry.source(), ownedFixed);
         if (entry.role() == CompiledBuilderSchema.Role.KEYED_OWNED_MAP)
             value = map(value);
         if (entry.role() == CompiledBuilderSchema.Role.OWNED_SEQUENCE)
@@ -232,7 +238,7 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
     private Map<String, Object> familyBranch(CompiledBuilderSchema.Entry arm,
                                             ParameterConstraints constraints,
                                             boolean groupRedefined) throws ClassNotFoundException {
-        Map<String, Object> branch = property(arm, groupRedefined);
+        Map<String, Object> branch = property(arm, groupRedefined, Set.of());
         contributeConstraints(arm, branch, groupRedefined, constraints.policy(), constraints.rules(), ConstraintSite.FAMILY_PARAMETER);
         return branch;
     }
@@ -431,16 +437,16 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
                 + schema.contract().getName() + "', key position " + position + ": " + reason);
     }
 
-    private Map<String, Object> payload(CompiledBuilderSchema.Payload payload, KeyPosition position, String source) throws ClassNotFoundException {
+    private Map<String, Object> payload(CompiledBuilderSchema.Payload payload, KeyPosition position, String source, Set<String> ownedFixed) throws ClassNotFoundException {
         return switch (payload.kind()) {
             case RAW_DATA -> rawData();
             case EMPTY_OBJECT -> new LinkedHashMap<>(Map.of("type", OBJECT_TYPE, PROPERTIES, Map.of(), ADDITIONAL_PROPERTIES, false));
             case SCALAR -> scalar(payload.type());
             case ENUM -> enumeration(payload.type());
-            case LIST -> new LinkedHashMap<>(Map.of("type", ARRAY_TYPE, ITEMS, payload(payload.item(), KeyPosition.MEMBER, source)));
-            case MAP -> map(payload(payload.item(), KeyPosition.MEMBER, source));
+            case LIST -> new LinkedHashMap<>(Map.of("type", ARRAY_TYPE, ITEMS, payload(payload.item(), KeyPosition.MEMBER, source, Set.of())));
+            case MAP -> map(payload(payload.item(), KeyPosition.MEMBER, source, Set.of()));
             case NESTED_OBJECT -> {
-                String identity = definition(payload.builder(), position, source, null);
+                String identity = definition(payload.builder(), position, source, null, ownedFixed);
                 yield new LinkedHashMap<>(Map.of("$ref", reference(identity)));
             }
         };

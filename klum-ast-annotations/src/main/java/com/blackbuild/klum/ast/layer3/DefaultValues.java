@@ -47,7 +47,7 @@ public @interface DefaultValues {
      */
     boolean ignoreUnknownFields() default false;
 
-    /** Applies every scalar member as a fixed value and checks it on the completed Model. Class use only. */
+    /** Applies every scalar member as a fixed value and checks it on the completed Model. Applies to DSL classes and owning fields. */
     boolean fixed() default false;
 
     /**

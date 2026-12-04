@@ -439,6 +439,7 @@ final class StructuredInputAdmissionPlan {
             enrichFieldExclusion(field, rejection, fact);
         }
         StructuredInputConstraintMetadata.enrichField(field, fact);
+        FixedDefaultDeclarations.enrichOwnerPlacement(field, fact);
         enrichConverter(field, entry, name, fact);
         enrichLiteralAlternative(field, fact, accessor);
         accessor.addAnnotation(fact);

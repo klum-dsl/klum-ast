@@ -58,7 +58,7 @@ public class DefaultPhase extends BuilderVisitingPhaseAction {
 
     @Override
     protected void doVisit(@NotNull String path, @NotNull InternalKlumBuilder<?> element, @Nullable Object container, @Nullable String nameOfFieldInContainer) {
-        Map<String, FixedDefaults.Value> fixed = FixedDefaults.forModel(element.getModelType());
+        Map<String, FixedDefaults.Value> fixed = FixedDefaults.forModel(element.getModelType(), element.readOwningRelationship());
         applyFixedDefaults(element, fixed);
         LifecycleParticipants.processType(element, container, nameOfFieldInContainer, Default.class);
         OwnerProvidedDefaultsCopier.applyTo(element, fixed.keySet());

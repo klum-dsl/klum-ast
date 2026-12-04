@@ -445,7 +445,7 @@ class JpmsPackageBoundaryTest extends Specification {
             package fixture.schema
             import com.blackbuild.klum.ast.layer3.DefaultValues
             import java.lang.annotation.*
-            @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.TYPE)
+            @Retention(RetentionPolicy.RUNTIME) @Target([ElementType.TYPE, ElementType.FIELD])
             @DefaultValues(fixed = true)
             public @interface FixedReplicas { int replicas() default 1 }
         '''.stripIndent()
@@ -459,6 +459,8 @@ class JpmsPackageBoundaryTest extends Specification {
             @DSL @FixedReplicas class Fixed extends Base {}
             @DSL class Late extends Fixed { @PostTree void mutate() { replicas = 3 } }
 
+            @DSL class Placements { @FixedReplicas Base placed; Base free }
+
             class HelperMain {
                 static void main(String[] args) {
                     def model = Fixed.Create.FromStruct(['replica-count': 2])
@@ -470,6 +472,9 @@ class JpmsPackageBoundaryTest extends Specification {
                     } catch (KlumValidationException expected) {
                         assert expected.message.contains('Completed value differs from the fixed value')
                     }
+                    def placements = Placements.Create.FromStruct([placed: ['replica-count': 2], free: ['replica-count': 2]])
+                    assert placements.placed.replicas == 1
+                    assert placements.free.replicas == 2
                     println 'fixed=true'
                 }
             }

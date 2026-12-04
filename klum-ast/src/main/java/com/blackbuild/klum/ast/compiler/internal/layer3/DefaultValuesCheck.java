@@ -50,11 +50,6 @@ public class DefaultValuesCheck implements Check {
                     "Default-values annotation %s can only be applied to a @DSL class or a field declared by a @DSL class",
                     targetAnnotation.getName()), annotationToCheck));
 
-        if (context.getTarget() instanceof FieldNode
-                && context.getControlAnnotation(DefaultValues.class).map(DefaultValues::fixed).orElse(false))
-            return List.of(new Diagnostic(getClass().getName(),
-                    "Fixed defaults currently apply only to DSL classes", annotationToCheck));
-
         boolean targetAnnotationHasValueMember = !targetAnnotation.getMethods("value").isEmpty();
 
         if (controlAnnotationHasValuesMapping && !targetAnnotationHasValueMember)

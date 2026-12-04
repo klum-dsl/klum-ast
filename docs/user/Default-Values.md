@@ -337,7 +337,20 @@ different value on the completed Model is a validation error. See
 `FixedDefaultsDocumentaryTest#'uses a fixed inherited value and records replacement warnings'`.
 
 The generated [JSON Schema](Structured-Input.md#fixed-values) omits the fixed property. Construction keys and fields
-that require raw Struct input cannot be fixed. This form applies to classes, including Schema subtypes.
+that require raw Struct input cannot be fixed.
+
+#### Fixed values on an owning field
+
+Give the domain annotation a `FIELD` target to fix a value only on children owned through a particular field. The
+annotation members name stored scalar fields of the relationship's declared concrete DSL child type. For example,
+`@FixedReplicas(replicas = 1) Service primary` fixes the replica count for `primary`. Another `Service secondary` field
+can have a different fixed value or leave its replica count configurable. The same rule applies to each owned collection
+element or map value. The annotation supplies values to children that are created through the field.
+
+Class-level and owning-field fixed values for the same child member must agree. An aggregation-only link cannot declare
+fixed defaults, and an existing Model attached through an optional link retains the policy of its original construction.
+A child of an unrelated Model or a child created as a root uses its own class policy. See
+`OwningFixedDefaultsDocumentaryTest#'owning fields specialize the same child independently across creation routes'`.
 
 ### Field Annotation
 

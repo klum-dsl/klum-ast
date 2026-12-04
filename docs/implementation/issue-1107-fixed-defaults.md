@@ -1,6 +1,6 @@
-# Class-level fixed defaults
+# Fixed defaults
 
-The class-level slice for [#1107](https://github.com/klum-dsl/klum-ast/issues/1107) combines typed defaults, completed-Model validation, and JSON Schema projection. Owning-member use requires a separate slice.
+[#1107](https://github.com/klum-dsl/klum-ast/issues/1107) combines typed defaults, completed-Model validation, and JSON Schema projection for classes and owning fields.
 
 ## Construction and validation
 
@@ -14,7 +14,11 @@ Enforce fixed values before type-level Default participants, owner-provided defa
 
 The compiler emits exact declaring-field identities as optional facts on the subtype's generated Builder contract. The classfile reader accepts existing protocol contracts without the optional array. JSON Schema omits the selected field property under its effective external spelling. The shared input contract retains the admitted entry for interpreter execution. Existing readers treat the new array as unknown and fail with their recompilation guidance. Runtime reads the original typed values for validation and defaulting. Projection reads the compiler-folded identity facts without running Schema code or reading values from annotation instances.
 
-Owner placement needs position-specific projection because two relationships to the same concrete child type can have different fixed-value policies. Current JSON Schema definitions share child contracts by type and key position.
+## Owning-field placement
+
+Resolve the annotation against the declared concrete child type. At runtime, use the authoritative incoming Schema relationship on the Builder and completed Model. A fixed value from this field combines with the child's class-level fixed values. Equal values coalesce and a conflict reports both origins. Aggregation cannot acquire the attaching field's policy, and an absent child is unaffected. Each owned collection element or map value uses the same field declaration.
+
+The existing generated Builder field fact carries optional child field identities. The classfile reader supplies those identities to projection for the admitted ownership position. The projector distinguishes a fixed ownership definition by the owning field identity, child type, and key position. Ordinary references share the usual child definition. Recursive ownership continues to resolve against the field declarations rather than individual instance paths. Struct route selection uses its existing entries.
 
 ## Inherited field identity
 

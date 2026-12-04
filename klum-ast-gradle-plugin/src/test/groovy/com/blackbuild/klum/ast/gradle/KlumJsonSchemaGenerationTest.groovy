@@ -108,6 +108,66 @@ import com.blackbuild.klum.ast.DSL
 """)
     }
 
+    @Issue('1107')
+    def 'projects fixed child fields at their owning positions in source-free schemas'() {
+        given:
+        fixture('3', false, false, false, false, false, false, false, false, false, false, null, false, false, this.&ownedFixedDefaultSources)
+        new File(consumer, 'build.gradle').append('''
+klumSchema.jsonSchema.rootTypes.set(['example.DeploymentPlacements', 'example.Workload'])
+''')
+
+        when:
+        run('generateKlumJsonSchema')
+        def schema = document('example.DeploymentPlacements')
+        def definitions = schema.'$defs'
+        def root = definitions.'example.DeploymentPlacements_DSL$Builder'.properties
+        def selected = [root.one, root.two, root.nodes.additionalProperties, root.cohort.items]
+        def fixedRefs = selected.collect { it.'$ref' }
+        def freeRef = root.free.'$ref'
+
+        then:
+        fixedRefs.toSet().size() == 4
+        freeRef !in fixedRefs
+        selected.take(3).every { reference -> referredDefinition(definitions, reference).properties.keySet() == ['label'] as Set }
+        referredDefinition(definitions, root.cohort.items).properties.keySet() == ['id', 'label'] as Set
+        referredDefinition(definitions, root.free).properties.keySet() == ['replica-count', 'label'] as Set
+        document('example.Workload').'$defs'.'example.Workload_DSL$Builder'.properties.containsKey('replica-count')
+        !trap.exists()
+        !new File(producer, 'api/src').exists()
+        !new File(producer, 'schema/src').exists()
+    }
+
+    private static Map referredDefinition(Map definitions, Map reference) {
+        definitions[URLDecoder.decode(reference.'$ref'.substring('#/$defs/'.length()), 'UTF-8')]
+    }
+
+    private void ownedFixedDefaultSources() {
+        writeSource('api/src/main/groovy/example/ReplicaPolicy.groovy', '''
+package example
+import com.blackbuild.klum.ast.*
+import com.blackbuild.klum.ast.layer3.DefaultValues
+import java.lang.annotation.*
+@Retention(RetentionPolicy.RUNTIME) @Target(ElementType.FIELD)
+@DefaultValues(fixed = true)
+@interface ReplicaPolicy { int replicas() }
+@DSL class WorkloadBase { @Key String id; @Struct.Name('replica-count') Integer replicas }
+@DSL class Workload extends WorkloadBase { String label }
+''')
+        writeSource('schema/src/main/groovy/example/DeploymentPlacements.groovy', """
+package example
+import com.blackbuild.klum.ast.*
+@DSL class Placements {
+    static { new File('${trap.absolutePath}').text = 'initialized'; throw new AssertionError('Schema initialized') }
+    @Field(key = Field.FieldName) @ReplicaPolicy(replicas = 1) Workload one
+    @Field(key = Field.FieldName) @ReplicaPolicy(replicas = 2) Workload two
+    @Field(key = Field.FieldName) Workload free
+    @ReplicaPolicy(replicas = 3) Map<String, Workload> nodes
+    @ReplicaPolicy(replicas = 4) List<Workload> cohort
+}
+@DSL class DeploymentPlacements extends Placements {}
+""")
+    }
+
     @Issue('1132')
     def 'projects one recursive RawData grammar with isolated outer metadata in Groovy #generation'() {
         given:
