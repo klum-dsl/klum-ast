@@ -56,6 +56,10 @@ final class FixedDefaultDeclarations {
             ClassNode type = domain.getClassNode().redirect();
             AnnotationNode defaults = annotation(type, DefaultValues.class);
             if (defaults == null || !Boolean.TRUE.equals(constant(defaults.getMember("fixed")))) continue;
+            if (!Modifier.isPublic(type.getModifiers())) {
+                addCompileError("Fixed default annotation @" + type.getName() + " must be public", model, domain);
+                continue;
+            }
             if (CommonAstHelper.getNullSafeEnumMemberValue(annotation(type, Retention.class), "value",
                     RetentionPolicy.CLASS) != RetentionPolicy.RUNTIME) {
                 addCompileError("Fixed default annotation @" + type.getName() + " must have runtime retention", model, domain);

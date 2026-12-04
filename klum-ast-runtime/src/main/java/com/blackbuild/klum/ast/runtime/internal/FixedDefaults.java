@@ -98,6 +98,9 @@ public final class FixedDefaults {
             Object expected;
             try {
                 expected = member.invoke(annotation);
+            } catch (IllegalAccessException e) {
+                throw new KlumSchemaException("Fixed default annotation " + origin
+                        + " must be public and in a package accessible to the KlumAST runtime", e);
             } catch (ReflectiveOperationException e) {
                 throw new KlumSchemaException("Cannot read fixed field '" + name + "' from " + origin, e);
             }

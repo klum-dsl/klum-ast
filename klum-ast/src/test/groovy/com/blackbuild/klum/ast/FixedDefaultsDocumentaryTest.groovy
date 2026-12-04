@@ -245,6 +245,30 @@ class FixedDefaultsDocumentaryTest extends AbstractDSLSpec {
         failure.message.contains("Fixed field 'replicas' cannot also require raw Struct input")
     }
 
+    def "rejects a package-private fixed default domain annotation"() {
+        given:
+        createSecondaryClass '''
+            package fixeddefaults
+            import com.blackbuild.klum.ast.layer3.DefaultValues
+            import groovy.transform.PackageScope
+            import java.lang.annotation.*
+            @PackageScope
+            @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.TYPE)
+            @DefaultValues(fixed = true)
+            @interface NonPublicFixed { int replicas() default 1 }
+        '''
+
+        when:
+        createClass '''
+            package fixeddefaults
+            @DSL @NonPublicFixed class Application { Integer replicas }
+        '''
+
+        then:
+        def failure = thrown(MultipleCompilationErrorsException)
+        failure.message.contains('Fixed default annotation @fixeddefaults.NonPublicFixed must be public')
+    }
+
     private void compileDomains() {
         createSecondaryClass """
             package fixeddefaults

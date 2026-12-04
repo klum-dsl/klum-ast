@@ -298,8 +298,9 @@ can assess that choice locally.
 
 ### Fixed values
 
-Use `@DefaultValues(fixed = true)` on a runtime-retained domain annotation applied to a DSL class. Compile the domain
-annotation before compiling the Schema that uses it. Its members, including values declared as annotation defaults,
+Use `@DefaultValues(fixed = true)` on a public, runtime-retained domain annotation applied to a DSL class. In a named
+module, the annotation's package must be accessible to the KlumAST runtime. Compile the domain annotation before
+compiling the Schema that uses it. Its members, including values declared as annotation defaults,
 must match stored scalar Model fields by name and type. Primitive annotation members can target the corresponding boxed
 field type. Inherited fields are supported. Conflicting fixed declarations for the same field are a Schema error.
 
