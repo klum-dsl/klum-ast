@@ -83,7 +83,7 @@ requires every D1 step and independent reviewer/Hive or maintainer attestation a
 | Situation | Decision and reason |
 | --- | --- |
 | Incompatible semantics, even across different paths | Resolve the conflict and qualify integration; a clean textual merge is insufficient. |
-| Composable edits in the same file | Hive coordinates integration timing and consumer validation; preserve reviewed commits. |
+| Composable edits in the same file | Hive coordinates integration timing and consumer validation; follow the [review-traceability rules](../agents/commits.md#preserve-reviewed-history). |
 | Disjoint paths sharing a generated/runtime contract, or uncertain consumers | Refer to Hive before PR creation; path separation does not prove independence. |
 | Independent concepts and consumers; master moved | Retain independent commits; refresh overlap and pinned integration facts. |
 | Stale event head or missing actual checkout evidence | Event identity alone is insufficient. An evidenced checkout whose tree matches recomputed integration is a D1 candidate; missing checkout proof blocks reuse. |

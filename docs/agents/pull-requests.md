@@ -100,8 +100,7 @@ workflow definition. The tooling guards accidental stale/incomplete qualificatio
 
 ## Review feedback follow-up
 
-- Preserve the commits that formed the reviewed revision. Address feedback with additive follow-up commits according to
-  `docs/agents/commits.md`; do not amend or otherwise rewrite pre-review commits unless the maintainer explicitly asks.
+- Follow the canonical [review-traceability and rebase rules](commits.md#preserve-reviewed-history) when addressing feedback.
 - A request to address pull-request review feedback also authorizes one consolidated follow-up comment on that pull
   request after the resulting changes have been pushed. Do not wait for a separate request to post it.
 - Account for every review observation: identify addressed items and the relevant change or commit; identify intentionally

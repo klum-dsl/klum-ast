@@ -42,8 +42,8 @@ Update only what the behavior requires:
 
 Run the applicable local code review against the issue branch base, commit its fixes, then review and improve the commit sequence under `docs/agents/commits.md` before first publication. Re-run the required checks after rewriting history.
 
-When responding to pull-request review feedback, preserve the commits in the reviewed revision and add focused follow-up
-commits. Cluster related findings in one commit, such as `Address SonarCloud findings`, or split independent concerns when
+When responding to pull-request review feedback, follow the review-traceability rules in `docs/agents/commits.md`.
+Cluster related findings in one commit, such as `Address SonarCloud findings`, or split independent concerns when
 that improves reviewability. Push the resulting changes and post the consolidated disposition required by
 `docs/agents/pull-requests.md`, including addressed and intentionally unchanged observations plus validation evidence.
 

@@ -6,7 +6,7 @@ Use these rules when implementing an issue.
 
 - Create a new branch dedicated to the current issue before the first commit. Reuse the current branch only when it was newly created for this issue. Follow an established repository naming convention when one exists; otherwise include the issue identifier and a short topic.
 - A dedicated issue branch contains only work for that issue and starts from the agreed base revision.
-- Once on that new issue branch, create and amend commits without asking until the branch is published for review. After review begins, preserve the reviewed commits as described below. On an existing, shared, or unrelated branch, obtain permission before committing.
+- Create commits on your dedicated issue branch without asking. Clean up its history and preserve review traceability as described below. Obtain permission before committing on someone else's, shared, or unrelated branch.
 - Preserve unrelated worktree changes and keep them out of the issue history.
 
 ## Integration after neighboring work
@@ -32,15 +32,22 @@ for integration coordination. Reviewed-history rules below still apply.
 After implementation and local code review, inspect the commits from the issue branch base through `HEAD` against the issue and the final diff.
 
 - Check that each commit is focused, ordered by reasoning and dependency, and explained by its message.
-- Combine commits whose separation adds no comprehension, split mixed-purpose commits, reorder dependent steps, and reword unclear messages.
+- Squash or fix up commits whose separation adds no comprehension, split mixed-purpose commits, reorder dependent steps, and reword unclear messages.
 - Rewrite the local issue-branch history without asking when these changes improve it. Complete this review before pushing the branch for review or opening the pull request.
 - Re-run the appropriate build and tests on the rewritten final tip. The branch is complete only when the final code, tests, and required documentation are mutually consistent and every acceptance criterion still has evidence.
 
 ## Preserve reviewed history
 
-Once a pull request has received human review or automated review findings such as SonarCloud results, treat every commit in the reviewed revision as frozen.
+Preserve the changes and remediation history needed to follow public review, not the Git object IDs.
 
-- Address review feedback in new commits. Do not amend, reorder, squash, rebase, or otherwise rewrite frozen commits unless the maintainer explicitly requests a history rewrite.
-- Cluster related findings in one focused follow-up commit when that tells a coherent story, for example `Address SonarCloud findings`. Split the response into multiple commits when separate concerns, reasoning, or validation make the result easier to review.
-- Keep each follow-up commit green and identify it in the consolidated review response. Do not create one commit per trivial observation when a sensible cluster is clearer.
-- Re-run the appropriate verification after the final follow-up commit without rewriting the pre-review history.
+- Routine rebases and native-stack restacks are permitted, including after review. Changed commit IDs alone do not require
+  maintainer approval. Substantive conflict resolutions and changed dependency contracts require reassessment and applicable
+  review; mechanical restacking alone does not require another architectural review.
+- Internal review in prompts, private conversations, or the vault does not freeze history. Retain revision-addressable review
+  evidence and reassess it after material changes.
+- When public PR comments address particular changes, keep those changes and subsequent remediation traceable. Prefer focused
+  additive commits for public findings, and identify them in the consolidated review response. Do not squash, fix up, or amend
+  away history needed to understand those comments without explicit maintainer approval.
+- Recheck qualification identity and evidence freshness after rebasing or remediation under the existing
+  [verification rules](testing.md). A rebase permits no new remote operation. Follow existing publication and force-push
+  boundaries; if authorized to update a non-fast-forward branch, use an explicit expected-head lease and stop if it moved.

@@ -6,7 +6,7 @@ Use these rules when implementing an issue.
 
 - Create a new branch dedicated to the current issue before the first commit. Reuse the current branch only when it was newly created for this issue. Follow an established repository naming convention when one exists; otherwise include the issue identifier and a short topic.
 - A dedicated issue branch contains only work for that issue and starts from the agreed base revision.
-- Once on that new issue branch, create and amend commits without asking until the branch is published for review. After review begins, preserve the reviewed commits as described below. On an existing, shared, or unrelated branch, obtain permission before committing.
+- Create commits on your dedicated issue branch without asking. Clean up its history and follow the review-traceability policy below. Obtain permission before committing on someone else's, shared, or unrelated branch.
 - Preserve unrelated worktree changes and keep them out of the issue history.
 
 ## Tell the reasoning in small commits
@@ -34,9 +34,5 @@ After implementation and local code review, inspect the commits from the issue b
 
 ## Preserve reviewed history
 
-Once a pull request has received human review or automated review findings such as SonarCloud results, treat every commit in the reviewed revision as frozen.
-
-- Address review feedback in new commits. Do not amend, reorder, squash, rebase, or otherwise rewrite frozen commits unless the maintainer explicitly requests a history rewrite.
-- Cluster related findings in one focused follow-up commit when that tells a coherent story, for example `Address SonarCloud findings`. Split the response into multiple commits when separate concerns, reasoning, or validation make the result easier to review.
-- Keep each follow-up commit green and identify it in the consolidated review response. Do not create one commit per trivial observation when a sensible cluster is clearer.
-- Re-run the appropriate verification after the final follow-up commit without rewriting the pre-review history.
+Use the [canonical KlumAST traceability policy](../../../docs/agents/commits.md#preserve-reviewed-history) in this repository.
+When using this template to set up a different repository, agree its public review, rebase, and publication rules with its maintainers.
