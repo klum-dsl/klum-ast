@@ -47,9 +47,9 @@ Without demonstrated overlap, retain independent commits despite master movement
 Hive-coordinated stack/rebase timing. Shared-contract/generated/runtime seam uncertainty goes to Hive **before PR
 creation**; an actual conflict requires resolution. A clean merge alone proves no semantic independence.
 
-Preserve reviewed history under [commits.md](../agents/commits.md): integrate additively where appropriate, or obtain the
-maintainer's explicit rewrite instruction. Record commit-addressable base/integration evidence instead of silently
-substituting a moving branch name. Changed inputs require evidence reassessment, not automatic rebase or acceptance.
+Follow the canonical [public review-traceability and rebase rules](../agents/commits.md#preserve-reviewed-history).
+Record commit-addressable base/integration evidence instead of silently substituting a moving branch name.
+Changed inputs require evidence reassessment, not automatic rebase or acceptance.
 
 ### D1 — Narrow exact-tree equivalence; initial Hive/maintainer attestation
 
