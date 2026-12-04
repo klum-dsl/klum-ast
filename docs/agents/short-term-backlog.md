@@ -94,6 +94,39 @@ their delivery condition or investigation value remains active.
 Parallel-worker publication follows the [S1 overlap procedure](../implementation/issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal).
 It does not extend AFK publication authority.
 
+### Multi-slice implementation stacks
+
+- **Approve the plan before starting.** Hive admits implementation, including speculative work, only after the relevant
+  plan and design have been reviewed and approved. Plans normally live in the vault. A planning PR may be part of the
+  same native GitHub stack and may remain unmerged once approved. Pin the approved revision or reference in the
+  assignment. Keep private vault artifacts and paths out of public PRs unless their disclosure is authorized. Ordinary
+  small fixes outside this workflow follow the usual issue and PR guidance without a separate planning document.
+- **Assign and base each slice.** Use one user-visible worker, one dedicated branch and isolated worktree, and one
+  reviewable native GitHub stacked draft PR per implementation slice. Hive may admit the next slice on the exact
+  corrected parent draft head as soon as the first round of review fixes is committed. Re-review, ready status, and
+  full CI can follow. Hive may explicitly admit work from the initial draft tip when the approved dependency contract
+  is stable and downstream restacking is likely routine. An unresolved public contract goes back to Hive for a decision.
+  Record the pinned base SHA and dependency assumptions on admission. When the parent moves, the child worker owns
+  routine restacking and revalidation within the assignment. Follow the [reviewed-history rules](commits.md#preserve-reviewed-history)
+  and escalate material contract changes, overlapping findings that affect other slices, and any needed exception
+  to reviewed-history preservation to Hive.
+- **Own qualification after promotion.** Give the slice worker bounded authority in the assignment to fix, push, and
+  monitor as appropriate. Once the PR is marked ready, the worker verifies that authoritative CI starts for the exact
+  current head under the [draft readiness rules](pull-requests.md#draft-readiness-and-qualification). The worker investigates
+  missing starts and failed builds, addresses in-scope build failures and authentic SonarCloud findings with additive
+  commits, and follows each updated head until the required checks pass or a concrete blocker remains. Use genuine
+  current results and diagnosis-driven retries under the existing checks. Synthetic results, fabricated statuses, blind reruns,
+  retry-to-green, unrelated fixes, weaker checks, and automated keepalive are outside this authority. Pre-existing issues
+  and shared gates stay with their owners. Hand Hive concise evidence for the final green head or blocker, with the
+  relevant run and attempt links. Routine polling stays with the worker.
+- **Review each slice. Merge the feature.** Hive holds every slice unmerged until all agreed slices are implemented,
+  reviewed, and accepted, and the applicable combined-stack qualification against current
+  `master` is verified under the existing [exact-identity and O1/D1/D2 rules](../implementation/issue-1127-s1-manual-admission.md)
+  and [hosted Sonar rules](../implementation/issue-1127-docs-qualification.md#authentic-sonar-and-full-workflow-synchronization).
+  A later change that invalidates a predecessor requires correction and revalidation before the feature lands. Hive
+  retains promotion, merge, tracker, and authorization decisions even when individual slices are ready and green.
+  Native stacking supplies the review structure without guaranteeing atomic landing or granting CI evidence reuse.
+
 ## AFK-ADV-DEC local overlay
 
 The Hive is KlumAST's only dispatcher and authoritative record during an AFK burst. It may admit one non-renewing,
