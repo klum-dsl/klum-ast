@@ -510,6 +510,17 @@ Managed Jackson import remains independently configured: use the Jackson literal
 There is no automatic mapper adapter. Recompile Schemas and align compiler/runtime/plugin versions; see
 [migration](Migration.md#literal-names-and-exclusion).
 
+## Fixed values
+
+A class-level [fixed default](Default-Values.md#fixed-values) omits the field's effective external name from the generated
+JSON Schema for that Schema class and its descendants. A renamed field is omitted under its renamed spelling. The same
+field can still appear in the JSON Schema of the base class or a sibling without the fixed value.
+
+`FromStruct` and active `applyStruct` still accept the member, including in YAML decoded into Struct. At the end of the
+Default phase, a different value supplied earlier is replaced and reported as a validation warning. If a later lifecycle
+mutation changes the completed value, validation reports an error. Recompile Schemas that declare fixed defaults and use
+matching compiler, runtime, and schema generator versions.
+
 ## Raw-input presence
 
 `@Struct.Required` marks an admitted field for the containing object's generated JSON Schema `required` array.

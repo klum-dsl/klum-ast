@@ -296,6 +296,47 @@ This is more concise than abstract getters or `@Default` methods and avoids repe
 subclass of `Room` to use the annotation. In this Layer 3 style, related room classes commonly live together, so reviewers
 can assess that choice locally.
 
+### Fixed values
+
+Use `@DefaultValues(fixed = true)` on a runtime-retained domain annotation applied to a DSL class. Compile the domain
+annotation before compiling the Schema that uses it. Its members, including values declared as annotation defaults,
+must match stored scalar Model fields by name and type. Primitive annotation members can target the corresponding boxed
+field type. Inherited fields are supported. Conflicting fixed declarations for the same field are a Schema error.
+
+```groovy
+// Compile this domain annotation before compiling the Schema below.
+import com.blackbuild.klum.ast.layer3.DefaultValues
+import java.lang.annotation.*
+
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.TYPE)
+@DefaultValues(fixed = true)
+@interface FixedReplicas { int replicas() default 1 }
+```
+
+```groovy
+import com.blackbuild.klum.ast.*
+
+@DSL class Application {
+    @Struct.Name('replica-count') Integer replicas
+}
+
+@DSL @FixedReplicas
+class OrderApplication extends Application {}
+
+assert OrderApplication.Create.With { replicas 2 }.replicas == 1
+```
+
+At the end of the Default phase, the fixed value replaces an earlier different value, including ordinary defaults and
+explicit Groovy or Struct assignments. Replacement is reported as a validation warning when an earlier value can be
+identified. For a primitive field, an explicit assignment of its JVM initial value is indistinguishable from an unset
+field. A later mutation that leaves a
+different value on the completed Model is a validation error. See
+`FixedDefaultsDocumentaryTest#'uses a fixed inherited value and records replacement warnings'`.
+
+The generated [JSON Schema](Structured-Input.md#fixed-values) omits the fixed property. Construction keys and fields
+that require raw Struct input cannot be fixed. This form applies to classes, including Schema subtypes.
+
 ### Field Annotation
 
 Default-value annotations can also target a field to configure that field's object. Unlike the class annotation, this is

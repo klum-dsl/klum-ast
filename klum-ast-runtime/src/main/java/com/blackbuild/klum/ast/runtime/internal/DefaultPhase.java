@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast.runtime.internal;
 import com.blackbuild.klum.ast.runtime.KlumSchemaException;
 
 import com.blackbuild.klum.ast.Default;
+import com.blackbuild.klum.ast.Validate;
 import com.blackbuild.klum.ast.runtime.DefaultKlumPhase;
 import com.blackbuild.klum.ast.runtime.BuilderVisitingPhaseAction;
 import com.blackbuild.klum.ast.runtime.internal.layer3.ClusterModel;
@@ -41,9 +42,11 @@ import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static com.blackbuild.klum.ast.runtime.internal.ClosureHelper.*;
 import static com.blackbuild.klum.ast.runtime.internal.DslHelper.castTo;
+import static com.blackbuild.klum.ast.runtime.KlumSchemaSupport.klumValidationForObject;
 import static java.lang.String.format;
 
 public class DefaultPhase extends BuilderVisitingPhaseAction {
@@ -60,6 +63,13 @@ public class DefaultPhase extends BuilderVisitingPhaseAction {
         setDefaultValuesFromDefaultValueAnnotationsOnType(element);
         processDefaultFields(element);
         executeDefaultLifecycleMethods(element);
+        FixedDefaults.forModel(element.getModelType()).forEach((name, fixed) -> {
+            Object value = element.getInstanceAttribute(name);
+            if (Objects.equals(value, fixed.value())) return;
+            if (fixed.hasEarlierValue(value))
+                klumValidationForObject(element).issueAt(name, fixed.message("Replaced an earlier value with the"), Validate.Level.WARNING);
+            element.setSingleField(name, fixed.value());
+        });
     }
 
     private void setDefaultValuesFromDefaultValuesAnnotationOnOwnerField(InternalKlumBuilder<?> element, Object container, String nameOfFieldInContainer) {
@@ -76,6 +86,7 @@ public class DefaultPhase extends BuilderVisitingPhaseAction {
         }
 
     private void setDefaultValuesFromAnnotation(InternalKlumBuilder<?> element, Annotation valuesAnnotation) {
+        if (valuesAnnotation.annotationType().getAnnotation(DefaultValues.class).fixed()) return;
         Map<String, Object> nonDefaultMembers = AnnotationHelper.getNonDefaultMembers(valuesAnnotation);
         if (nonDefaultMembers.containsKey("value")) {
             String valueTarget = valuesAnnotation.annotationType().getAnnotation(DefaultValues.class).valueTarget();

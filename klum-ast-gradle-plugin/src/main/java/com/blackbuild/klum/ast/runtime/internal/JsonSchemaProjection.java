@@ -186,6 +186,7 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
             required.add(schema.key().externalName());
         }
         for (CompiledBuilderSchema.Entry entry : schema.entries().values()) {
+            if (schema.fixedDefault(entry)) continue;
             properties.put(entry.externalName(), property(entry, groupRedefined));
             if (entry.rawInputRequired()) required.add(entry.externalName());
         }

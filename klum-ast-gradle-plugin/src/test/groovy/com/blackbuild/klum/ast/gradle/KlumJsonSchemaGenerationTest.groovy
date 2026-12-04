@@ -60,6 +60,52 @@ class KlumJsonSchemaGenerationTest extends Specification {
     File trap
     boolean packagedPlugin
 
+    @Issue('1107')
+    def 'omits an inherited renamed fixed default only from the fixed binary Schema'() {
+        given:
+        fixture('3', false, false, false, false, false, false, false, false, false, false, null, false, false, this.&fixedDefaultSources)
+        new File(consumer, 'build.gradle').append('''
+klumSchema.jsonSchema.rootTypes.set(['example.ReplicaBase', 'example.FixedApplication', 'example.FlexibleApplication'])
+klumSchema.jsonSchema.bodyRootTypes.set(['example.FixedApplication'])
+''')
+
+        when:
+        run('generateKlumJsonSchema')
+
+        then:
+        document('example.ReplicaBase').'$defs'.'example.ReplicaBase_DSL$Builder'.properties.keySet() == ['replica-count'] as Set
+        document('example.FlexibleApplication').'$defs'.'example.FlexibleApplication_DSL$Builder'.properties.keySet() == ['replica-count'] as Set
+        def fixed = document('example.FixedApplication').'$defs'.'example.FixedApplication_DSL$Builder'
+        fixed.properties.keySet() == ['name'] as Set
+        !fixed.additionalProperties
+        document('example.FixedApplication.builder-body').'$defs'.'example.FixedApplication_DSL$Builder'.properties.keySet() == ['name'] as Set
+        !trap.exists()
+        !new File(producer, 'api/src').exists()
+        !new File(producer, 'schema/src').exists()
+    }
+
+    private void fixedDefaultSources() {
+        writeSource('api/src/main/groovy/example/ReplicaBase.groovy', '''
+package example
+import com.blackbuild.klum.ast.*
+import com.blackbuild.klum.ast.layer3.DefaultValues
+import java.lang.annotation.*
+@Retention(RetentionPolicy.RUNTIME) @Target(ElementType.TYPE)
+@DefaultValues(fixed = true)
+@interface FixedReplicas { int replicas() }
+@DSL class ReplicaBase { @Struct.Name('replica-count') Integer replicas }
+''')
+        writeSource('schema/src/main/groovy/example/FixedApplication.groovy', """
+package example
+import com.blackbuild.klum.ast.DSL
+@DSL @FixedReplicas(replicas = 1) class FixedApplication extends ReplicaBase {
+    static { new File('${trap.absolutePath}').text = 'initialized'; throw new AssertionError('Schema initialized') }
+    String name
+}
+@DSL class FlexibleApplication extends ReplicaBase {}
+""")
+    }
+
     @Issue('1132')
     def 'projects one recursive RawData grammar with isolated outer metadata in Groovy #generation'() {
         given:
@@ -2696,7 +2742,7 @@ import com.blackbuild.klum.ast.Key
         consumer.mkdirs()
     }
 
-    private void fixture(String generation, boolean defaults = false, boolean constraints = false, boolean p2 = false, boolean decimals = false, boolean projection = false, boolean naming = false, boolean literals = false, boolean examples = false, boolean patterns = false, boolean compositions = false, String presence = null, boolean scalarAlternatives = false, boolean rawData = false) {
+    private void fixture(String generation, boolean defaults = false, boolean constraints = false, boolean p2 = false, boolean decimals = false, boolean projection = false, boolean naming = false, boolean literals = false, boolean examples = false, boolean patterns = false, boolean compositions = false, String presence = null, boolean scalarAlternatives = false, boolean rawData = false, Closure additionalSources = null) {
         packagedPlugin = generation == '5'
         initializeFixtureDirectories()
         String groovy = notation(System.getProperty("gdslGroovy$generation"))
@@ -3077,6 +3123,7 @@ import java.lang.annotation.*
             runner(producer, ':owned:jar').build()
             publish('owned', 'owned/build/libs/owned.jar', '')
         }
+        additionalSources?.call()
         if (!presence) {
             publishApi('Inherited region documentation.')
         }

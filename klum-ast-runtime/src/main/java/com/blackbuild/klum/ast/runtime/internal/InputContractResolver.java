@@ -125,10 +125,25 @@ final class InputContractResolver {
             validateRequiredFields(builder, entries);
             return new CompiledBuilderSchema(builder, model, entries, rejected.stream().distinct()
                     .sorted(Comparator.comparing(Rejection::source).thenComparing(Rejection::reason)).toList(),
-                    key, reader.metadata(builder).key(), keyCollisions(key, entries, rejected), constraintProfiles(builder));
+                    key, reader.metadata(builder).key(), keyCollisions(key, entries, rejected), constraintProfiles(builder),
+                    fixedDefaults(builder, key, entries));
         } catch (ReflectiveOperationException | LinkageError | IOException | RuntimeException failure) {
             throw failure(builder.getName(), failure);
         }
+    }
+
+    private Set<String> fixedDefaults(Class<?> builder, Key key, Map<String, Entry> entries)
+            throws IOException, ClassNotFoundException {
+        Map<Class<?>, Metadata> hierarchy = new LinkedHashMap<>();
+        namingHierarchy(builder, hierarchy);
+        Set<String> fixed = hierarchy.values().stream().flatMap(metadata -> metadata.fixedDefaults().stream())
+                .collect(Collectors.toSet());
+        if (key != null && fixed.contains(key.source())) throw invalid("Fixed default targets construction key " + key.source());
+        for (Entry entry : entries.values()) {
+            if (entry.rawInputRequired() && fixed.contains(entry.source()))
+                throw invalid("Fixed default conflicts with required raw input " + entry.source());
+        }
+        return fixed;
     }
 
     /** Every true declaration must survive as that exact field, after naming, overrides and operation selection. */

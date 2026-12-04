@@ -232,6 +232,7 @@ final class StructuredInputAdmissionPlan {
         schema.setMember("version", new ConstantExpression(1));
         enrichNaming(model, schema);
         StructuredInputConstraintMetadata.enrichSchema(model, schema);
+        FixedDefaultDeclarations.enrich(model, schema);
         builder.addAnnotation(schema);
         restoreAuthoredFacts(transformation);
         enrichVirtualScopes(transformation, entries, rejections);

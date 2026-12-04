@@ -51,6 +51,8 @@ public final class GeneratedInput {
         /** Only when the declaring key getter is absent from the public Builder contract. */
         Key keyMember() default @Key("");
         Exclusion[] exclusions() default {};
+        /** Exact stored Model field identities that are fixed at this declaration. */
+        String[] fixedDefaults() default {};
     }
 
     /** Construction identity on its declaring public getter, separate from writable input operations. */
