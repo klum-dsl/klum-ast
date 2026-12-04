@@ -107,9 +107,9 @@ It does not extend AFK publication authority.
   full CI can follow. Hive may explicitly admit work from the initial draft tip when the approved dependency contract
   is stable and downstream restacking is likely routine. An unresolved public contract goes back to Hive for a decision.
   Record the pinned base SHA and dependency assumptions on admission. When the parent moves, the child worker owns
-  routine restacking and revalidation within the assignment. Follow the [reviewed-history rules](commits.md#preserve-reviewed-history)
-  and escalate material contract changes, overlapping findings that affect other slices, and any needed exception
-  to reviewed-history preservation to Hive.
+  routine restacking and revalidation within the assignment. Follow the [commit policy](commits.md#preserve-reviewed-history)
+  and escalate material contract changes and overlapping findings that affect other slices to Hive. Stack admission does not
+  extend AFK or [remote-publication authority](pull-requests.md#worker-draft-pull-request-authorization).
 - **Own qualification after promotion.** Give the slice worker bounded authority in the assignment to fix, push, and
   monitor as appropriate. Once the PR is marked ready, the worker verifies that authoritative CI starts for the exact
   current head under the [draft readiness rules](pull-requests.md#draft-readiness-and-qualification). The worker investigates
@@ -126,6 +126,10 @@ It does not extend AFK publication authority.
   A later change that invalidates a predecessor requires correction and revalidation before the feature lands. Hive
   retains promotion, merge, tracker, and authorization decisions even when individual slices are ready and green.
   Native stacking supplies the review structure without guaranteeing atomic landing or granting CI evidence reuse.
+
+Upstream reflection: the reusable lifecycle (slice admission, worker-owned current-head CI, and feature-level delivery)
+and review-traceability principle are candidates for [Engineering Baseline #2](https://github.com/blackbuild/engineering-baseline/issues/2).
+KlumAST's qualification and authorization rules stay local. This records a candidate, not an upstream policy change.
 
 ## AFK-ADV-DEC local overlay
 
