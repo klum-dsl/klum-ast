@@ -392,7 +392,7 @@ class JpmsPackageBoundaryTest extends Specification {
     }
 
     @Issue(["529", "620", "622", "626", "693", "729", "799", "925", "932"])
-    @Issue(["391", "658", "954", "959", "952", "953", "1015", "1030", "1055", "1132"])
+    @Issue(["391", "658", "954", "959", "952", "953", "1015", "1030", "1055", "1132", "1154"])
     def "a real schema and consumer prove the classpath and named-module contracts"() {
         given:
         boolean namedGroovy = GroovySystem.version.startsWith('4.') || GroovySystem.version.startsWith('5.')
@@ -406,9 +406,12 @@ class JpmsPackageBoundaryTest extends Specification {
         assertFixtureOutput(classpathResult)
 
         and: 'only Groovy 4 and 5 prove the user-owned schema on the module path'
-        !namedGroovy || namedModuleResult.exitCode == 0
-        if (namedGroovy)
+        if (namedGroovy) {
+            assert namedModuleResult.exitCode == 0 : namedModuleResult.output
             assertFixtureOutput(namedModuleResult)
+            assert namedModuleResult.output.readLines().contains('groovy-enum=closed-initializer-rejected')
+            assert namedModuleResult.output.readLines().contains('groovy-enum=qualified-open-hit')
+        }
     }
 
     @Issue(["1137", "1132"])
@@ -900,8 +903,12 @@ class JpmsPackageBoundaryTest extends Specification {
         if (named)
             assertGeneratedRelationshipHooksDirectlyInvokeRuntimeHooks(schemaClasses)
 
-        Path schemaArtifact = named ? compileAndPackageNamedSchema(schemaSources, schemaClasses) : schemaClasses
+        Path schemaArtifact = named ? compileAndPackageNamedSchema(schemaSources, schemaClasses) :
+                packageClasses(schemaClasses, 'fixture.schema.jar')
+        Path schemaOpenedToGroovy = null
         if (named) {
+            compileNamedSchemaDescriptor(schemaSources, schemaClasses, namedSchemaDescriptor(true))
+            schemaOpenedToGroovy = packageClasses(schemaClasses, 'fixture.schema.groovy-open.jar')
             assert schemaSources.toFile().deleteDir()
             assert schemaClasses.toFile().deleteDir()
             assert !Files.exists(schemaSources) && !Files.exists(schemaClasses)
@@ -922,7 +929,7 @@ class JpmsPackageBoundaryTest extends Specification {
         ProcessResult consumerCompilation = compileConsumer(schemaArtifact, consumerSources, consumerClasses, named)
         if (consumerCompilation.exitCode != 0)
             return consumerCompilation
-        runConsumer(schemaArtifact, consumerClasses, named)
+        runConsumer(schemaArtifact, consumerClasses, named, schemaOpenedToGroovy)
     }
 
     private static ProcessResult compileGroovySchema(Path sources, Path output, boolean named, String file = 'Station.groovy') {
@@ -948,7 +955,15 @@ class JpmsPackageBoundaryTest extends Specification {
     }
 
     private static Path compileAndPackageNamedSchema(Path sources, Path classes) {
-        Files.writeString(sources.resolve('module-info.java'), namedSchemaDescriptor())
+        compileNamedSchemaDescriptor(sources, classes, namedSchemaDescriptor())
+        Path archive = packageClasses(classes, 'fixture.schema.jar')
+        assertNamedSchemaDescriptor(archive)
+        assertNoRuntimeInternalReferences(classes)
+        archive
+    }
+
+    private static void compileNamedSchemaDescriptor(Path sources, Path classes, String descriptor) {
+        Files.writeString(sources.resolve('module-info.java'), descriptor)
         List<String> descriptorArguments = [
                 '--module-path', modulePathEntries().join(File.pathSeparator),
                 '-d', classes.toString(),
@@ -957,14 +972,14 @@ class JpmsPackageBoundaryTest extends Specification {
         assertNoPortabilityWorkarounds(descriptorArguments)
         ProcessResult descriptorCompilation = compileJava(descriptorArguments, classes)
         assert descriptorCompilation.exitCode == 0 : descriptorCompilation.output
+    }
 
-        Path archive = classes.parent.resolve('fixture.schema.jar')
+    private static Path packageClasses(Path classes, String archiveName) {
+        Path archive = classes.parent.resolve(archiveName)
         ProcessResult packaging = execute([
                 jarExecutable(), '--create', '--file', archive.toString(), '-C', classes.toString(), '.'
         ], classes)
         assert packaging.exitCode == 0 : packaging.output
-        assertNamedSchemaDescriptor(archive)
-        assertNoRuntimeInternalReferences(classes)
         archive
     }
 
@@ -1005,14 +1020,16 @@ class JpmsPackageBoundaryTest extends Specification {
         compileJava(arguments, output)
     }
 
-    private static ProcessResult runConsumer(Path schemaArtifact, Path consumerClasses, boolean named) {
+    private static ProcessResult runConsumer(Path schemaArtifact, Path consumerClasses, boolean named,
+                                             Path schemaOpenedToGroovy) {
+        Path consumerArtifact = packageClasses(consumerClasses, 'fixture.consumer.jar')
         List<String> javaCommand = named ? [
                 javaExecutable(),
-                '--module-path', modulePath(schemaArtifact, consumerClasses),
+                '--module-path', modulePath(schemaArtifact, consumerArtifact),
                 '-m', 'fixture.consumer/fixture.consumer.Main'
         ] : [
                 javaExecutable(),
-                '--class-path', [consumerClasses, schemaArtifact, *modulePathEntries()].join(File.pathSeparator),
+                '--class-path', [consumerArtifact, schemaArtifact, *modulePathEntries()].join(File.pathSeparator),
                 'fixture.consumer.Main'
         ]
         if (named)
@@ -1021,19 +1038,32 @@ class JpmsPackageBoundaryTest extends Specification {
         if (javaConsumer.exitCode != 0)
             return javaConsumer
 
+        String output = javaConsumer.output
+        if (named) {
+            List<String> openedModuleCommand = [
+                    javaExecutable(), '--module-path', modulePath(schemaOpenedToGroovy, consumerArtifact),
+                    '-m', 'fixture.consumer/fixture.consumer.Main', 'enum-only'
+            ]
+            assertNoPortabilityWorkarounds(openedModuleCommand)
+            ProcessResult openedModule = execute(openedModuleCommand, consumerClasses)
+            if (openedModule.exitCode != 0)
+                return openedModule
+            output += openedModule.output
+        }
+
         List<String> staticGroovyCommand = named ? [
                 javaExecutable(),
-                '--module-path', modulePath(schemaArtifact, consumerClasses),
+                '--module-path', modulePath(schemaArtifact, consumerArtifact),
                 '-m', 'fixture.consumer/fixture.consumer.StaticConsumer'
         ] : [
                 javaExecutable(),
-                '--class-path', [consumerClasses, schemaArtifact, *modulePathEntries()].join(File.pathSeparator),
+                '--class-path', [consumerArtifact, schemaArtifact, *modulePathEntries()].join(File.pathSeparator),
                 'fixture.consumer.StaticConsumer'
         ]
         if (named)
             assertNoPortabilityWorkarounds(staticGroovyCommand)
         ProcessResult staticConsumer = execute(staticGroovyCommand, consumerClasses)
-        new ProcessResult(staticConsumer.exitCode, javaConsumer.output + staticConsumer.output, consumerClasses)
+        new ProcessResult(staticConsumer.exitCode, output + staticConsumer.output, consumerClasses)
     }
 
     private static ProcessResult compileJava(List<String> arguments, Path output) {
@@ -1229,6 +1259,11 @@ class JpmsPackageBoundaryTest extends Specification {
             @Target([ElementType.FIELD, ElementType.ANNOTATION_TYPE])
             public @interface AuthorValue {}
 
+            enum Transport {
+                @Struct.Name('http/1.1') HTTP_1_1,
+                AUTO
+            }
+
             @DSL class VirtualEndpoint { String host }
 
             @DSL
@@ -1412,8 +1447,9 @@ class JpmsPackageBoundaryTest extends Specification {
         '''.stripIndent()
     }
 
-    private static String namedSchemaDescriptor() {
-        '''
+    private static String namedSchemaDescriptor(boolean openToGroovy = false) {
+        String groovyOpening = openToGroovy ? ', org.apache.groovy' : ''
+        """
             module fixture.schema {
                 requires com.blackbuild.klum.ast.annotations;
                 requires com.blackbuild.klum.ast.runtime;
@@ -1423,9 +1459,9 @@ class JpmsPackageBoundaryTest extends Specification {
                 requires org.apache.groovy;
 
                 exports fixture.schema;
-                opens fixture.schema to com.blackbuild.klum.ast.runtime, com.fasterxml.jackson.databind, org.hibernate.validator;
+                opens fixture.schema to com.blackbuild.klum.ast.runtime, com.fasterxml.jackson.databind, org.hibernate.validator${groovyOpening};
             }
-        '''.stripIndent()
+        """.stripIndent()
     }
 
     private static String namedConsumerDescriptor() {
@@ -1449,9 +1485,11 @@ class JpmsPackageBoundaryTest extends Specification {
         '''
             package fixture.consumer;
 
+            import com.blackbuild.klum.ast.Struct;
             import com.blackbuild.klum.ast.Validate;
             import com.blackbuild.klum.ast.RelationshipConstraint;
             import com.blackbuild.klum.ast.runtime.PhaseAction;
+            import com.blackbuild.klum.ast.runtime.StructScalars;
             import com.blackbuild.klum.ast.runtime.KlumFactory.BuilderFactoryProvider;
             import com.blackbuild.klum.ast.runtime.KlumObjectSupport;
             import com.blackbuild.klum.ast.runtime.KlumSchemaSupport;
@@ -1459,6 +1497,8 @@ class JpmsPackageBoundaryTest extends Specification {
             import com.blackbuild.klum.ast.runtime.validation.KlumValidationException;
             import com.fasterxml.jackson.databind.ObjectMapper;
             import groovy.lang.Closure;
+            import groovy.lang.GroovyObject;
+            import groovy.lang.GroovyRuntimeException;
             import org.codehaus.groovy.runtime.InvokerHelper;
             import fixture.schema.Deployment;
             import fixture.schema.CallbackProbe;
@@ -1471,6 +1511,7 @@ class JpmsPackageBoundaryTest extends Specification {
             import fixture.schema.Station;
             import fixture.schema.StructuredRoot;
             import fixture.schema.Station_DSL;
+            import fixture.schema.Transport;
 
             import java.math.BigInteger;
             import java.util.ArrayList;
@@ -1484,7 +1525,39 @@ class JpmsPackageBoundaryTest extends Specification {
             import java.util.Set;
 
             public class Main {
+                private enum WireProtocol {
+                    @Struct.Name("h2c") CLEAR_TEXT_HTTP2
+                }
+
+                private static void verifyEnumLookup() {
+                    if (StructScalars.findExact(WireProtocol.class, "h2c").orElseThrow() != WireProtocol.CLEAR_TEXT_HTTP2)
+                        throw new AssertionError("Java enum lookup failed in the consumer's unexported package");
+                    if (StructScalars.findExact(Transport.class, "HTTP_1_1").isPresent())
+                        throw new AssertionError("Groovy enum lookup ignored the packaged declaration");
+                    Module schema = Transport.class.getModule();
+                    boolean openToGroovy = schema.isOpen("fixture.schema", GroovyObject.class.getModule());
+                    if (schema.isNamed() && !openToGroovy) {
+                        try {
+                            Transport.valueOf("HTTP_1_1");
+                            throw new AssertionError("Closed-module Groovy enum construction unexpectedly succeeded");
+                        } catch (ExceptionInInitializerError failure) {
+                            if (!(failure.getCause() instanceof GroovyRuntimeException cause)
+                                    || !cause.getMessage().contains("Could not find matching constructor for: fixture.schema.Transport"))
+                                throw new AssertionError("Unexpected Groovy initializer failure", failure);
+                        }
+                        System.out.println("groovy-enum=closed-initializer-rejected");
+                        return;
+                    }
+                    if (StructScalars.findExact(Transport.class, "http/1.1").orElseThrow() != Transport.HTTP_1_1)
+                        throw new AssertionError("Groovy enum lookup failed across the Schema artifact boundary");
+                    if (schema.isNamed())
+                        System.out.println("groovy-enum=qualified-open-hit");
+                }
+
                 public static void main(String[] arguments) throws Exception {
+                    verifyEnumLookup();
+                    if (arguments.length == 1 && arguments[0].equals("enum-only"))
+                        return;
                     DynamicSchemaConsumer.verifyAbstractTemplates();
                     Station_DSL.Factory factory = Station.Create;
                     BuilderFactoryProvider<HttpEndpoint, HttpEndpoint_DSL.Builder<HttpEndpoint>> endpointFactory =

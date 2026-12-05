@@ -2,6 +2,10 @@
 
 ## Features
 
+- Resolve an exact Structured Input enum token before calling an ordinary typed Builder with
+  `StructScalars.findExact`. See [standalone enum lookup](docs/user/Structured-Input.md#standalone-enum-lookup)
+  ([#1154](https://github.com/klum-dsl/klum-ast/issues/1154)).
+
 - Set class-level fixed values with a typed `@DefaultValues(fixed = true)` annotation. Replace earlier values with a warning
   before dependent defaults run, and validate the completed Model. Omit the effective property from JSON Schema while
   retaining Struct admission. See [fixed values](docs/user/Default-Values.md#fixed-values)

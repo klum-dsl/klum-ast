@@ -758,6 +758,31 @@ Structured Input accepts `next-day` and `ECONOMY` for this enum. It rejects `NEX
 among effective tokens fail when compiling a Schema that admits the enum, including one supplied by a dependency.
 Ordinary Groovy configuration retains its existing typed enum and converter calls. [#1064](https://github.com/klum-dsl/klum-ast/issues/1064)
 
+### Standalone enum lookup
+
+Use `StructScalars.findExact(Class<E>, String)` when a caller needs the same enum token mapping as Structured Input
+before invoking an ordinary typed Builder. For example, using the `Delivery` and `ShippingTier` declarations above:
+
+```groovy
+import com.blackbuild.klum.ast.runtime.StructScalars
+
+ShippingTier selected = StructScalars.findExact(ShippingTier, 'next-day').orElseThrow()
+def delivery = Delivery.Create.With { tier(selected) }
+assert delivery.tier.is(ShippingTier.NEXT_DAY)
+```
+
+The lookup returns the canonical constant. Matching is exact, including case, whitespace and punctuation. For the
+example enum, `ECONOMY` is a valid token and `NEXT_DAY` returns an empty `Optional`. Other unknown strings, including
+the empty string, also return an empty `Optional`. A null argument throws `NullPointerException`. Empty or duplicate
+declaration tokens throw `IllegalArgumentException` even when the input would miss.
+
+A lookup miss reads declaration metadata. A match may initialize the enum class and can surface an initialization
+failure. The lookup itself performs no Model construction, Builder operation, lifecycle or validation. Java and Groovy
+callers can import the facade from the exported runtime package.
+
+(See: `StructScalarsDocumentaryTest#'looks up a token before calling an ordinary typed Builder'`.
+[#1154](https://github.com/klum-dsl/klum-ast/issues/1154).)
+
 ### Converter-backed List elements
 
 An exact `List<T>` of non-DSL scalar values admits one compiler-selected, public element converter taking an exact
