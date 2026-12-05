@@ -84,13 +84,12 @@ feature direction is settled. See `docs/agents/testing.md`.
 
 ### Issue implementation commits
 
-Implement issues on a new, dedicated issue branch using small, reasoned commits. Agents may create commits there without asking. Review and, when necessary, rewrite the local commit sequence before first publication or review; preserve reviewed commits and add review fixes as follow-up commits. See `docs/agents/commits.md`.
+Implement issues on a new, dedicated issue branch using small, reasoned commits. Agents may create commits there without asking. Follow `docs/agents/commits.md` for pre-publication cleanup, rebasing, and preserving public review traceability.
 
 ### Pull requests and releases
 
-Workers may push a dedicated issue branch and open a draft pull request without additional permission when the change is
-small, its intent is settled, and the required review, tests, and documentation are complete. Complex or unresolved work
-still stops at `(ready:PR)`. See `docs/agents/pull-requests.md` for the publication boundary.
+Hive drives approved features through their planned implementation slices as described in
+`docs/agents/short-term-backlog.md`. Follow `docs/agents/pull-requests.md` for worker draft publication and its limits.
 
 User-facing 4.x documentation is authored in `docs/user/`. Tagged historical releases retain `wiki/` only as renderer input; it is not a second current authoring tree. Pull requests with user-visible changes must keep the relevant user pages, migration navigation, `CHANGES.md`, linked issues, and SonarCloud findings in sync. See `docs/agents/pull-requests.md`.
 When reacting to pull-request review feedback, post one consolidated follow-up comment that states what was addressed, what
