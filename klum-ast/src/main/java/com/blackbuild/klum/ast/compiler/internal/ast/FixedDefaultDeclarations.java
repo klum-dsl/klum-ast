@@ -62,19 +62,23 @@ final class FixedDefaultDeclarations {
         for (FieldNode field : model.getFields()) {
             if (!field.getOwner().equals(model) || field.getAnnotations().stream().noneMatch(FixedDefaultDeclarations::isFixed))
                 continue;
-            ClassNode type = field.getType();
-            ClassNode child = isMap(type) ? getElementTypeForMap(type)
-                    : isCollection(type) ? getElementTypeForCollection(type) : type;
+            ClassNode child = declaredChildType(field.getType());
             FieldType role = DslAstHelper.getFieldType(field);
             if (field.isStatic() || Modifier.isTransient(field.getModifiers()) || field.getName().startsWith("$")
                     || annotation(field, Owner.class) != null
                     || !Set.of(FieldType.DEFAULT, FieldType.OPTIONAL_LINK, FieldType.PROTECTED).contains(role)
                     || child == null || !DslAstHelper.isDSLObject(child) || Modifier.isAbstract(child.getModifiers())) {
                 addCompileError("Fixed defaults require an owning field with a concrete DSL child type", model, field);
-                continue;
+            } else {
+                field.putNodeMetaData(FixedDefaultDeclarations.class, fixedFields(field, child));
             }
-            field.putNodeMetaData(FixedDefaultDeclarations.class, fixedFields(field, child));
         }
+    }
+
+    private static ClassNode declaredChildType(ClassNode type) {
+        if (isMap(type)) return getElementTypeForMap(type);
+        if (isCollection(type)) return getElementTypeForCollection(type);
+        return type;
     }
 
     static void enrichOwnerPlacement(FieldNode field, AnnotationNode fact) {
@@ -88,47 +92,54 @@ final class FixedDefaultDeclarations {
     }
 
     private static boolean isFixed(AnnotationNode domain) {
-        AnnotationNode defaults = annotation(domain.getClassNode().redirect(), DefaultValues.class);
-        return defaults != null && Boolean.TRUE.equals(constant(defaults.getMember("fixed")));
+        return fixedDefaultsMarker(domain.getClassNode().redirect()) != null;
+    }
+
+    private static AnnotationNode fixedDefaultsMarker(ClassNode type) {
+        AnnotationNode defaults = annotation(type, DefaultValues.class);
+        return defaults != null && Boolean.TRUE.equals(constant(defaults.getMember("fixed"))) ? defaults : null;
     }
 
     private static Set<String> fixedFields(AnnotatedNode site, ClassNode target) {
         ClassNode compilerOwner = site instanceof FieldNode field ? field.getOwner() : (ClassNode) site;
         Set<String> fixed = new LinkedHashSet<>();
         for (AnnotationNode domain : site.getAnnotations()) {
-            if (!isFixed(domain)) continue;
             ClassNode type = domain.getClassNode().redirect();
-            AnnotationNode defaults = annotation(type, DefaultValues.class);
-            if (!Modifier.isPublic(type.getModifiers())) {
-                addCompileError("Fixed default annotation @" + type.getName() + " must be public", compilerOwner, domain);
-                continue;
-            }
-            if (CommonAstHelper.getNullSafeEnumMemberValue(annotation(type, Retention.class), "value",
-                    RetentionPolicy.CLASS) != RetentionPolicy.RUNTIME) {
-                addCompileError("Fixed default annotation @" + type.getName() + " must have runtime retention", compilerOwner, domain);
-                continue;
-            }
-            if (Boolean.TRUE.equals(constant(defaults.getMember("ignoreUnknownFields")))) {
-                addCompileError("Fixed defaults must resolve every member to a stored Model field", compilerOwner, domain);
-                continue;
-            }
-            for (MethodNode member : type.getMethods()) {
-                if (!member.getDeclaringClass().redirect().equals(type)) continue;
-                String name = targetName(defaults, member);
-                FieldNode field = name == null ? null : target.getField(name);
-                if (!supported(field, member)) {
-                    addCompileError("Fixed default @" + type.getName() + "." + member.getName()
-                            + " must target a stored scalar Model field of the same type", compilerOwner, domain);
-                    continue;
-                }
-                if (StructuredInputConstraintMetadata.rawInputRequired(field)) {
-                    addCompileError("Fixed field '" + name + "' cannot also require raw Struct input", compilerOwner, domain);
-                    continue;
-                }
+            AnnotationNode defaults = fixedDefaultsMarker(type);
+            if (defaults == null) continue;
+            addFixedFields(domain, type, defaults, compilerOwner, target, fixed);
+        }
+        return fixed;
+    }
+
+    private static void addFixedFields(AnnotationNode domain, ClassNode type, AnnotationNode defaults,
+                                       ClassNode compilerOwner, ClassNode target, Set<String> fixed) {
+        if (!Modifier.isPublic(type.getModifiers())) {
+            addCompileError("Fixed default annotation @" + type.getName() + " must be public", compilerOwner, domain);
+            return;
+        }
+        if (CommonAstHelper.getNullSafeEnumMemberValue(annotation(type, Retention.class), "value",
+                RetentionPolicy.CLASS) != RetentionPolicy.RUNTIME) {
+            addCompileError("Fixed default annotation @" + type.getName() + " must have runtime retention", compilerOwner, domain);
+            return;
+        }
+        if (Boolean.TRUE.equals(constant(defaults.getMember("ignoreUnknownFields")))) {
+            addCompileError("Fixed defaults must resolve every member to a stored Model field", compilerOwner, domain);
+            return;
+        }
+        for (MethodNode member : type.getMethods()) {
+            if (!member.getDeclaringClass().redirect().equals(type)) continue;
+            String name = targetName(defaults, member);
+            FieldNode field = name == null ? null : target.getField(name);
+            if (!supported(field, member)) {
+                addCompileError("Fixed default @" + type.getName() + "." + member.getName()
+                        + " must target a stored scalar Model field of the same type", compilerOwner, domain);
+            } else if (StructuredInputConstraintMetadata.rawInputRequired(field)) {
+                addCompileError("Fixed field '" + name + "' cannot also require raw Struct input", compilerOwner, domain);
+            } else {
                 fixed.add(field.getOwner().getName() + "#" + name);
             }
         }
-        return fixed;
     }
 
     private static AnnotationNode annotation(AnnotatedNode node, Class<?> type) {

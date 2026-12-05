@@ -395,7 +395,9 @@ class CompiledBuilderSchemaReaderTest extends AbstractDSLSpec {
         new ClassReader(contract.bytes).accept(new ClassVisitor(Opcodes.ASM9, writer) {
             @Override AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                 def target = super.visitAnnotation(descriptor, visible)
-                if (!descriptor.endsWith('GeneratedInput$Schema;')) return target
+                if (!descriptor.endsWith('GeneratedInput$Schema;')) {
+                    return target
+                }
                 new AnnotationVisitor(Opcodes.ASM9, target) {
                     @Override void visitEnd() {
                         def array = super.visitArray('fixedDefaults')

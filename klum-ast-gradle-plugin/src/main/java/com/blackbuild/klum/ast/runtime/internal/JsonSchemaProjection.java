@@ -172,6 +172,12 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
                     + schema.model().getName() + "', not requested DSL Model '" + rootModel + "'");
         if (Modifier.isAbstract(schema.model().getModifiers()))
             throw new IllegalArgumentException("Abstract root/owned target requires a separately qualified alias policy: " + builder.getName());
+        populateDefinition(schema, identity, position, source, ownedFixed);
+        return identity;
+    }
+
+    private void populateDefinition(CompiledBuilderSchema schema, String identity, KeyPosition position, String source,
+                                    Set<String> ownedFixed) throws ClassNotFoundException {
         boolean groupRedefined = collectConstraintProfiles(schema);
         Map<String, Object> object = new LinkedHashMap<>();
         definitions.put(identity, object); // Reserve each position before following recursive ownership.
@@ -180,7 +186,7 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
         object.put(PROPERTIES, properties);
         object.put(ADDITIONAL_PROPERTIES, false);
         TreeSet<String> required = new TreeSet<>();
-        if (!keyless && schema.key() != null) {
+        if (position != KeyPosition.KEYLESS && schema.key() != null) {
             Map<String, Object> key = new LinkedHashMap<>(Map.of("type", STRING_TYPE));
             appendDescription(key, renderAuthoredDescription(schema.key().documentation()));
             deprecate(key, schema.key().sourceDeprecated());
@@ -198,7 +204,6 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
         if (!required.isEmpty()) object.put("required", List.copyOf(required));
         for (CompiledBuilderSchema.Rejection rejection : schema.rejections())
             diagnostics.put(rejection.source(), rejection.reason());
-        return identity;
     }
 
     private Map<String, Object> literalAlternatives(CompiledBuilderSchema.Entry entry) throws ClassNotFoundException {
