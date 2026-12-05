@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast.runtime.internal
 
 import com.blackbuild.klum.ast.AbstractDSLSpec
 import com.blackbuild.klum.ast.runtime.KlumModelException
+import com.blackbuild.klum.ast.runtime.StructScalars
 import org.codehaus.groovy.control.MultipleCompilationErrorsException
 import spock.lang.Issue
 import spock.lang.See
@@ -87,6 +88,7 @@ class StructuredEnumNameTest extends AbstractDSLSpec {
         spelling << ['NEXT_DAY', 'overnight']
     }
 
+    @Issue('1154')
     def 'rejects an enum resource from outside the loaded declaration artifact'() {
         given:
         createClass('''
@@ -116,6 +118,7 @@ class StructuredEnumNameTest extends AbstractDSLSpec {
             }
         }
         Class delivery = artifacts.loadClass('shadowenuminput.Delivery')
+        Class shippingTier = artifacts.loadClass('shadowenuminput.ShippingTier')
 
         when:
         delivery.Create.FromStruct([tier: 'fake-day'])
@@ -124,6 +127,13 @@ class StructuredEnumNameTest extends AbstractDSLSpec {
         def failure = thrown(KlumModelException)
         failure.message.contains('valid packaged enum declarations for shadowenuminput.ShippingTier')
         failure.cause.message.contains('resource origin disagrees with loaded type')
+
+        when:
+        StructScalars.findExact(shippingTier, 'absent')
+
+        then:
+        def lookupFailure = thrown(IllegalArgumentException)
+        lookupFailure.message.contains('resource origin disagrees with loaded type')
     }
 
     def 'invalid enum value names fail Schema compilation for #constantDeclarations'() {
