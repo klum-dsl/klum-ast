@@ -92,23 +92,28 @@ final class FixedDefaultDeclarations {
     }
 
     private static boolean isFixed(AnnotationNode domain) {
-        AnnotationNode defaults = annotation(domain.getClassNode().redirect(), DefaultValues.class);
-        return defaults != null && Boolean.TRUE.equals(constant(defaults.getMember("fixed")));
+        return fixedDefaultsMarker(domain.getClassNode().redirect()) != null;
+    }
+
+    private static AnnotationNode fixedDefaultsMarker(ClassNode type) {
+        AnnotationNode defaults = annotation(type, DefaultValues.class);
+        return defaults != null && Boolean.TRUE.equals(constant(defaults.getMember("fixed"))) ? defaults : null;
     }
 
     private static Set<String> fixedFields(AnnotatedNode site, ClassNode target) {
         ClassNode compilerOwner = site instanceof FieldNode field ? field.getOwner() : (ClassNode) site;
         Set<String> fixed = new LinkedHashSet<>();
         for (AnnotationNode domain : site.getAnnotations()) {
-            if (!isFixed(domain)) continue;
-            addFixedFields(domain, compilerOwner, target, fixed);
+            ClassNode type = domain.getClassNode().redirect();
+            AnnotationNode defaults = fixedDefaultsMarker(type);
+            if (defaults == null) continue;
+            addFixedFields(domain, type, defaults, compilerOwner, target, fixed);
         }
         return fixed;
     }
 
-    private static void addFixedFields(AnnotationNode domain, ClassNode compilerOwner, ClassNode target, Set<String> fixed) {
-        ClassNode type = domain.getClassNode().redirect();
-        AnnotationNode defaults = annotation(type, DefaultValues.class);
+    private static void addFixedFields(AnnotationNode domain, ClassNode type, AnnotationNode defaults,
+                                       ClassNode compilerOwner, ClassNode target, Set<String> fixed) {
         if (!Modifier.isPublic(type.getModifiers())) {
             addCompileError("Fixed default annotation @" + type.getName() + " must be public", compilerOwner, domain);
             return;

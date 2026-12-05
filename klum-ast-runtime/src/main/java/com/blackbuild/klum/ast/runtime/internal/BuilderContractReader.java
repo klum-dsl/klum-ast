@@ -1119,40 +1119,40 @@ final class BuilderContractReader {
         }
 
         @Override public AnnotationVisitor visitArray(String member) {
-            if (annotation.equals(FIELD) && member.equals("ownedFixedDefaults")) {
-                if (literal.ownedFixedDefaults != null) throw invalid("Duplicate owned fixed defaults");
-                literal.ownedFixedDefaults = new LinkedHashSet<>();
-                return fixedFieldIdentities(literal.ownedFixedDefaults);
-            }
+            if (annotation.equals(FIELD) && member.equals("ownedFixedDefaults"))
+                return ownedFixedDefaultsArray();
             if (member.equals(EXAMPLES) && Set.of(FIELD, KEY_ANNOTATION, OPERATION_FACT).contains(annotation))
                 return examplesArray();
             if (annotation.equals(OPERATION_FACT) && member.equals("parameterConstraints")) {
                 return parameterConstraintsArray();
             }
-            if (annotation.equals(FIELD) && member.equals("constraints"))
-                return constraintsArray();
+            if (annotation.equals(FIELD) && member.equals("constraints")) {
+                if (literal.constraints != null) throw invalid("Duplicate constraint facts");
+                literal.constraints = new ArrayList<>();
+                return new AnnotationVisitor(Opcodes.ASM9) {
+                    @Override public AnnotationVisitor visitAnnotation(String ignored, String descriptor) {
+                        if (!descriptor.equals(CONSTRAINT)) throw invalid("Unexpected constraint fact " + descriptor);
+                        return new ConstraintAnnotationVisitor(literal);
+                    }
+                    @Override public void visit(String ignored, Object value) {
+                        throw invalidConstraint(literal, INVALID_CONSTRAINT_ARRAY_ITEM);
+                    }
+                    @Override public void visitEnum(String ignored, String descriptor, String value) {
+                        throw invalidConstraint(literal, INVALID_CONSTRAINT_ARRAY_ITEM);
+                    }
+                    @Override public AnnotationVisitor visitArray(String ignored) {
+                        throw invalidConstraint(literal, INVALID_CONSTRAINT_ARRAY_ITEM);
+                    }
+                };
+            }
             if (annotation.startsWith(PREFIX)) throw invalid("Unexpected array input fact " + member);
             return null;
         }
 
-        private AnnotationVisitor constraintsArray() {
-            if (literal.constraints != null) throw invalid("Duplicate constraint facts");
-            literal.constraints = new ArrayList<>();
-            return new AnnotationVisitor(Opcodes.ASM9) {
-                @Override public AnnotationVisitor visitAnnotation(String ignored, String descriptor) {
-                    if (!descriptor.equals(CONSTRAINT)) throw invalid("Unexpected constraint fact " + descriptor);
-                    return new ConstraintAnnotationVisitor(literal);
-                }
-                @Override public void visit(String ignored, Object value) {
-                    throw invalidConstraint(literal, INVALID_CONSTRAINT_ARRAY_ITEM);
-                }
-                @Override public void visitEnum(String ignored, String descriptor, String value) {
-                    throw invalidConstraint(literal, INVALID_CONSTRAINT_ARRAY_ITEM);
-                }
-                @Override public AnnotationVisitor visitArray(String ignored) {
-                    throw invalidConstraint(literal, INVALID_CONSTRAINT_ARRAY_ITEM);
-                }
-            };
+        private AnnotationVisitor ownedFixedDefaultsArray() {
+            if (literal.ownedFixedDefaults != null) throw invalid("Duplicate owned fixed defaults");
+            literal.ownedFixedDefaults = new LinkedHashSet<>();
+            return fixedFieldIdentities(literal.ownedFixedDefaults);
         }
 
         @Override public AnnotationVisitor visitAnnotation(String member, String descriptor) {
