@@ -101,6 +101,74 @@ class LiteralAlternativeMetadataTest extends AbstractDSLSpec {
         !entry.contract().methods.any { it.parameterTypes.contains(Consumer) }
     }
 
+    @Issue('1107')
+    def 'fixed placement requires a concrete declared map value even when all literal alternatives are concrete'() {
+        given:
+        createSecondaryClass '''
+            package literalmetadata
+            import com.blackbuild.klum.ast.layer3.DefaultValues
+            import java.lang.annotation.*
+            @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.FIELD)
+            @DefaultValues(fixed = true)
+            @interface ReplicaPolicy { int replicas() }
+        '''
+        createSecondaryClass '''
+            package literalmetadata
+            import com.blackbuild.klum.ast.*
+            @DSL abstract class Workload {
+                @Key String name
+                @Struct.Name('replica-count') Integer replicas
+            }
+            @DSL class Service extends Workload {}
+            @DSL class Catalog {
+                @Field(alternatives = { [service: Service] })
+                Map<String, Workload> alternatives
+                @ReplicaPolicy(replicas = 1)
+                Map<String, Service> fixedServices
+            }
+        '''
+        def catalog = binary()
+        def resolver = new InputContractResolver()
+        def contract = resolver.read(catalog)
+        def alternatives = contract.entries().get('alternatives')
+        def fixedServices = contract.entries().get('fixedServices')
+
+        when:
+        def model = catalog.Create.FromStruct([
+                alternatives: [service: [free: ['replica-count': 9]]],
+                fixedServices: [fixed: ['replica-count': 9]]
+        ])
+
+        then:
+        alternatives.role() == CompiledBuilderSchema.Role.LITERAL_ALTERNATIVE_MAP
+        fixedServices.role() == CompiledBuilderSchema.Role.KEYED_OWNED_MAP
+        def service = alternatives.alternatives().get('service').payload().type()
+        fixedServices.payload().type() == service
+        def replicas = resolver.read(service).entries().get('replica-count')
+        replicas.source() == 'literalmetadata.Workload#replicas'
+        contract.ownedFixedDefaults(alternatives).empty
+        contract.ownedFixedDefaults(fixedServices) == [replicas.source()] as Set
+        model.alternatives.free.class == service
+        model.fixedServices.fixed.class == service
+        model.alternatives.free.replicas == 9
+        model.fixedServices.fixed.replicas == 1
+
+        when:
+        createSecondaryClass '''
+            package literalmetadata
+            import com.blackbuild.klum.ast.*
+            @DSL class InvalidCatalog {
+                @ReplicaPolicy(replicas = 1)
+                @Field(alternatives = { [service: Service] })
+                Map<String, Workload> alternatives
+            }
+        '''
+
+        then:
+        def failure = thrown(MultipleCompilationErrorsException)
+        failure.message.contains('Fixed defaults require an owning field with a concrete DSL child type')
+    }
+
     @Issue(['952', '1030'])
     def 'missing or corrupted association rejects before construction even when input omits the relationship: #mutation'() {
         given:

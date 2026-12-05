@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast.runtime.internal;
 import com.blackbuild.klum.ast.runtime.KlumSchemaException;
 
 import com.blackbuild.klum.ast.Default;
+import com.blackbuild.klum.ast.Validate;
 import com.blackbuild.klum.ast.runtime.DefaultKlumPhase;
 import com.blackbuild.klum.ast.runtime.BuilderVisitingPhaseAction;
 import com.blackbuild.klum.ast.runtime.internal.layer3.ClusterModel;
@@ -41,9 +42,12 @@ import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 import static com.blackbuild.klum.ast.runtime.internal.ClosureHelper.*;
 import static com.blackbuild.klum.ast.runtime.internal.DslHelper.castTo;
+import static com.blackbuild.klum.ast.runtime.KlumSchemaSupport.klumValidationForObject;
 import static java.lang.String.format;
 
 public class DefaultPhase extends BuilderVisitingPhaseAction {
@@ -54,28 +58,42 @@ public class DefaultPhase extends BuilderVisitingPhaseAction {
 
     @Override
     protected void doVisit(@NotNull String path, @NotNull InternalKlumBuilder<?> element, @Nullable Object container, @Nullable String nameOfFieldInContainer) {
+        Map<String, FixedDefaults.Value> fixed = FixedDefaults.forModel(element.getModelType(), element.readOwningRelationship());
+        applyFixedDefaults(element, fixed);
         LifecycleParticipants.processType(element, container, nameOfFieldInContainer, Default.class);
-        OwnerProvidedDefaultsCopier.applyTo(element);
-        setDefaultValuesFromDefaultValuesAnnotationOnOwnerField(element, container, nameOfFieldInContainer);
-        setDefaultValuesFromDefaultValueAnnotationsOnType(element);
-        processDefaultFields(element);
+        OwnerProvidedDefaultsCopier.applyTo(element, fixed.keySet());
+        setDefaultValuesFromDefaultValuesAnnotationOnOwnerField(element, container, nameOfFieldInContainer, fixed.keySet());
+        setDefaultValuesFromDefaultValueAnnotationsOnType(element, fixed.keySet());
+        processDefaultFields(element, fixed.keySet());
         executeDefaultLifecycleMethods(element);
     }
 
-    private void setDefaultValuesFromDefaultValuesAnnotationOnOwnerField(InternalKlumBuilder<?> element, Object container, String nameOfFieldInContainer) {
+    private static void applyFixedDefaults(InternalKlumBuilder<?> element, Map<String, FixedDefaults.Value> values) {
+        values.forEach((name, fixed) -> {
+            Object value = element.getInstanceAttribute(name);
+            if (Objects.equals(value, fixed.value())) return;
+            if (fixed.hasEarlierValue(value))
+                klumValidationForObject(element).issueAt(name, fixed.message("Replaced an earlier value with the"), Validate.Level.WARNING);
+            element.setSingleField(name, fixed.value());
+        });
+    }
+
+    private void setDefaultValuesFromDefaultValuesAnnotationOnOwnerField(InternalKlumBuilder<?> element, Object container,
+                                                                         String nameOfFieldInContainer, Set<String> fixedFields) {
         if (container == null) return;
         Field field = DslHelper.getField(container.getClass(), nameOfFieldInContainer).orElseThrow();
         AnnotationHelper.getMetaAnnotated(field, DefaultValues.class)
-                .forEach(annotation -> setDefaultValuesFromAnnotation(element, annotation));
+                .forEach(annotation -> setDefaultValuesFromAnnotation(element, annotation, fixedFields));
     }
 
-    private void setDefaultValuesFromDefaultValueAnnotationsOnType(InternalKlumBuilder<?> element) {
+    private void setDefaultValuesFromDefaultValueAnnotationsOnType(InternalKlumBuilder<?> element, Set<String> fixedFields) {
         DslHelper.getDslHierarchyOf(element.getModelType()).stream()
                 .flatMap(layer -> AnnotationHelper.getMetaAnnotated(layer, DefaultValues.class))
-                .forEach(annotation -> setDefaultValuesFromAnnotation(element, annotation));
+                .forEach(annotation -> setDefaultValuesFromAnnotation(element, annotation, fixedFields));
         }
 
-    private void setDefaultValuesFromAnnotation(InternalKlumBuilder<?> element, Annotation valuesAnnotation) {
+    private void setDefaultValuesFromAnnotation(InternalKlumBuilder<?> element, Annotation valuesAnnotation, Set<String> fixedFields) {
+        if (valuesAnnotation.annotationType().getAnnotation(DefaultValues.class).fixed()) return;
         Map<String, Object> nonDefaultMembers = AnnotationHelper.getNonDefaultMembers(valuesAnnotation);
         if (nonDefaultMembers.containsKey("value")) {
             String valueTarget = valuesAnnotation.annotationType().getAnnotation(DefaultValues.class).valueTarget();
@@ -83,7 +101,9 @@ public class DefaultPhase extends BuilderVisitingPhaseAction {
             nonDefaultMembers.put(valueTarget, mapping);
         }
 
-        nonDefaultMembers.forEach((field, value) -> setFieldToDefaultValue(field, value, element, valuesAnnotation));
+        nonDefaultMembers.forEach((field, value) -> {
+            if (!fixedFields.contains(field)) setFieldToDefaultValue(field, value, element, valuesAnnotation);
+        });
     }
 
     private static void setFieldToDefaultValue(String field, Object value, InternalKlumBuilder<?> builder, Annotation valuesAnnotation) {
@@ -158,13 +178,13 @@ public class DefaultPhase extends BuilderVisitingPhaseAction {
         LifecycleHelper.executeLifecycleMethods(element, Default.class);
     }
 
-    private void processDefaultFields(InternalKlumBuilder<?> element) {
+    private void processDefaultFields(InternalKlumBuilder<?> element, Set<String> fixedFields) {
         Map<String, Object> fields = ClusterModel.getPropertiesStream(element, Object.class,
                         field -> field.isAnnotationPresent(Default.class) || LifecycleParticipants.hasParticipant(field))
                 .collect(HashMap::new, (result, field) -> result.put(field.getName(), field.getValue()), Map::putAll);
         fields.entrySet().forEach(entry -> {
             Field field = element.getField(entry.getKey());
-            if (isUnset(entry) && field.isAnnotationPresent(Default.class))
+            if (!fixedFields.contains(entry.getKey()) && isUnset(entry) && field.isAnnotationPresent(Default.class))
                 applyDefaultValue(element, entry.getKey());
             if (LifecycleParticipants.hasParticipant(field))
                 LifecycleParticipants.processField(element, entry.getKey(), Default.class);

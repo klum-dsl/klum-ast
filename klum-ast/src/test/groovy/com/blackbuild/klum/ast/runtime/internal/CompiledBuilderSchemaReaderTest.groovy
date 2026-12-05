@@ -355,6 +355,60 @@ class CompiledBuilderSchemaReaderTest extends AbstractDSLSpec {
         System.clearProperty('input.session.initialized')
     }
 
+    @Issue('1107')
+    def 'rejects malformed or contradictory fixed-default metadata from a packaged Builder: #sources'() {
+        given:
+        createClass '''
+            package runtimeplan
+            @DSL class FixedContract {
+                static { throw new AssertionError('Schema initialized during inspection') }
+                @Key String name
+                @Struct.Required String requiredValue
+                String label
+            }
+        '''
+        File contract = new File(compilerConfiguration.targetDirectory, 'runtimeplan/FixedContract_DSL$Builder.class')
+        setFixedFieldIdentities(contract, sources)
+        def binaries = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
+        def model = Class.forName('runtimeplan.FixedContract', false, binaries)
+
+        when:
+        new InputContractResolver().read(model)
+
+        then:
+        def failure = thrown(KlumModelException)
+        failure.message.contains(diagnostic)
+
+        cleanup:
+        binaries?.close()
+
+        where:
+        sources                                                              | diagnostic
+        ['missing-declaration']                                              | 'Invalid or duplicate fixed-field source'
+        ['runtimeplan.FixedContract#label', 'runtimeplan.FixedContract#label'] | 'Invalid or duplicate fixed-field source'
+        ['runtimeplan.FixedContract#name']                                   | 'Fixed default targets construction key'
+        ['runtimeplan.FixedContract#requiredValue']                          | 'Fixed default conflicts with required raw input'
+    }
+
+    private static void setFixedFieldIdentities(File contract, List<String> sources) {
+        def writer = new ClassWriter(0)
+        new ClassReader(contract.bytes).accept(new ClassVisitor(Opcodes.ASM9, writer) {
+            @Override AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                def target = super.visitAnnotation(descriptor, visible)
+                if (!descriptor.endsWith('GeneratedInput$Schema;')) return target
+                new AnnotationVisitor(Opcodes.ASM9, target) {
+                    @Override void visitEnd() {
+                        def array = super.visitArray('fixedDefaults')
+                        sources.each { array.visit(null, it) }
+                        array.visitEnd()
+                        super.visitEnd()
+                    }
+                }
+            }
+        }, 0)
+        contract.bytes = writer.toByteArray()
+    }
+
     @CompileStatic
     private static class CountingContractLoader extends URLClassLoader {
         final Map<String, Integer> reads = new LinkedHashMap<>()

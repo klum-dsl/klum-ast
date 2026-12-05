@@ -51,6 +51,8 @@ public final class GeneratedInput {
         /** Only when the declaring key getter is absent from the public Builder contract. */
         Key keyMember() default @Key("");
         Exclusion[] exclusions() default {};
+        /** Exact stored Model field identities that are fixed at this declaration. */
+        String[] fixedDefaults() default {};
     }
 
     /** Construction identity on its declaring public getter, separate from writable input operations. */
@@ -83,6 +85,8 @@ public final class GeneratedInput {
         String value();
         /** Owned sequence relationship; element invocation name for ordinary construction attribution, not an overload selection. */
         String sequenceElement() default "";
+        /** Fixed child field identities for this owning use. */
+        String[] ownedFixedDefaults() default {};
         /** Compiler-folded origin; explicitly emitted by current producers. */
         String nameOrigin() default "";
         String rename() default "";

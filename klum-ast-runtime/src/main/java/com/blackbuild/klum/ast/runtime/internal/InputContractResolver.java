@@ -125,10 +125,40 @@ final class InputContractResolver {
             validateRequiredFields(builder, entries);
             return new CompiledBuilderSchema(builder, model, entries, rejected.stream().distinct()
                     .sorted(Comparator.comparing(Rejection::source).thenComparing(Rejection::reason)).toList(),
-                    key, reader.metadata(builder).key(), keyCollisions(key, entries, rejected), constraintProfiles(builder));
+                    key, reader.metadata(builder).key(), keyCollisions(key, entries, rejected), constraintProfiles(builder),
+                    fixedDefaults(builder, key, entries), ownedFixedDefaults(entries));
         } catch (ReflectiveOperationException | LinkageError | IOException | RuntimeException failure) {
             throw failure(builder.getName(), failure);
         }
+    }
+
+    private Map<String, Set<String>> ownedFixedDefaults(Map<String, Entry> entries)
+            throws IOException, ClassNotFoundException {
+        Map<String, Set<String>> fixed = new LinkedHashMap<>();
+        for (Entry entry : entries.values()) {
+            if (entry.role() != Role.OWNED_OBJECT && entry.role() != Role.OWNED_SEQUENCE
+                    && entry.role() != Role.KEYED_OWNED_MAP) continue;
+            for (Literals literal : reader.metadata(entry.contract()).methods().values()) {
+                if (!literal.ownedFixedDefaults().isEmpty()
+                        && entry.source().equals(schemaName(entry.contract()) + "#" + literal.field()))
+                    fixed.put(entry.source(), literal.ownedFixedDefaults());
+            }
+        }
+        return fixed;
+    }
+
+    private Set<String> fixedDefaults(Class<?> builder, Key key, Map<String, Entry> entries)
+            throws IOException, ClassNotFoundException {
+        Map<Class<?>, Metadata> hierarchy = new LinkedHashMap<>();
+        namingHierarchy(builder, hierarchy);
+        Set<String> fixed = hierarchy.values().stream().flatMap(metadata -> metadata.fixedDefaults().stream())
+                .collect(Collectors.toSet());
+        if (key != null && fixed.contains(key.source())) throw invalid("Fixed default targets construction key " + key.source());
+        for (Entry entry : entries.values()) {
+            if (entry.rawInputRequired() && fixed.contains(entry.source()))
+                throw invalid("Fixed default conflicts with required raw input " + entry.source());
+        }
+        return fixed;
     }
 
     /** Every true declaration must survive as that exact field, after naming, overrides and operation selection. */

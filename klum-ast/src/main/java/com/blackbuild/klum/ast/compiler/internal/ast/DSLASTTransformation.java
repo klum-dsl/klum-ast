@@ -194,6 +194,7 @@ public class DSLASTTransformation extends AbstractASTTransformation {
         warnIfAFieldIsNamedOwner();
 
         StructuredInputAdmissionPlan.validateRawDataDeclarations(annotatedClass);
+        FixedDefaultDeclarations.prepareOwnerPlacements(annotatedClass);
         createBuilderClass();
         moveSourceStateToBuilder();
         createFieldDSLMethods();

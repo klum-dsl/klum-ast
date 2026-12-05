@@ -1270,3 +1270,19 @@ General converters/factories, overloaded/default/bridge/generic/varargs routes, 
 and DSL conversions, custom/composed/repeated parameter constraints, Size, operation-parameter expansion and editor work
 (#987) remain outside these slices. Non-overridden binary Schema inheritance is included. C1 qualification is recorded in
 [its implementation evidence](../implementation/issue-981-c1-evidence.md); C2 and ScHelm acceptance remain separate.
+
+## Class-level fixed defaults — #1107
+
+A class-level `@DefaultValues(fixed = true)` domain annotation binds typed scalar values to stored Model fields. The
+Default phase applies the fixed value at the start of each Builder visit so that participants and ordinary defaults can
+read it. Ordinary fallbacks skip fixed fields and retain their relative order for other fields. An identifiable earlier
+differing value produces a warning. Completed-Model validation reports a later difference as an error. Class declarations apply to
+descendants, and competing fixed values for one field must agree.
+
+The compiled Builder contract carries only the affected field identities as an optional projection fact. JSON Schema
+omits the effective field property. Struct continues to admit the route, including when a YAML decoder supplies the
+input. This projection does not add a runtime JSON Schema gate or a separate admitted-input registry. A current-protocol
+parent without the optional facts keeps its existing field declarations. Owning-field fixed defaults carry child field
+identities on the existing relationship's generated field declaration. An owned position with fixed facts has its own
+JSON Schema definition while unannotated uses keep their ordinary type and key-position definition. See
+[the implementation slices](../implementation/issue-1107-fixed-defaults.md).

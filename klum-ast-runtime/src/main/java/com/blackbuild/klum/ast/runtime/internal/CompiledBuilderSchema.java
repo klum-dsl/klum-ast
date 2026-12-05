@@ -32,6 +32,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Immutable, normalized result of source-free public Builder/input resolution.
@@ -50,6 +51,8 @@ final class CompiledBuilderSchema {
     private final String keyName;
     private final Map<String, Entry> entries;
     private final List<Rejection> rejections;
+    private final Set<String> fixedDefaults;
+    private final Map<String, Set<String>> ownedFixedDefaults;
 
     enum Role { RAW_DATA_PROPERTY, PROPERTY, OWNED_OBJECT, OWNED_SEQUENCE, KEYED_OWNED_MAP, LITERAL_ALTERNATIVE_MAP, VIRTUAL_OBJECT, OPERATION, COMMAND }
     enum Kind { RAW_DATA, SCALAR, ENUM, LIST, MAP, NESTED_OBJECT, EMPTY_OBJECT }
@@ -149,7 +152,8 @@ final class CompiledBuilderSchema {
 
     CompiledBuilderSchema(Class<?> contract, Class<?> model, Map<String, Entry> entries,
                           List<Rejection> rejections, Key key, String keyName,
-                          List<String> keyCollisions, Map<Class<?>, ConstraintProfile> constraintProfiles) {
+                          List<String> keyCollisions, Map<Class<?>, ConstraintProfile> constraintProfiles, Set<String> fixedDefaults,
+                          Map<String, Set<String>> ownedFixedDefaults) {
         this.keyCollisions = List.copyOf(keyCollisions);
         this.constraintProfiles = Collections.unmodifiableMap(new LinkedHashMap<>(constraintProfiles));
         this.key = key;
@@ -158,6 +162,8 @@ final class CompiledBuilderSchema {
         this.model = model;
         this.entries = Collections.unmodifiableMap(new LinkedHashMap<>(entries));
         this.rejections = List.copyOf(rejections);
+        this.fixedDefaults = Set.copyOf(fixedDefaults);
+        this.ownedFixedDefaults = Map.copyOf(ownedFixedDefaults);
     }
 
     Key key() { return key; }
@@ -167,6 +173,8 @@ final class CompiledBuilderSchema {
     Class<?> model() { return model; }
     Map<String, Entry> entries() { return entries; }
     List<Rejection> rejections() { return rejections; }
+    boolean fixedDefault(Entry entry) { return fixedDefaults.contains(entry.source()); }
+    Set<String> ownedFixedDefaults(Entry entry) { return ownedFixedDefaults.getOrDefault(entry.source(), Set.of()); }
 
     Map<Class<?>, ConstraintProfile> constraintProfiles() { return constraintProfiles; }
 }

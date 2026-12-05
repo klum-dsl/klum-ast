@@ -78,8 +78,9 @@ See [Builder-backed providers](Behind-the-Curtain.md#builder-backed-linkto-provi
 
 ### Default (25)
 
-Supplies Schema defaults. Owner-provided defaults run first, before containing-field and type defaults, direct field
-defaults, and `@Default` callbacks. See [Default Values](Default-Values.md) for field eligibility and precedence.
+Supplies Schema defaults. Fixed values are applied at the start of each Builder visit, before type-level Default
+participants. Owner-provided defaults precede containing-field and type defaults, direct field defaults, and `@Default`
+callbacks. See [Default Values](Default-Values.md) for field eligibility and precedence.
 
 ### PostTree (30)
 

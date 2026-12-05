@@ -232,6 +232,7 @@ final class StructuredInputAdmissionPlan {
         schema.setMember("version", new ConstantExpression(1));
         enrichNaming(model, schema);
         StructuredInputConstraintMetadata.enrichSchema(model, schema);
+        FixedDefaultDeclarations.enrich(model, schema);
         builder.addAnnotation(schema);
         restoreAuthoredFacts(transformation);
         enrichVirtualScopes(transformation, entries, rejections);
@@ -438,6 +439,7 @@ final class StructuredInputAdmissionPlan {
             enrichFieldExclusion(field, rejection, fact);
         }
         StructuredInputConstraintMetadata.enrichField(field, fact);
+        FixedDefaultDeclarations.enrichOwnerPlacement(field, fact);
         enrichConverter(field, entry, name, fact);
         enrichLiteralAlternative(field, fact, accessor);
         accessor.addAnnotation(fact);

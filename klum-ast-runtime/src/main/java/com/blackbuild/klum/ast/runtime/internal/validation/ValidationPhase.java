@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast.runtime.internal.validation;
 
 import com.blackbuild.klum.ast.runtime.DefaultKlumPhase;
 import com.blackbuild.klum.ast.runtime.ModelVisitingPhaseAction;
+import com.blackbuild.klum.ast.runtime.internal.FixedDefaults;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,6 +40,6 @@ public class ValidationPhase extends ModelVisitingPhaseAction {
 
     @Override
     protected void doVisit(@NotNull String path, @NotNull Object element, @Nullable Object container, @Nullable String nameOfFieldInContainer) {
-        new SingleObjectValidationHandler(element).execute();
+        FixedDefaults.validate(element, new SingleObjectValidationHandler(element).execute());
     }
 }

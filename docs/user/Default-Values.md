@@ -109,7 +109,7 @@ configurable recipient properties when the Schema compiles. Unannotated Schemas 
 runtime behavior. Only JavaBean properties declared by the contract and its superinterfaces participate; repeated
 contracts are allowed and deduplicate shared properties.
 
-Owner-provided defaults are the first action inside the Default phase, after owners have been assigned and before
+Owner-provided defaults run after owners have been assigned and before
 `@DefaultValues`, field defaults, and `@Default` lifecycle code. They do not introduce a new lifecycle phase or plugin
 ordering seam. The policy is fixed and conservative:
 
@@ -295,6 +295,65 @@ class Office extends Room {
 This is more concise than abstract getters or `@Default` methods and avoids repeated code. The compiler does not require a
 subclass of `Room` to use the annotation. In this Layer 3 style, related room classes commonly live together, so reviewers
 can assess that choice locally.
+
+### Fixed values
+
+Use `@DefaultValues(fixed = true)` on a public, runtime-retained domain annotation applied to a DSL class. In a named
+module, the annotation's package must be accessible to the KlumAST runtime. Compile the domain annotation before
+compiling the Schema that uses it. Its members, including values declared as annotation defaults,
+must match stored scalar Model fields by name and type. Primitive annotation members can target the corresponding boxed
+field type. Inherited fields are supported. Conflicting fixed declarations for the same field are a Schema error.
+
+```groovy
+// Compile this domain annotation before compiling the Schema below.
+import com.blackbuild.klum.ast.layer3.DefaultValues
+import java.lang.annotation.*
+
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.TYPE)
+@DefaultValues(fixed = true)
+@interface FixedReplicas { int replicas() default 1 }
+```
+
+```groovy
+import com.blackbuild.klum.ast.*
+
+@DSL class Application {
+    @Struct.Name('replica-count') Integer replicas
+}
+
+@DSL @FixedReplicas
+class OrderApplication extends Application {}
+
+assert OrderApplication.Create.With { replicas 2 }.replicas == 1
+```
+
+At the start of the Default phase visit, the fixed value replaces a different value already present, such as a Groovy
+or Struct assignment. Default participants and subsequent defaults can then use the fixed value. Ordinary defaults
+skip the fixed field. For example, `@Default(code = { replicas * 2 }) Integer workers` observes the fixed replica count.
+Replacement is reported as a validation warning when an earlier value can be identified. For a primitive field, an
+explicit assignment of its JVM initial value is indistinguishable from an unset field. A later mutation that leaves a
+different value on the completed Model is a validation error. See
+`FixedDefaultsDocumentaryTest#'uses a fixed inherited value and records replacement warnings'`.
+
+The generated [JSON Schema](Structured-Input.md#fixed-values) omits the fixed property. Construction keys and fields
+that require raw Struct input cannot be fixed.
+
+#### Fixed values on an owning field
+
+Give the domain annotation a `FIELD` target to fix a value only on children owned through a particular field. The
+annotation members name stored scalar fields of the relationship's declared concrete DSL child type. For example,
+`@FixedReplicas(replicas = 1) Service primary` fixes the replica count for `primary`. Another `Service secondary` field
+can have a different fixed value or leave its replica count configurable. The same rule applies to each owned collection
+element or map value. The annotation supplies values to children that are created through the field.
+[Literal collection alternatives](Structured-Input.md#literal-collection-alternative) require an abstract declared
+map value type. The compiler rejects owning-field fixed defaults on such a Map, even when every alias selects a
+concrete subtype.
+
+Class-level and owning-field fixed values for the same child member must agree. An aggregation-only link cannot declare
+fixed defaults, and an existing Model attached through an optional link retains the policy of its original construction.
+A child of an unrelated Model or a child created as a root uses its own class policy. See
+`OwningFixedDefaultsDocumentaryTest#'owning fields specialize the same child independently across creation routes'`.
 
 ### Field Annotation
 

@@ -438,13 +438,117 @@ class JpmsPackageBoundaryTest extends Specification {
         }
     }
 
-    private static Map<String, ProcessResult> executeGeneratedHelperFixture(String source, List<String> scenarios, Set<String> expectedHooks) {
+    @Issue('1107')
+    def 'fixed defaults work from packaged classpath and named-module Schemas'() {
+        given:
+        String domain = '''
+            package fixture.schema
+            import com.blackbuild.klum.ast.layer3.DefaultValues
+            import java.lang.annotation.*
+            @Retention(RetentionPolicy.RUNTIME) @Target([ElementType.TYPE, ElementType.FIELD])
+            @DefaultValues(fixed = true)
+            public @interface FixedReplicas { int replicas() default 1 }
+        '''.stripIndent()
+        String schema = '''
+            package fixture.schema
+            import com.blackbuild.klum.ast.*
+            import com.blackbuild.klum.ast.runtime.KlumObjectSupport
+            import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
+
+            @DSL class Base { @Struct.Name('replica-count') Integer replicas }
+            @DSL @FixedReplicas class Fixed extends Base {}
+            @DSL class Late extends Fixed { @PostTree void mutate() { replicas = 3 } }
+
+            @DSL class Placements { @FixedReplicas Base placed; Base free }
+
+            class HelperMain {
+                static void main(String[] args) {
+                    def model = Fixed.Create.FromStruct(['replica-count': 2])
+                    assert model.replicas == 1
+                    assert KlumObjectSupport.of(model).validation.result.issues*.level == [Validate.Level.WARNING]
+                    try {
+                        Late.Create.FromStruct([:])
+                        throw new AssertionError('late mutation passed completed validation')
+                    } catch (KlumValidationException expected) {
+                        assert expected.message.contains('Completed value differs from the fixed value')
+                    }
+                    def placements = Placements.Create.FromStruct([placed: ['replica-count': 2], free: ['replica-count': 2]])
+                    assert placements.placed.replicas == 1
+                    assert placements.free.replicas == 2
+                    println 'fixed=true'
+                }
+            }
+        '''.stripIndent()
+
+        when:
+        def results = executeGeneratedHelperFixture(schema, ['fixed'], [] as Set, domain)
+
+        then:
+        results.each { scenario, result ->
+            assert result.exitCode == 0 : "$scenario: $result.output"
+            assert result.output.readLines().contains('fixed=true') : "$scenario: $result.output"
+        }
+    }
+
+    @Issue('1107')
+    def 'fixed defaults diagnose an inaccessible named-module annotation package'() {
+        given:
+        String domain = '''
+            package fixture.hidden
+            import com.blackbuild.klum.ast.layer3.DefaultValues
+            import java.lang.annotation.*
+            @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.TYPE)
+            @DefaultValues(fixed = true)
+            public @interface HiddenFixed { int replicas() default 1 }
+        '''.stripIndent()
+        String schema = '''
+            package fixture.schema
+            import com.blackbuild.klum.ast.DSL
+            import com.blackbuild.klum.ast.runtime.KlumException
+            import fixture.hidden.HiddenFixed
+
+            @DSL @HiddenFixed class Application { Integer replicas }
+
+            class HelperMain {
+                static void main(String[] args) {
+                    boolean named = HelperMain.class.module.named
+                    try {
+                        assert Application.Create.One().replicas == 1
+                        assert !named
+                    } catch (KlumException failure) {
+                        assert named
+                        assert failure.cause.message.contains('Fixed default annotation @fixture.hidden.HiddenFixed on fixture.schema.Application')
+                        assert failure.cause.message.contains('must be public and in a package accessible to the KlumAST runtime')
+                        assert failure.cause.cause instanceof IllegalAccessException
+                    }
+                    println 'access-checked=true'
+                }
+            }
+        '''.stripIndent()
+
+        when:
+        def results = executeGeneratedHelperFixture(schema, ['access'], [] as Set, domain)
+
+        then:
+        results.each { scenario, result ->
+            assert result.exitCode == 0 : "$scenario: $result.output"
+            assert result.output.readLines().contains('access-checked=true') : "$scenario: $result.output"
+        }
+    }
+
+    private static Map<String, ProcessResult> executeGeneratedHelperFixture(String source, List<String> scenarios,
+                                                                            Set<String> expectedHooks, String domain = null) {
         boolean namedGroovy = !GroovySystem.version.startsWith('3.')
         Path fixture = Files.createTempDirectory('klum-generated-helper')
         Path sources = fixture.resolve('sources')
         Path classes = fixture.resolve('classes')
         Files.createDirectories(sources.resolve('fixture/schema'))
         Files.createDirectories(classes)
+        if (domain != null) {
+            Files.writeString(sources.resolve('fixture/schema/Domain.groovy'), domain)
+            ProcessResult domainCompilation = compileGroovySchema(sources, classes, namedGroovy, 'Domain.groovy')
+            assert domainCompilation.exitCode == 0 : domainCompilation.output
+        }
         Files.writeString(sources.resolve('fixture/schema/Station.groovy'), source)
         ProcessResult compilation = compileGroovySchema(sources, classes, namedGroovy)
         assert compilation.exitCode == 0 : compilation.output
@@ -821,14 +925,15 @@ class JpmsPackageBoundaryTest extends Specification {
         runConsumer(schemaArtifact, consumerClasses, named)
     }
 
-    private static ProcessResult compileGroovySchema(Path sources, Path output, boolean named) {
+    private static ProcessResult compileGroovySchema(Path sources, Path output, boolean named, String file = 'Station.groovy') {
+        String compilationClasspath = [output, *modulePathEntries()].join(File.pathSeparator)
         List<String> compilerCommand = named ? [
                 '--module-path', modulePathEntries().join(File.pathSeparator),
                 '--add-modules', 'ALL-MODULE-PATH',
                 '-m', 'org.apache.groovy/org.codehaus.groovy.tools.FileSystemCompiler',
-                '--classpath', modulePathEntries().join(File.pathSeparator)
+                '--classpath', compilationClasspath
         ] : [
-                '--class-path', modulePathEntries().join(File.pathSeparator),
+                '--class-path', compilationClasspath,
                 'org.codehaus.groovy.tools.FileSystemCompiler'
         ]
         if (named)
@@ -837,7 +942,7 @@ class JpmsPackageBoundaryTest extends Specification {
         command.addAll(compilerCommand)
         command.addAll([
                 '-d', output.toString(),
-                sources.resolve('fixture/schema/Station.groovy').toString()
+                sources.resolve("fixture/schema/$file").toString()
         ])
         execute(command, output)
     }
