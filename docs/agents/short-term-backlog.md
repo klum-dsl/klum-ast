@@ -126,9 +126,10 @@ It does not extend AFK publication authority.
   full CI can follow. Hive may admit work from the initial draft tip when the approved dependency contract
   is stable and downstream restacking is likely routine. An unresolved public contract goes back to Hive for a decision.
   Record the pinned base SHA and dependency assumptions on admission. When the parent moves, the child worker owns
-  routine restacking and revalidation within the assignment. Follow the [commit policy](commits.md#preserve-reviewed-history)
-  and escalate material contract changes and overlapping findings that affect other slices to Hive. Stack admission does not
-  extend AFK or [remote-publication authority](pull-requests.md#worker-draft-pull-request-authorization).
+  routine restacking with native `gh stack` and revalidation within the assignment. Follow the
+  [commit policy](commits.md#preserve-reviewed-history) and escalate material contract changes and overlapping findings
+  that affect other slices to Hive. Stack admission does not extend AFK or
+  [remote-publication authority](pull-requests.md#worker-draft-pull-request-authorization).
 - **Own qualification after promotion.** Give the slice worker bounded authority in the assignment to fix, push, and
   monitor as appropriate. Once the PR is marked ready, the worker verifies that authoritative CI starts for the exact
   current head under the [draft readiness rules](pull-requests.md#draft-readiness-and-qualification). The worker investigates
@@ -138,13 +139,18 @@ It does not extend AFK publication authority.
   retry-to-green, unrelated fixes, weaker checks, and automated keepalive are outside this authority. Pre-existing issues
   and shared gates stay with their owners. Hand Hive concise evidence for the final green head or blocker, with the
   relevant run and attempt links. Routine polling stays with the worker.
+  Each ready slice needs accepted review, passing applicable authoritative CI and authentic SonarCloud results, and
+  findings resolved or explicitly accepted.
 - **Review each slice. Merge the feature.** Hive holds every slice unmerged until all agreed slices are implemented,
   reviewed, and accepted, and the applicable combined-stack qualification against current
   `master` is verified under the existing [exact-identity and O1/D1/D2 rules](../implementation/issue-1127-s1-manual-admission.md)
   and [hosted Sonar rules](../implementation/issue-1127-docs-qualification.md#authentic-sonar-and-full-workflow-synchronization).
   A later change that invalidates a predecessor requires correction and revalidation before the feature lands. Hive
   retains promotion, merge, tracker, and authorization decisions even when individual slices are ready and green.
-  Native stacking supplies the review structure without guaranteeing atomic landing or granting CI evidence reuse.
+  Once the combined feature is accepted and qualified, Hive chooses one cumulative merge or consecutive bottom-up
+  merges. During bottom-up landing, proceed without waiting for duplicate runs only when the actual integration tree
+  and qualification-relevant inputs are unchanged, retained proof is already successful, and the existing D1
+  evidence rules and required checks permit its use. A changed tree or context requires applicable fresh qualification.
 
 Upstream reflection: the approved-feature mandate, bounded slice admission and worker-owned CI, feature-level delivery,
 and review traceability are candidates for [Engineering Baseline #2](https://github.com/blackbuild/engineering-baseline/issues/2).
