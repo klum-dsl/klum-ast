@@ -35,8 +35,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static com.blackbuild.klum.ast.runtime.internal.BuilderContractReader.verifyResourceOrigin;
+import static java.util.Objects.requireNonNull;
 
 /** Resolves native enum tokens from declaration facts, before any enum instance is needed. */
 public final class EnumInputNames {
@@ -64,6 +66,13 @@ public final class EnumInputNames {
             }
         });
         return Map.copyOf(tokens);
+    }
+
+    public static <E extends Enum<E>> Optional<E> findExact(Class<E> targetType, String input) {
+        requireNonNull(targetType, "targetType");
+        requireNonNull(input, "input");
+        String constant = tokens(targetType).get(input);
+        return constant == null ? Optional.empty() : Optional.of(Enum.valueOf(targetType, constant));
     }
 
     static Map<String, String> tokens(Class<?> type) {
