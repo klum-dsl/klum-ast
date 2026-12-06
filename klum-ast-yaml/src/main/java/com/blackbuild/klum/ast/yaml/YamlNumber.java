@@ -54,11 +54,7 @@ final class YamlNumber {
         } else if (type == BigDecimal.class) {
             text = decimal((BigDecimal) value);
         } else if (value instanceof Float || value instanceof Double) {
-            double binary = ((Number) value).doubleValue();
-            if (!Double.isFinite(binary)) throw failure.apply(VALUE, "Nonfinite decimal");
-            // Float widens exactly. This constructor preserves the stored binary value.
-            checkScale(binaryScale(binary));
-            text = decimal(new BigDecimal(binary));
+            text = binaryDecimal(((Number) value).doubleValue());
         } else if (value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long) {
             text = value.toString();
         } else {
@@ -66,6 +62,13 @@ final class YamlNumber {
         }
         checkTokenLength(text.length());
         return text;
+    }
+
+    @SuppressWarnings("java:S2111") // This constructor preserves the exact stored binary value.
+    private String binaryDecimal(double binary) {
+        if (!Double.isFinite(binary)) throw failure.apply(VALUE, "Nonfinite decimal");
+        checkScale(binaryScale(binary));
+        return decimal(new BigDecimal(binary));
     }
 
     private String decimal(BigDecimal value) {

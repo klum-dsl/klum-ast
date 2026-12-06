@@ -473,8 +473,12 @@ class KlumYamlEmitTest extends Specification {
     }
 
     private static List mappingOrders(Object value) {
-        if (value instanceof Map) return [value.keySet().toList()] + value.values().collectMany { mappingOrders(it) }
-        if (value instanceof List) return value.collectMany { mappingOrders(it) }
+        if (value instanceof Map) {
+            return [value.keySet().toList()] + value.values().collectMany { mappingOrders(it) }
+        }
+        if (value instanceof List) {
+            return value.collectMany { mappingOrders(it) }
+        }
         []
     }
 }

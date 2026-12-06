@@ -172,7 +172,8 @@ final class YamlEmitter {
         int previous = 0;
         boolean multiline = false;
         boolean literal = !text.endsWith(" ");
-        for (int offset = 0; offset < text.length();) {
+        int offset = 0;
+        while (offset < text.length()) {
             int cp = text.codePointAt(offset);
             if (cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE) {
                 throw failure(ENCODING, "Malformed Unicode value", path);
@@ -239,7 +240,8 @@ final class YamlEmitter {
             int end = offset + length;
             int start = offset;
             int width = 0;
-            for (int index = offset; index < end;) {
+            int index = offset;
+            while (index < end) {
                 int cp = chunk.codePointAt(index);
                 String escape = quoteEscape(cp);
                 if (escape != null) {
