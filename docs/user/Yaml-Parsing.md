@@ -5,8 +5,6 @@ Declare the artifact explicitly, with a matching KlumAST BOM or version. Named c
 `requires com.blackbuild.klum.ast.yaml;`. The module resolves its parser at runtime and exports only the KlumAST API.
 Schema and Model plugins leave the codec dependency choice to the application.
 
-Application-level composition is tracked in [#1114](https://github.com/klum-dsl/klum-ast/issues/1114).
-
 ## Parse a document
 
 ```java
@@ -25,6 +23,45 @@ independent calls concurrently.
 
 Use a map root when passing the tree to [Structured Input](Structured-Input.md#adopt-yaml-for-a-schema). The caller
 chooses when to invoke a Factory or Builder. [Jackson integration](Jackson-Integration.md) keeps its own mapper policy.
+
+## Construct a Model from YAML
+
+The application selects the Schema and checks the parsed root before calling the generated Factory.
+
+(See: `YamlArtifactDocumentaryTest#'separately packaged Java and Groovy #generation YAML consumers preserve construction boundaries'`.)
+
+```java
+import java.util.Map;
+
+String source = "service.yaml";
+Object tree = yaml.parse("host: yes\n", source);
+if (!(tree instanceof Map<?, ?> body)) {
+    throw new IllegalArgumentException("Expected a mapping in " + source);
+}
+Service service = Service.Create.FromStruct("catalog", body, source);
+```
+
+```groovy
+import com.blackbuild.klum.ast.DSL
+import com.blackbuild.klum.ast.Key
+import com.blackbuild.klum.ast.yaml.KlumYaml
+
+@DSL class Service {
+    @Key String name
+    String host
+}
+
+def yaml = KlumYaml.builder().build()
+def tree = yaml.parse('host: yes', 'service.yaml')
+if (!(tree instanceof Map)) throw new IllegalArgumentException('Expected a service mapping')
+def service = Service.Create.FromStruct('catalog', (Map) tree, 'service.yaml')
+assert service.host == 'yes'
+```
+
+With the positional key overload, the YAML body omits `name`. For a self-contained document, include `name` and use
+the overload that takes the document and source label. Struct rejects any reached null and executes admitted operations
+in document order. Explicit [JSON Schema validation](Json-Schema.md) belongs to the caller. `@Struct.Required` affects
+generated input schemas, and normal completed-Model validation still runs during construction.
 
 ## Accepted YAML
 
@@ -60,7 +97,7 @@ def tree = [name: 'catalog', 'on': 'true', modes: ['0o10', 'ready']]
 String document = yaml.emit(tree, 'catalog output')
 ```
 
-The codec emits the map's iteration order and the list's element order. It quotes ordinary String values, leaves
+The codec preserves the map's iteration order and the list's element order. It quotes ordinary String values, leaves
 ordinary field names plain, and quotes keys such as `"on"` that some decoders interpret as other types. It uses
 literal blocks for compatible multiline values and can terminate the document with `...` to preserve final line feeds.
 The same ordered tree and configuration produce the same text within a codec version. Presentation may change between

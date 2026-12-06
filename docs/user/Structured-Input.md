@@ -5,7 +5,7 @@ The supported public boundary is generated Factory creation and Builder applicat
 internal. Use `Create.FromStruct` for completed roots, inherited `KlumBuilder.applyStruct` for an active Builder,
 and [`Create.Template.FromStruct`](Templates.md#structured-input-templates) for reusable keyless Template bodies.
 
-Parsing remains caller-owned. Applications can opt into [bounded YAML parsing](Yaml-Parsing.md) before calling Struct. An optional source name is opaque
+Parsing remains caller-owned. Applications can opt into the [bounded YAML codec](Yaml-Parsing.md#construct-a-model-from-yaml) before calling Struct. An optional source name is opaque
 nonempty diagnostic text, never a locator or a model key.
 
 ## Bounded raw data
@@ -197,12 +197,12 @@ they are not a serialization of arbitrary Groovy calls.
 
 The examples on this page start after parsing. For each YAML block, supply the equivalent String-keyed Map to the
 chosen Factory or active Builder. The caller chooses the parser, preserves any required order and rejects duplicate
-member names before they collapse into a Map. KlumAST neither reads the YAML nor automatically validates JSON Schema.
+member names before they collapse into a Map. Run any JSON Schema validation explicitly before constructing the Model.
 
 Representative YAML examples are executable in
 [`StructuredYamlDocumentaryTest`](../../klum-ast/src/test/groovy/com/blackbuild/klum/ast/runtime/internal/StructuredYamlDocumentaryTest.groovy).
 They parse YAML with caller-owned `YamlSlurper` before calling public Struct entry points.
-The parser is an example choice; KlumAST adds no YAML loader or managed Jackson binding to this path.
+For the optional KlumAST codec, see [construct a Model from YAML](Yaml-Parsing.md#construct-a-model-from-yaml).
 
 | What you want to configure | Groovy/Struct examples and identity rule |
 | --- | --- |

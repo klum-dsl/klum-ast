@@ -54,6 +54,8 @@ dependencies {
     testImplementation libs.spock.g3
     testImplementation 'org.yaml:snakeyaml:2.6'
     testImplementation 'jakarta.validation:jakarta.validation-api:3.0.2'
+    testImplementation 'com.networknt:json-schema-validator:2.0.8'
+    testImplementation platform('com.fasterxml.jackson:jackson-bom:2.22.4')
     testRuntimeOnly project(':klum-ast-runtime')
 }
 
@@ -118,8 +120,16 @@ gradle.projectsEvaluated {
             .filter { !it.name.startsWith('groovy-') }
     def runtimeFiles = files(runtime.tasks.named('jar'), runtime.configurations.runtimeClasspath)
             .filter { !it.name.startsWith('groovy-') }
+    def yaml = project(':klum-ast-yaml')
+    def yamlFiles = files(yaml.tasks.named('jar'), yaml.configurations.runtimeClasspath)
+    def jackson = project(':klum-ast-jackson')
+    def jacksonFiles = files(jackson.tasks.named('jar'), jackson.configurations.runtimeClasspath)
+            .filter { it.name.startsWith('klum-ast-jackson-') || it.name.startsWith('jackson-') }
     tasks.named('test', Test) {
-        inputs.files(compilerFiles, runtimeFiles)
+        inputs.files(compilerFiles, runtimeFiles, yamlFiles, jacksonFiles)
+        systemProperty 'yamlConsumerClasspath', yamlFiles.asPath
+        systemProperty 'yamlJacksonClasspath', jacksonFiles.asPath
+        systemProperty 'yamlClassicReaderJar', configurations.testRuntimeClasspath.files.find { it.name == 'snakeyaml-2.6.jar' }.absolutePath
         systemProperty 'schemaValidationApi', configurations.testRuntimeClasspath.files.find { it.name == 'jakarta.validation-api-3.0.2.jar' }.absolutePath
         systemProperty 'gdslCompilerClasspath', compilerFiles.asPath
         systemProperty 'gdslRuntimeClasspath', runtimeFiles.asPath

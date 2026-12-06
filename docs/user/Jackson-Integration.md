@@ -22,7 +22,7 @@ resolved-property, Builder, identity, and customization groundwork.
 For data authored against the Schema's admitted Builder language, [Struct input](Structured-Input.md#relate-groovy-and-yaml)
 offers generated Factory/Builder entry points taking caller-parsed Maps. It does not invoke this managed importer or
 inherit its codecs, reference binding, mapper coercion or export behavior. Applications can choose the separate
-[bounded YAML parser](Yaml-Parsing.md) to decode a tree for Structured Input. YAML parsing remains caller-owned in either
+[bounded YAML codec](Yaml-Parsing.md) to decode a tree for Structured Input. YAML parsing remains caller-owned in either
 workflow; sharing a literal property spelling does not make the two input contracts interchangeable.
 
 ## Responsibilities by Role
@@ -235,6 +235,8 @@ state, and synthetic members remain omitted in 4.0. Explicit type-level serializ
 Ordinary Jackson can project a completed Model without encoding JSON text. Keep the mapper, its modules, codecs,
 naming, inclusion and ordering under caller control. For an already configured and qualified mapper (Java first):
 
+(See: `YamlArtifactDocumentaryTest#'separately packaged Java and Groovy #generation YAML consumers preserve construction boundaries'`.)
+
 ```java
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -245,6 +247,12 @@ Map<String, Object> values = configuredMapper.convertValue(
         completedModel, new TypeReference<LinkedHashMap<String, Object>>() {});
 JsonNode node = configuredMapper.valueToTree(completedModel);
 ```
+
+To write the selected projection as a single YAML 1.2 Core document, pass `values` to
+[`KlumYaml.emit`](Yaml-Parsing.md#emit-an-ordered-tree). Configure and check the mapper's projection before emission.
+When the same values also form valid Struct input for a named Schema, the caller can separately pass the decoded map to
+its Factory. Verify the selected fields, scalar types, nested map and list order, and any ownership restored during
+construction.
 
 The same existing APIs in Groovy:
 

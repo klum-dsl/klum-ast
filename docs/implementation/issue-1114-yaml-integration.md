@@ -3,7 +3,7 @@
 Date: 2026-11-27. Category B extension of [ADR 0034](../adr/0034-bounded-structured-authoring.md).
 Related: [#1114](https://github.com/klum-dsl/klum-ast/issues/1114).
 
-Status: **Slices A and B implement bounded parsing and exact ordered emission. Slice C covers composed consumers.**
+Status: **Slices A and B implement bounded parsing and exact ordered emission. Slice C adds composed consumer qualification.**
 
 ## Slice A contract
 
@@ -101,21 +101,20 @@ instance that captures those limits, and then explicitly selected **public inter
 the immutable configured implementation. Ordinary client test doubles and parser-free exported signatures are the reasons
 for this selection. Interface versus concrete class is settled; static parse/emit operations are superseded.
 
-The refinement treats ScHelm as the primary reference consumer: the goal is to replace recurring reusable YAML machinery
-with one qualified KlumAST codec. Reuse its implementation and regressions before devising alternatives. Its explicit
-consumer verdict and the replacement scope below gate final contract acceptance; they create no KlumAST dependency on
-ScHelm. Optional-module existence, the public interface and immutable factory-created implementation are settled.
+ScHelm is the primary reference consumer for descriptor emission. The accepted first seam begins after caller-owned
+Jackson projection and ends before the writer publishes the file. The pinned producer's original reader and trusted
+`PackageSchema` remain part of that path. The [producer qualification below](#schelm-descriptor-producer-qualification)
+records the bounded replay of the actual candidate and separates its evidence from any ScHelm adoption decision.
 
-All remaining details below are concrete working recommendations unless identified as an existing ADR requirement.
-Broad agreement is not evidence of exact supporting descriptors or production qualification. The accepted interface can
-be recorded and reviewed before adopting a library or implementing the module.
+The original options and proposed defaults below record the design work leading to the implemented contracts in
+slices A and B. Use those contracts and the descriptor-producer acceptance section for current scope.
 
 Today [Structured Input](../user/Structured-Input.md) accepts caller-parsed Maps through generated Factory/Builder
 capabilities. Parsing is caller-owned. FromStruct requires its root Map, rejects reached nulls at every depth, executes
 admitted operations in supplied order and preserves earlier effects on failure. JSON Schema is never an automatic runtime
 gate. [Jackson](../user/Jackson-Integration.md) independently owns caller-mapper foreign-format binding and asymmetric
-effective-Model projection. The [private proof record](evidence/issue-1114-yaml-qualification.md) covers YAML/shared trees,
-not those Models or a released adapter. Its results are evidence for the plan, not public-candidate acceptance.
+effective-Model projection. The [original proof record](evidence/issue-1114-yaml-qualification.md) documents the earlier YAML
+tree study. The packaged artifact and composed Model results are recorded in slice C.
 
 ## Selected optional module and proposed dependency details
 
@@ -300,28 +299,33 @@ before writer rejection. Many small nodes, large scalar copies and simultaneousl
 No precise heap/RSS/CPU/deadline or already-materialized caller-memory bound is established. Bound and measure supported
 ranges, especially recursive depth and large numeric tokens, in the eventual implementation; no unlimited sentinel.
 
-## ScHelm replacement scope and consumer acceptance
+## ScHelm descriptor producer qualification
 
-The target is reusable text/tree machinery, not ScHelm's resource/rendering/deployment policy. ScHelm's current source at
-main 8c1cf9d is the reference; the earlier detached-checkout sizing revision is historical only. Schelm Hive's written assessment is **compatible with specified adjustments for the named codec replacement scope**.
-Its focused local/actual-decoder results are recorded in the existing evidence document; no real KlumYaml artifact has
-been qualified. The adjustments below are required for that conditional design verdict.
+The accepted first consumer scope is package descriptor emission from the Jackson-projected value tree. Qualify against
+[ScHelm `21832a4`](https://github.com/schelm-io/schelm/tree/21832a4d3a2cac1e59bfdaf5679785568a481ffd/modules/runtime/src).
+The producer uses the existing `ProductDescriptor.read` and trusted `PackageSchema` for both the original and emitted
+document. Preserve recursive mapping and sequence order, exact typed values, String/Boolean grammar with lowercase
+Boolean literals, the 64 KiB descriptor ceiling and the reader's 12-container depth limit. The writer must validate
+and compare the reconstructed result before it creates or replaces the output file.
 
-| Existing ScHelm seam | Intended replacement | ScHelm retains / condition |
-| --- | --- | --- |
-| ProductDescriptor.read/data and yaml | Strict UTF-8/text-to-tree, duplicate/policy checking and tree emission; remove direct low-level YAML traversal/Representer machinery once qualified | Trusted PackageSchema selection, FromStruct, String-only descriptor grammar, 64 KiB / 12-container product profile, intrinsic checks and sanitized source errors; codec node depth includes scalar/key nodes and is not the same counter |
-| ModelFileLoader.readYaml | Replace duplicate-detection pass plus YamlSlurper decoding with one checked tree parse | File selection/I/O, root Map check, contextual labels and Factory/active-Builder/copy workflows; all existing inputs must prove intended Core meanings |
-| ProductDescriptor.yaml / PackageDescriptorWriter | Reuse codec emission/parsing instead of local emitter settings/key hooks | Caller-configured Jackson projection, descriptor-specific reconstruction comparison and failure-before-file-replacement/publication ordering |
-| TargetYamlBackend.render and KubernetesYamlRenderer.render | Replace YAMLMapper/YamlBuilder serialization with emission of TargetWire.document(target) / resource.asDocument() | Target presence/wire validation, DTO projection and contribution creation; renderAll stream assembly stays caller-owned and must not rely on incidental codec markers |
-| KubernetesOwnership single-document YAML emission | Replace reusable String/key escaping, exact-number emission and typed-value reparse mechanics for Core-compatible trees | Ownership mutations, reserved annotations, resource checks, media types and actual Kubernetes decoder guarantees; no assumption that every legacy tree is admissible |
-| YamlDocuments, YamlBundle and KubernetesDuplicateCheck | No whole-sale replacement by a single-document Core codec | Multi-document offsets/explicit-start provenance, comment-preserving bundling/boundary checks, Kubernetes identity validation and legacy decoder interpretation remain; set/omap/merge/legacy booleans differ materially. Stream framing/offset extraction includes residual reusable YAML mechanics, not just domain policy |
+The bounded, read-only replay used KlumAST candidate `1b7ae7652c5317d0e7d4f694fa281bc41aa35abe` with the pinned ScHelm
+writer, reader and compiled Schema on Java 21 and Groovy 5.1.3. The scratch copy substituted only the emitter call,
+using a 64 KiB codec output limit. The original emitter passed all 101 cases in `ProductDescriptorSpec`. The substituted
+codec passed 100 cases. The unmatched-surrogate case expects the original writer's reparse-comparison message and
+received the codec's sanitized malformed-Unicode diagnostic. Stephan accepted that message difference for the
+KlumAST handoff.
 
-**Adoption criterion:** the qualified implementation must let ScHelm replace the intended reusable machinery above without
-losing established correctness guarantees, demonstrated through its existing positive/negative regressions and real target/
-Package paths on ScHelm's Java 21 / Groovy 5.1.3 stack and independent consumer artifacts. A generic same-parser round
-trip is insufficient. Preserve descriptor writer reconstruction/failure-before-replacement and ownership idempotence. If ScHelm must retain duplicate generic machinery inside
-that agreed scope, the feature has not met this criterion. A decision on a required stream seam or intentional narrower
-replacement scope must be explicit; do not quietly broaden Core to a Kubernetes dialect or claim full replacement.
+An independent check confirmed that both variants rejected the unmatched surrogate before creating an absent
+destination or replacing an existing file. Further checks preserved recursive order and values across the actual
+reader and trusted Schema, covering Unicode, control characters, dynamic keys and Boolean values. Invalid spelling,
+depth and excess bytes rejected before filesystem changes. The producer also rejected expansion of a valid 64,950-byte
+input before creation or replacement. The codec used plain lowercase Booleans, inline empty lists, safe literal blocks
+and plain ordinary dynamic keys in the replay. ScHelm owns acceptance of diagnostic and presentation differences and
+the decision to adopt the codec.
+
+Earlier proposals included descriptor decoding, `ModelFileLoader`, standalone resource emission, ownership emission,
+and stream framing. These remain deferred from the descriptor-producer scope. Resource, deployment, validation and
+stream policies remain with their consumers.
 
 ## Implementation slices and acceptance map
 
@@ -332,7 +336,7 @@ apply to A. B and C retain their emission and consumer gates.
 | --- | --- | --- |
 | A — usable strict parse with factory-owned limits | Proposed optional artifact, public interface/builder/limits/exception, internal scanner/event adapter; no generated code changes | Pin separately authorized candidate; parse corpus/red controls; all root kinds; strict UTF-8; exact numbers/keys/tags/directives; whole input; duplicate rejection; each public and derived guard N/N+1; lower/higher/invalid public overrides and derived relationships; builder snapshots; client fake compiled against exported signatures without parser; Java 17 classpath/JPMS and actual Maven/Gradle metadata |
 | B — usable exact ordered emission | Same artifact and limits/diagnostics; internal tree/event writer | Original versus reparsed typed values and recursive Map/List order; ScHelm ordinary/exceptional keys and actual Kubernetes decoder negatives; Unicode/ambiguous Strings; exact binary-float conversion and category/exact numbers; unsupported values/cycles; repeated placement counts; each public/derived emit guard N/N+1; output bounds; deterministic bytes; fresh/concurrent-call state |
-| C — composed consumer contract and documentation | Existing generated Factory/active Builder and optional Jackson seams, consumer fixtures, user guidance | Matched Java and static/dynamic Groovy 3/4/5 artifact consumers; Groovy 4/5 named Schema consumers; parser-free core dependency check; root Map/null/positional-key boundaries; Struct.Required without schema gate; ordered earlier effects; original Struct/lifecycle attribution; qualified actual projection subsets; explicit ScHelm replacement/adoption criterion above, with consumer verdict and named regression corpus |
+| C — composed consumer contract and documentation | Existing generated Factory/active Builder and optional Jackson seams, consumer fixtures, user guidance | Matched Java and static/dynamic Groovy 3/4/5 artifact consumers; Groovy 4/5 named Schema consumers; parser-free core dependency check; root Map/null/positional-key boundaries; Struct.Required without schema gate; ordered earlier effects; original Struct/lifecycle attribution; qualified actual projection subsets; pinned ScHelm descriptor-producer replay with original reader and trusted `PackageSchema`, recursive order, grammar, limits and failure-before-write controls. Record diagnostic and presentation differences for ScHelm adoption review |
 
 Keep production changes and their tests together per slice. A separate final documentation commit may follow the tested
 consumer work. Input-only slice A does not satisfy the accepted bidirectional product responsibility. Reuse repository
@@ -364,4 +368,24 @@ Generated input JSON Schema is neither output/reconstruction schema nor an autom
 Use the descriptor-first consumer boundary for composed qualification and retain ScHelm input and stream handling
 at the caller boundary. Release placement and adoption have separate owners.
 
-Tracker relationship: Related: #1114. Keep issue state, labels, milestone and native dependencies unchanged. Slices A and B advance the codec acceptance criteria. Hive reconciliation remains separate from worker execution/delivery.
+### Slice C qualification
+
+Run `./gradlew :klum-ast-gradle-plugin:test --tests '*YamlArtifactDocumentaryTest' verifyVersionedDocumentationRenderer`
+on Java 17. The qualifier compiles Schemas against the matched compiler, packages them, compiles Java and static and
+dynamic Groovy callers against the packaged APIs, then launches independent processes with JARs. It exercises Groovy
+3/4/5 on the classpath and Groovy 4/5 on the module path. The named consumer compiles without Engine, runs with
+Engine and confirms the client module cannot read Engine. The core runtime artifact set contains neither codec nor parser.
+
+An independent Draft 2020-12 validator checks the YAML-derived values against a compiled Schema's generated body
+document. A missing `@Struct.Required` member fails that explicit check and uses its default under `FromStruct`.
+The consumer also covers the positional key guard, reached-null pointer and label, earlier effects and the original
+PostApply exception. It checks ordered map and list trees by equality plus iteration order at every mapping.
+
+The descriptor fixture projects an effective Model through a caller-configured mapper, reconstructs the selected
+fields with a trusted Schema, and separately checks emitted YAML through a classic decoder. It covers nested order,
+ambiguous keys, Unicode and failure before replacing an existing file.
+
+See [ScHelm descriptor producer qualification](#schelm-descriptor-producer-qualification) for the read-only replay
+through the actual producer and reader.
+
+Tracker relationship: Related: #1114. Hive owns final acceptance and tracker reconciliation.
