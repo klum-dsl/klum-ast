@@ -33,26 +33,30 @@ public final class KlumYamlException extends IllegalArgumentException {
     /** The kind of codec operation that failed. */
     public enum Operation {
         /** Parsing caller-supplied YAML. */
-        PARSE
+        PARSE,
+        /** Emitting YAML from a caller-supplied tree. */
+        EMIT
     }
 
     /** The kind of rejection. */
     public enum Reason {
         /** The input is malformed YAML. */
         SYNTAX,
-        /** The input is malformed Unicode or UTF-8. */
+        /** The supplied text or tree contains malformed Unicode or UTF-8. */
         ENCODING,
         /** The document uses a feature outside the accepted YAML policy. */
         POLICY,
         /** The operation exceeded a configured or derived limit. */
         LIMIT,
-        /** A scalar has no valid value in its declared or resolved type. */
+        /** A scalar has an invalid or unsupported value. */
         VALUE
     }
 
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** @serial The kind of codec operation that failed. */
+    private final Operation operation;
     /** @serial The caller-supplied diagnostic label. */
     private final String sourceName;
     /** @serial The reason for rejection. */
@@ -65,7 +69,13 @@ public final class KlumYamlException extends IllegalArgumentException {
     private final int column;
 
     KlumYamlException(String sourceName, Reason reason, String detail, String pointer, int line, int column) {
+        this(Operation.PARSE, sourceName, reason, detail, pointer, line, column);
+    }
+
+    KlumYamlException(Operation operation, String sourceName, Reason reason, String detail,
+                      String pointer, int line, int column) {
         super(detail + " in " + escape(sourceName) + (line > 0 ? " (line " + line + ", column " + column + ")" : ""));
+        this.operation = operation;
         this.sourceName = sourceName;
         this.reason = reason;
         this.pointer = pointer;
@@ -75,7 +85,7 @@ public final class KlumYamlException extends IllegalArgumentException {
 
     /** @return the operation that failed */
     public Operation getOperation() {
-        return Operation.PARSE;
+        return operation;
     }
 
     /** @return the original diagnostic label */

@@ -54,11 +54,11 @@ import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.LIMIT;
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.POLICY;
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.SYNTAX;
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.VALUE;
+import static com.blackbuild.klum.ast.yaml.YamlPath.ROOT;
 
 final class YamlParser {
     private static final Object URI_DECODER_LOCK = new Object();
     private static final CoreScalarResolver CORE = new CoreScalarResolver(false);
-    private static final Path ROOT = new Path(null, "");
 
     private final KlumYamlLimits limits;
     private final String sourceName;
@@ -127,7 +127,7 @@ final class YamlParser {
         if (parser.next().getEventId() != id) throw new IllegalStateException("Expected " + id);
     }
 
-    private Object read(Event event, Path path, int depth) {
+    private Object read(Event event, YamlPath path, int depth) {
         admitNode(event, path, depth);
         checkIdentity(event, path);
         if (event instanceof ScalarEvent scalar) return readScalar(scalar, path);
@@ -136,12 +136,12 @@ final class YamlParser {
         throw new IllegalStateException("Expected a YAML node");
     }
 
-    private void admitNode(Event event, Path path, int depth) {
+    private void admitNode(Event event, YamlPath path, int depth) {
         if (depth > limits.getDepth()) throw failure(LIMIT, "Node depth exceeds the limit", path, event.getStartMark());
         if (++nodes > limits.getNodes()) throw failure(LIMIT, "Node count exceeds the limit", path, event.getStartMark());
     }
 
-    private void checkIdentity(Event event, Path path) {
+    private void checkIdentity(Event event, YamlPath path) {
         if (event.getEventId() == Event.ID.Alias) {
             throw failure(POLICY, "YAML aliases are unsupported", path, event.getStartMark());
         }
@@ -150,7 +150,7 @@ final class YamlParser {
         }
     }
 
-    private LinkedHashMap<String, Object> readMapping(MappingStartEvent event, Path path, int depth) {
+    private LinkedHashMap<String, Object> readMapping(MappingStartEvent event, YamlPath path, int depth) {
         checkTag(event, Tag.MAP, path);
         var result = new LinkedHashMap<String, Object>();
         while (!parser.checkEvent(Event.ID.MappingEnd)) {
@@ -161,7 +161,7 @@ final class YamlParser {
                 throw failure(POLICY, "Mapping keys must be strings", path, keyEvent.getStartMark());
             }
             String key = scalar.getValue();
-            Path member = new Path(path, key);
+            YamlPath member = new YamlPath(path, key);
             if (result.containsKey(key)) {
                 throw failure(POLICY, "Duplicate mapping key", member, keyEvent.getStartMark());
             }
@@ -172,23 +172,23 @@ final class YamlParser {
         return result;
     }
 
-    private ArrayList<Object> readSequence(SequenceStartEvent event, Path path, int depth) {
+    private ArrayList<Object> readSequence(SequenceStartEvent event, YamlPath path, int depth) {
         checkTag(event, Tag.SEQ, path);
         var result = new ArrayList<>();
         while (!parser.checkEvent(Event.ID.SequenceEnd)) {
-            result.add(read(parser.next(), new Path(path, Integer.toString(result.size())), depth + 1));
+            result.add(read(parser.next(), new YamlPath(path, Integer.toString(result.size())), depth + 1));
         }
         expect(Event.ID.SequenceEnd);
         return result;
     }
 
-    private void checkTag(CollectionStartEvent event, Tag expected, Path path) {
+    private void checkTag(CollectionStartEvent event, Tag expected, YamlPath path) {
         if (!event.getTag().orElse(expected.getValue()).equals(expected.getValue())) {
             throw failure(POLICY, "Unsupported YAML collection tag", path, event.getStartMark());
         }
     }
 
-    private Tag resolveScalar(ScalarEvent event, Path path) {
+    private Tag resolveScalar(ScalarEvent event, YamlPath path) {
         checkScalar(event, path);
         if (event.getTag().isPresent()) {
             String tag = event.getTag().orElseThrow();
@@ -203,7 +203,7 @@ final class YamlParser {
         return tag.equals(Tag.ENV_TAG) ? Tag.STR : tag;
     }
 
-    private void checkScalar(ScalarEvent event, Path path) {
+    private void checkScalar(ScalarEvent event, YamlPath path) {
         String value = event.getValue();
         int points = 0;
         int offset = 0;
@@ -219,7 +219,7 @@ final class YamlParser {
         }
     }
 
-    private Object readScalar(ScalarEvent event, Path path) {
+    private Object readScalar(ScalarEvent event, YamlPath path) {
         Tag tag = resolveScalar(event, path);
         String value = event.getValue();
         if (tag.equals(Tag.STR)) return value;
@@ -231,7 +231,7 @@ final class YamlParser {
         throw failure(VALUE, "Invalid scalar for its YAML tag", path, event.getStartMark());
     }
 
-    private BigInteger integer(String token, Path path, Event event) {
+    private BigInteger integer(String token, YamlPath path, Event event) {
         // The scalar size check bounds both the token length and the worst-case integer bit length.
         int radix = 10;
         int offset = 0;
@@ -251,7 +251,7 @@ final class YamlParser {
         return token.charAt(0) == '-' ? number.negate() : number;
     }
 
-    private BigDecimal decimal(String token, Path path, Event event) {
+    private BigDecimal decimal(String token, YamlPath path, Event event) {
         int start = token.charAt(0) == '+' || token.charAt(0) == '-' ? 1 : 0;
         if (token.charAt(start) == '.' && !isDigit(token.charAt(start + 1))) {
             throw failure(VALUE, "Nonfinite decimal", path, event.getStartMark());
@@ -295,7 +295,7 @@ final class YamlParser {
     private record Significand(int end, int fractionDigits, int precision) {
     }
 
-    private int exponent(String token, int offset, int limit, Path path, Event event) {
+    private int exponent(String token, int offset, int limit, YamlPath path, Event event) {
         if (offset == token.length()) return 0;
         char first = token.charAt(++offset);
         boolean negative = first == '-';
@@ -314,7 +314,7 @@ final class YamlParser {
         return character >= '0' && character <= '9';
     }
 
-    private KlumYamlException failure(Reason reason, String message, Path path, Optional<Mark> mark) {
+    private KlumYamlException failure(Reason reason, String message, YamlPath path, Optional<Mark> mark) {
         String pointer = path == null ? null : path.pointer();
         if (bomCheck != null && mark.isPresent()) {
             // Engine excludes even quoted BOMs when advancing columns.
@@ -342,20 +342,6 @@ final class YamlParser {
             }
         }
         return new KlumYamlException(sourceName, reason, message, pointer, line, column);
-    }
-
-    private record Path(Path parent, String segment) {
-        String pointer() {
-            StringBuilder result = new StringBuilder();
-            appendTo(result);
-            return result.toString();
-        }
-
-        private void appendTo(StringBuilder result) {
-            if (parent == null) return;
-            parent.appendTo(result);
-            result.append('/').append(segment.replace("~", "~0").replace("/", "~1"));
-        }
     }
 
     private final class CheckedScanner implements Scanner {

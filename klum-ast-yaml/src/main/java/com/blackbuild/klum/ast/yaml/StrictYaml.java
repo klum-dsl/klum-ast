@@ -81,7 +81,13 @@ final class StrictYaml implements KlumYaml {
         }
     }
 
-    private static int utf8Width(int codePoint) {
+    @Override
+    public String emit(Object tree, String sourceName) {
+        requireSourceName(sourceName);
+        return new YamlEmitter(limits, sourceName).emit(tree);
+    }
+
+    static int utf8Width(int codePoint) {
         if (codePoint <= 0x7f) return 1;
         if (codePoint <= 0x7ff) return 2;
         if (codePoint <= 0xffff) return 3;

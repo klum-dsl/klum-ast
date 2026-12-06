@@ -37,7 +37,7 @@
   * [Recipes and Patterns](Tips-and-Tricks.md)
   * [Layer 3](Layer3.md)
   * [Structured Input](Structured-Input.md)
-  * [Optional YAML parsing](Yaml-Parsing.md)
+  * [Optional YAML codec](Yaml-Parsing.md)
   * [Jackson Integration](Jackson-Integration.md)
 * Behind the Curtain
   * [Implementation mechanics](Behind-the-Curtain.md)

@@ -3,14 +3,14 @@
 Date: 2026-11-27. Category B extension of [ADR 0034](../adr/0034-bounded-structured-authoring.md).
 Related: [#1114](https://github.com/klum-dsl/klum-ast/issues/1114).
 
-Status: **Slice A implements the bounded parser. Slices B and C cover ordered emission and composed consumers.**
+Status: **Slices A and B implement bounded parsing and exact ordered emission. Slice C covers composed consumers.**
 
 ## Slice A contract
 
 The reviewed artifact is `com.blackbuild.klum.ast:klum-ast-yaml` and the Java 17 module is
-`com.blackbuild.klum.ast.yaml`. The built-in factory exposes the two parsing overloads and the four parsing limits
-documented in [Optional YAML parsing](../user/Yaml-Parsing.md). Slice B introduces the emission operation and its
-output limit. The stack lands as one bidirectional feature under the implementation stack policy.
+`com.blackbuild.klum.ast.yaml`. The built-in factory exposes the two parsing overloads documented in the
+[optional YAML codec](../user/Yaml-Parsing.md). The stack lands as one bidirectional feature under the implementation
+stack policy.
 
 The module uses `org.snakeyaml:snakeyaml-engine:3.2` (Apache License 2.0) as an external runtime dependency.
 Gradle `implementation` maps to Maven runtime scope and a plain JPMS `requires` edge. The exported API names only
@@ -64,9 +64,29 @@ integers in about 0.6 seconds and fifteen near-limit decimals in about 0.5 secon
 initial direct JDK conversion took about 18 seconds for each workload. At the maximum supported scalar size the
 balanced workloads took about 1.1 and 1.2 seconds, respectively. These measurements justify the conversion strategy.
 
-The sections below retain the original design context and subsequent-slice acceptance criteria. The parser contract
-above and its user guide describe the implemented API and limits. Descriptor emission is the first intended ScHelm
-consumer. Standalone resource emission has a separate consumer qualification.
+## Slice B contract
+
+`KlumYaml.emit(Object tree, String sourceName)` emits the supplied ordered tree with the independent
+`KlumYamlLimits.Builder.withOutputBytes(int)` limit. The default is 4 MiB, and the supported maximum is 8 MiB.
+Depth, node counts and scalar-code-point limits apply in both directions. Each call creates an event emitter,
+output counter and identity-based ancestor set. Every placement counts toward the node and byte allowances.
+Mapping keys are checked by decoded String equality. The emitter retains caller iteration order at each level.
+
+Use plain keys for the conservative ordinary-key subset and quote downstream-sensitive keys. Use double-quoted
+String values or literal blocks for safe LF-only multiline text. Escape raw decoder-sensitive Unicode in the
+quoted path. Emit the end marker for a terminal literal with final line feeds to protect them when trimming
+document boundaries. The codec emits without a leading marker. Presentation is deterministic within a version and
+configuration.
+
+Integers keep their exact value. Decimal tokens preserve decimal category, including integral values supplied as
+decimals. Finite Float and Double use exact binary-to-decimal conversion. Check binary or supplied decimal scale
+and conservative decimal digit bounds before exact conversion. Bound adjusted magnitude and token length before
+the writer generates output. The writer accounts for exact UTF-8 bytes before append, including presentation,
+escapes and repeated numeric tokens. Failed emissions return no document and report a structured emit diagnostic.
+
+The sections below retain the original design context and subsequent-slice acceptance criteria. Descriptor
+emission is the first intended ScHelm consumer. Standalone resource emission has a separate consumer
+qualification. Slice C owns composed application and artifact acceptance.
 
 ## Authority and current behavior
 
@@ -335,7 +355,7 @@ protocol changes. Existing caller parsers and managed Jackson remain compatible.
 #953 resource loading, #1085 active-child ergonomics, #955 trusted migration and #971 enforcement retain independent owners.
 Generated input JSON Schema is neither output/reconstruction schema nor an automatic codec/Struct validation gate.
 
-Emission and composed consumer qualification remain separate slices. Use the descriptor-first consumer boundary and
-retain ScHelm input and stream handling at the caller boundary. Release placement and adoption have separate owners.
+Use the descriptor-first consumer boundary for composed qualification and retain ScHelm input and stream handling
+at the caller boundary. Release placement and adoption have separate owners.
 
-Tracker relationship: Related: #1114. Keep issue state, labels, milestone and native dependencies unchanged. Slice A advances the parser acceptance criteria. Hive reconciliation remains separate from worker execution/delivery.
+Tracker relationship: Related: #1114. Keep issue state, labels, milestone and native dependencies unchanged. Slices A and B advance the codec acceptance criteria. Hive reconciliation remains separate from worker execution/delivery.
