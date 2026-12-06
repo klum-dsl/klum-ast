@@ -41,4 +41,19 @@ class KlumYamlDocumentaryTest extends Specification {
         expect:
         yaml.parse('name: catalog\nhost: yes\n', 'service.yaml') == [name: 'catalog', host: 'yes']
     }
+
+    @See("https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Yaml-Parsing.md#emit-an-ordered-tree")
+    def "emit an ordered tree and protect String keys and values"() {
+        given:
+        def limits = KlumYamlLimits.builder().withOutputBytes(64 * 1024).build()
+        def yaml = KlumYaml.builder().withLimits(limits).build()
+        def tree = [name: 'catalog', 'on': 'true', modes: ['0o10', 'ready']]
+
+        when:
+        String document = yaml.emit(tree, 'catalog output')
+
+        then:
+        document == 'name: "catalog"\n"on": "true"\nmodes:\n  - "0o10"\n  - "ready"\n'
+        yaml.parse(document, 'catalog round trip').keySet().toList() == ['name', 'on', 'modes']
+    }
 }

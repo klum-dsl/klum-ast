@@ -5,7 +5,7 @@ plugins {
 
 ext.includeDslTestFixtures = false
 
-description = "Bounded YAML parsing for KlumAST"
+description = "Bounded YAML codec for KlumAST"
 
 dependencies {
     implementation libs.snakeyaml.engine

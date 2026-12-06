@@ -23,17 +23,19 @@
  */
 package com.blackbuild.klum.ast.yaml;
 
-/** Immutable per-document parsing limits. A root node has depth one and mapping keys count as nodes. */
+/** Immutable per-document codec limits. A root node has depth one and mapping keys count as nodes. */
 public final class KlumYamlLimits {
     private static final int MIB = 1024 * 1024;
 
     private final int inputBytes;
+    private final int outputBytes;
     private final int depth;
     private final int nodes;
     private final int scalarCodePoints;
 
     private KlumYamlLimits(Builder builder) {
         inputBytes = builder.inputBytes;
+        outputBytes = builder.outputBytes;
         depth = builder.depth;
         nodes = builder.nodes;
         scalarCodePoints = builder.scalarCodePoints;
@@ -47,6 +49,11 @@ public final class KlumYamlLimits {
     /** @return largest input size in UTF-8 bytes */
     public int getInputBytes() {
         return inputBytes;
+    }
+
+    /** @return largest output size in UTF-8 bytes */
+    public int getOutputBytes() {
+        return outputBytes;
     }
 
     /** @return deepest permitted node, counting the root as one */
@@ -67,6 +74,7 @@ public final class KlumYamlLimits {
     /** Overrides individual limits. All values must be positive and within the supported ranges. */
     public static final class Builder {
         private int inputBytes = 4 * MIB;
+        private int outputBytes = 4 * MIB;
         private int depth = 64;
         private int nodes = 100_000;
         private int scalarCodePoints = 256 * 1024;
@@ -80,6 +88,15 @@ public final class KlumYamlLimits {
          */
         public Builder withInputBytes(int inputBytes) {
             this.inputBytes = bounded("inputBytes", inputBytes, 8 * MIB);
+            return this;
+        }
+
+        /**
+         * @param outputBytes limit in the range 1 to 8,388,608 bytes
+         * @return this builder
+         */
+        public Builder withOutputBytes(int outputBytes) {
+            this.outputBytes = bounded("outputBytes", outputBytes, 8 * MIB);
             return this;
         }
 

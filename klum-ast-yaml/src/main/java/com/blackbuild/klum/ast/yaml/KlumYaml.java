@@ -26,7 +26,7 @@ package com.blackbuild.klum.ast.yaml;
 import java.util.Objects;
 
 /**
- * Parses one YAML 1.2 Core document into an ordered Java value tree.
+ * Converts between one YAML 1.2 Core document and an ordered Java value tree.
  * Consumers may implement this interface for their own test doubles.
  */
 public interface KlumYaml {
@@ -50,6 +50,17 @@ public interface KlumYaml {
      * @throws KlumYamlException if parsing fails
      */
     Object parse(byte[] utf8, String sourceName);
+
+    /**
+     * Emits one document from a stable, acyclic tree of String-keyed maps, lists, strings,
+     * booleans, supported finite numbers and null. Traversal follows the caller's iteration order.
+     *
+     * @param tree root value, which may be null
+     * @param sourceName nonempty diagnostic label
+     * @return the complete YAML document
+     * @throws KlumYamlException if emission fails
+     */
+    String emit(Object tree, String sourceName);
 
     /** @return a builder configured with the default limits */
     static Builder builder() {
