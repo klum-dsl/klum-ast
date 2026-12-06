@@ -21,9 +21,13 @@ The adapter consumes the scanner and parser event stream once. A scanner delegat
 parser interpretation. Malformed directives fail as syntax, with available source coordinates. Tree admission checks
 the entire stream, rejects a second document and distinguishes no document from an explicit empty one. Exception
 messages carry fixed descriptions and escaped caller labels. Structured accessors carry coordinates and reached
-pointers. Source-bearing Engine diagnostics are discarded at the boundary. Engine 3.2 shares a mutable decoder for
-percent escapes in tag URIs. The adapter serializes calls whose source contains a percent sign to keep that decoder
-safe across codec instances. Ordinary input uses independent scanner instances without that lock.
+pointers. Source-bearing Engine diagnostics are discarded at the boundary. Engine 3.2 reports rejected raw characters
+by absolute code-point index in the decoded source. Convert that index to a line and column when it identifies the
+same rejected character. Keep coordinates absent for an out-of-range or mismatched index. The public input methods
+validate Unicode before scanning, so Engine's trailing-surrogate reader error is unreachable through these methods.
+Engine 3.2 shares a mutable decoder for percent escapes in tag URIs. The adapter serializes calls whose source contains
+a percent sign to keep that decoder safe across codec instances. Ordinary input uses independent scanner instances
+without that lock.
 
 Node admission before insertion also bounds cumulative entries by nodes minus one. Scalar admission bounds lexical
 numeric length, decimal precision and the largest possible integer bit length. Decimal exponent, scale and adjusted

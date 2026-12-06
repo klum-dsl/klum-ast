@@ -160,6 +160,32 @@ class KlumYamlParseTest extends Specification {
         "['x\uFEFF', !neutralToken x]"     | POLICY | 1    | 8
     }
 
+    def "reports raw reader rejection coordinates through #interpretation input"() {
+        given:
+        def input = interpretation == 'UTF-8' ? text.getBytes(StandardCharsets.UTF_8) : text
+
+        when:
+        yaml.parse(input, 'example')
+
+        then:
+        def ex = thrown(KlumYamlException)
+        ex.reason == SYNTAX
+        ex.line.asInt == line
+        ex.column.asInt == column
+        !ex.pointer.present
+        !ex.toString().contains('neutralToken')
+        !ex.message.contains('\u0001')
+        ex.cause == null
+
+        where:
+        interpretation | text                                               | line | column
+        'text'         | '\u0001neutralToken'                              | 1    | 1
+        'text'         | '\uFEFF"😀\u0001neutralToken"'                   | 1    | 3
+        'UTF-8'        | '# neutralToken\r\n# neutralToken\r"😀\u0001"' | 3    | 3
+        'UTF-8'        | '"' + ('😀' * 600) + '\u0001neutralToken"'          | 1    | 602
+        'text'         | '# neutralToken\n"é\u0001"'                      | 2    | 3
+    }
+
     def "checks strict encoding for both input overloads"() {
         when:
         def value = yaml.parse('é'.getBytes(StandardCharsets.UTF_8), 'bytes')

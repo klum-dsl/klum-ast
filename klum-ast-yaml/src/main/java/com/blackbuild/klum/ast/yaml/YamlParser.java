@@ -104,8 +104,23 @@ final class YamlParser {
         } catch (MarkedYamlEngineException ex) {
             throw failure(SYNTAX, "Malformed YAML", null, ex.getProblemMark().or(ex::getContextMark));
         } catch (ReaderException ex) {
-            throw failure(SYNTAX, "Invalid character in YAML input", null, Optional.empty());
+            throw invalidSourceCharacter(text, ex);
         }
+    }
+
+    private KlumYamlException invalidSourceCharacter(String text, ReaderException ex) {
+        String message = "Invalid character in YAML input";
+        int offset;
+        try {
+            offset = text.offsetByCodePoints(0, ex.getPosition());
+        } catch (IndexOutOfBoundsException ignored) {
+            return failure(SYNTAX, message, null, Optional.empty());
+        }
+        // Engine reports an absolute code-point index for rejected characters in a decoded source.
+        if (offset == text.length() || text.codePointAt(offset) != ex.getCodePoint()) {
+            return failure(SYNTAX, message, null, Optional.empty());
+        }
+        return failureAt(text, SYNTAX, message, null, offset);
     }
 
     private void expect(Event.ID id) {
@@ -298,11 +313,29 @@ final class YamlParser {
         String pointer = path == null ? null : path.pointer();
         if (bomCheck != null && mark.isPresent()) {
             // Engine excludes even quoted BOMs when advancing columns.
-            return bomCheck.failureAt(reason, message, pointer, mark.orElseThrow().getIndex());
+            String text = bomCheck.text;
+            int offset = text.offsetByCodePoints(0, mark.orElseThrow().getIndex());
+            return failureAt(text, reason, message, pointer, offset);
         }
         return new KlumYamlException(sourceName, reason, message, pointer,
                 mark.map(position -> position.getLine() + 1).orElse(0),
                 mark.map(position -> position.getColumn() + 1).orElse(0));
+    }
+
+    private KlumYamlException failureAt(String text, Reason reason, String message, String pointer, int offset) {
+        int line = 1;
+        int column = 1;
+        for (int cursor = text.startsWith("\uFEFF") ? 1 : 0; cursor < offset;) {
+            int codePoint = text.codePointAt(cursor);
+            cursor += Character.charCount(codePoint);
+            if (codePoint == '\n' || codePoint == '\r' && (cursor == text.length() || text.charAt(cursor) != '\n')) {
+                line++;
+                column = 1;
+            } else {
+                column++;
+            }
+        }
+        return new KlumYamlException(sourceName, reason, message, pointer, line, column);
     }
 
     private record Path(Path parent, String segment) {
@@ -402,7 +435,7 @@ final class YamlParser {
             int end = token.getEndMark().orElseThrow().getIndex();
             if (index >= end) return;
             if (index < token.getStartMark().orElseThrow().getIndex() || !isQuoted(token)) {
-                throw failureAt(SYNTAX, "Unexpected byte order mark", null, index);
+                throw failureAt(text, SYNTAX, "Unexpected byte order mark", null, offset);
             }
             do {
                 int next = text.indexOf('\uFEFF', offset + 1);
@@ -414,23 +447,6 @@ final class YamlParser {
         private boolean isQuoted(Token token) {
             return token instanceof ScalarToken scalar
                     && (scalar.getStyle() == ScalarStyle.DOUBLE_QUOTED || scalar.getStyle() == ScalarStyle.SINGLE_QUOTED);
-        }
-
-        KlumYamlException failureAt(Reason reason, String message, String pointer, int sourceIndex) {
-            int offset = text.offsetByCodePoints(0, sourceIndex);
-            int line = 1;
-            int column = 1;
-            for (int cursor = text.startsWith("\uFEFF") ? 1 : 0; cursor < offset;) {
-                int codePoint = text.codePointAt(cursor);
-                cursor += Character.charCount(codePoint);
-                if (codePoint == '\n' || codePoint == '\r' && (cursor == text.length() || text.charAt(cursor) != '\n')) {
-                    line++;
-                    column = 1;
-                } else {
-                    column++;
-                }
-            }
-            return new KlumYamlException(sourceName, reason, message, pointer, line, column);
         }
     }
 }

@@ -23,6 +23,8 @@
  */
 package com.blackbuild.klum.ast.yaml;
 
+import com.blackbuild.klum.ast.yaml.KlumYamlException.Reason;
+
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
@@ -88,7 +90,7 @@ final class StrictYaml implements KlumYaml {
         if (sourceName.isEmpty()) throw new IllegalArgumentException("sourceName must not be empty");
     }
 
-    private static KlumYamlException failure(String sourceName, KlumYamlException.Reason reason, String detail) {
+    private static KlumYamlException failure(String sourceName, Reason reason, String detail) {
         return new KlumYamlException(sourceName, reason, detail, null, 0, 0);
     }
 }
