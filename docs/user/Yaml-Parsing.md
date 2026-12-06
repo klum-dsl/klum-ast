@@ -53,6 +53,8 @@ tree.put("modes", List.of("0o10", "ready"));
 String document = yaml.emit(tree, "catalog output");
 ```
 
+(See: `KlumYamlDocumentaryTest#'emit an ordered tree and protect String keys and values'`.)
+
 ```groovy
 def tree = [name: 'catalog', 'on': 'true', modes: ['0o10', 'ready']]
 String document = yaml.emit(tree, 'catalog output')
@@ -70,9 +72,6 @@ floating-point numbers become decimals equal to the exact stored values. For exa
 the exact binary approximation to one tenth. Reparse retains integer or decimal category. Numeric spelling, original
 wrapper class and the sign of floating-point zero may change. Repeated acyclic values expand at each placement.
 Cycles and unsupported values fail.
-
-See [KlumYamlDocumentaryTest](../../klum-ast-yaml/src/test/groovy/com/blackbuild/klum/ast/yaml/KlumYamlDocumentaryTest.groovy),
-“emit an ordered tree and protect String keys and values.”
 
 ## Limits and failures
 

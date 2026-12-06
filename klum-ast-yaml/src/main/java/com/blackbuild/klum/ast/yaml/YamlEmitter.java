@@ -41,6 +41,7 @@ import org.snakeyaml.engine.v2.events.StreamEndEvent;
 import org.snakeyaml.engine.v2.events.StreamStartEvent;
 import org.snakeyaml.engine.v2.nodes.Tag;
 import org.snakeyaml.engine.v2.resolver.CoreScalarResolver;
+import org.snakeyaml.engine.v2.scanner.StreamReader;
 
 import java.util.Collections;
 import java.util.HashSet;
@@ -52,6 +53,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import static com.blackbuild.klum.ast.yaml.KlumYamlException.OUTPUT_LIMIT_MESSAGE;
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Operation.EMIT;
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.ENCODING;
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.LIMIT;
@@ -177,14 +179,13 @@ final class YamlEmitter {
             }
             checkScalarSize(++points, path);
             bytes += utf8Width(cp);
-            if (bytes > output.remaining()) throw failure(LIMIT, "Output exceeds the UTF-8 byte limit", path);
+            if (bytes > output.remaining()) throw failure(LIMIT, OUTPUT_LIMIT_MESSAGE, path);
             if (cp == '\n') {
                 multiline = true;
                 literal &= previous != ' ';
             } else {
                 // Use literal style only for LF line breaks and unescaped printable content.
-                literal &= cp >= 0x20 && (cp < 0x7f || cp >= 0xa0)
-                        && cp != 0x2028 && cp != 0x2029 && cp != 0xfeff && cp != 0xfffe && cp != 0xffff;
+                literal &= cp >= 0x20 && cp != 0x85 && StreamReader.isPrintable(cp) && quoteEscape(cp) == null;
             }
             previous = cp;
             offset += Character.charCount(cp);
@@ -262,19 +263,19 @@ final class YamlEmitter {
         }
 
         private void checkRemaining(int width) {
-            if (width > remaining()) throw failure(LIMIT, "Output exceeds the UTF-8 byte limit", null);
+            if (width > remaining()) throw failure(LIMIT, OUTPUT_LIMIT_MESSAGE, null);
         }
+    }
 
-        // Engine can write these characters raw. Plain keys and literal blocks exclude them,
-        // so each occurrence here is already within a double-quoted scalar.
-        private String quoteEscape(int cp) {
-            return switch (cp) {
-                case 0x7f -> "\\x7f";
-                case 0x2028 -> "\\u2028";
-                case 0x2029 -> "\\u2029";
-                case 0xfeff -> "\\uFEFF";
-                default -> null;
-            };
-        }
+    // Engine can write these characters raw. Plain keys and literal blocks exclude them,
+    // so each occurrence here is already within a double-quoted scalar.
+    private static String quoteEscape(int cp) {
+        return switch (cp) {
+            case 0x7f -> "\\x7f";
+            case 0x2028 -> "\\u2028";
+            case 0x2029 -> "\\u2029";
+            case 0xfeff -> "\\uFEFF";
+            default -> null;
+        };
     }
 }

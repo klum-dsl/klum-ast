@@ -29,6 +29,8 @@ import java.util.OptionalInt;
 
 /** A rejected YAML operation with a structured diagnostic. */
 public final class KlumYamlException extends IllegalArgumentException {
+    static final String OUTPUT_LIMIT_MESSAGE = "Output exceeds the UTF-8 byte limit";
+
 
     /** The kind of codec operation that failed. */
     public enum Operation {

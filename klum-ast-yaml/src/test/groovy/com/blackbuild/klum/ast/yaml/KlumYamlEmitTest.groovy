@@ -28,7 +28,9 @@ import spock.lang.Specification
 
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Operation.EMIT
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.ENCODING
@@ -120,8 +122,10 @@ class KlumYamlEmitTest extends Specification {
     }
 
     def "maps numeric wrappers to their exact integer or decimal value"() {
-        expect:
+        when:
         def value = yaml.parse(yaml.emit(input, 'numeric output'), 'numeric input')
+
+        then:
         value.getClass() == expected.getClass()
         value == expected
 
@@ -145,8 +149,10 @@ class KlumYamlEmitTest extends Specification {
     }
 
     def "emits every root form without leading document markers"() {
-        expect:
+        when:
         def output = yaml.emit(input, 'root')
+
+        then:
         !output.startsWith('---')
         yaml.parse(output, 'root') == input
 
@@ -255,9 +261,13 @@ class KlumYamlEmitTest extends Specification {
         def depth = configured(KlumYamlLimits.builder().withDepth(2))
         def scalar = configured(KlumYamlLimits.builder().withScalarCodePoints(3))
 
-        expect:
-        depth.emit([key: []], 'depth') == 'key: []\n'
-        scalar.emit(['世界😀': '世界😀'], 'scalar')
+        when:
+        def depthBoundary = depth.emit([key: []], 'depth')
+        def scalarBoundary = scalar.emit(['世界😀': '世界😀'], 'scalar')
+
+        then:
+        depthBoundary == 'key: []\n'
+        yaml.parse(scalarBoundary, 'scalar') == ['世界😀': '世界😀']
 
         when:
         depth.emit([key: ['nested']], 'depth')
@@ -315,23 +325,72 @@ class KlumYamlEmitTest extends Specification {
         failure.message.startsWith('Decimal scale')
     }
 
+    def "accepts the minimum and maximum configured output allowance"() {
+        expect:
+        KlumYamlLimits.builder().withOutputBytes(limit).build().outputBytes == limit
+
+        where:
+        limit << [1, 8 * 1024 * 1024]
+    }
+
+    def "rejects output allowance overrides outside the supported range"() {
+        when:
+        KlumYamlLimits.builder().withOutputBytes(limit)
+
+        then:
+        def failure = thrown(IllegalArgumentException)
+        failure.message.startsWith('outputBytes')
+
+        where:
+        limit << [0, 8 * 1024 * 1024 + 1]
+    }
+
+    def "bounds both integer and decimal tokens at the scalar limit"() {
+        given:
+        def codec = configured(KlumYamlLimits.builder().withScalarCodePoints(3))
+
+        expect:
+        codec.parse(codec.emit(admitted, 'numeric boundary'), 'read') == admitted
+
+        when:
+        codec.emit(rejected, 'numeric overflow')
+
+        then:
+        def failure = thrown(KlumYamlException)
+        failure.operation == EMIT
+        failure.reason == LIMIT
+        failure.message.startsWith('Numeric token')
+
+        where:
+        admitted              | rejected
+        new BigInteger('999') | new BigInteger('1000')
+        new BigInteger('999') | new BigInteger('9999')
+        new BigDecimal('9.9') | new BigDecimal('9.99')
+    }
+
     def "builder captures output limits and a codec has independent concurrent budgets"() {
         given:
         def builder = KlumYamlLimits.builder().withOutputBytes(12).withNodes(3)
         def codec = configured(builder)
         def tiny = configured(builder.withOutputBytes(1))
-        def executor = Executors.newFixedThreadPool(4)
+        int workers = 4
+        def executor = Executors.newFixedThreadPool(workers)
+        def start = new CyclicBarrier(workers)
 
         when:
-        def tasks = (1..64).collect { index ->
-            { ->
-                def tree = [id: index]
-                codec.parse(codec.emit(tree, 'parallel'), 'parallel') == tree
-            } as Callable<Boolean>
+        def futures = (1..workers).collect { worker ->
+            executor.submit({
+                start.await(10, TimeUnit.SECONDS)
+                16.times { index ->
+                    def tree = [id: worker * 16 + index]
+                    assert codec.parse(codec.emit(tree, 'parallel'), 'parallel') == tree
+                }
+                true
+            } as Callable<Boolean>)
         }
 
         then:
-        executor.invokeAll(tasks).every { it.get() }
+        futures.every { it.get(10, TimeUnit.SECONDS) }
         codec.emit([id: 1], 'captured') == 'id: 1\n'
 
         when:

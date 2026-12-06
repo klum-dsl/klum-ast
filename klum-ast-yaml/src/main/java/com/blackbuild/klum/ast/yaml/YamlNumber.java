@@ -29,6 +29,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.function.BiFunction;
 
+import static com.blackbuild.klum.ast.yaml.KlumYamlException.OUTPUT_LIMIT_MESSAGE;
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.LIMIT;
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.VALUE;
 
@@ -76,6 +77,7 @@ final class YamlNumber {
         checkDigits(minDigits, negative, scale == 0 ? 2 : 1);
         if (minDigits - scale - 1 > scalarLimit) throw failure.apply(LIMIT, "Decimal magnitude exceeds the limit");
 
+        // The lower bound caps conversion work. The exact digit count can differ near the boundary.
         String signedDigits = unscaled.toString();
         String digits = negative ? signedDigits.substring(1) : signedDigits;
         int exponent = digits.length() - scale - 1;
@@ -113,7 +115,7 @@ final class YamlNumber {
 
     private void checkTokenLength(int size) {
         if (size > scalarLimit) throw failure.apply(LIMIT, "Numeric token exceeds the scalar limit");
-        if (size > remainingBytes) throw failure.apply(LIMIT, "Output exceeds the UTF-8 byte limit");
+        if (size > remainingBytes) throw failure.apply(LIMIT, OUTPUT_LIMIT_MESSAGE);
     }
 
     private static int minimumDigits(BigInteger value) {
