@@ -5,7 +5,7 @@ The supported public boundary is generated Factory creation and Builder applicat
 internal. Use `Create.FromStruct` for completed roots, inherited `KlumBuilder.applyStruct` for an active Builder,
 and [`Create.Template.FromStruct`](Templates.md#structured-input-templates) for reusable keyless Template bodies.
 
-Parsing remains caller-owned. No JSON/YAML parser, file or URL loading is added. An optional source name is opaque
+Parsing remains caller-owned. Applications can opt into [bounded YAML parsing](Yaml-Parsing.md) before calling Struct. An optional source name is opaque
 nonempty diagnostic text, never a locator or a model key.
 
 ## Bounded raw data
