@@ -189,18 +189,7 @@ final class YamlParser {
     }
 
     private Tag resolveScalar(ScalarEvent event, Path path) {
-        String value = event.getValue();
-        int points = 0;
-        for (int offset = 0; offset < value.length();) {
-            int codePoint = value.codePointAt(offset);
-            if (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE) {
-                throw failure(SYNTAX, "Invalid Unicode escape", path, event.getStartMark());
-            }
-            if (++points > limits.getScalarCodePoints()) {
-                throw failure(LIMIT, "Scalar size exceeds the code point limit", path, event.getStartMark());
-            }
-            offset += Character.charCount(codePoint);
-        }
+        checkScalar(event, path);
         if (event.getTag().isPresent()) {
             String tag = event.getTag().orElseThrow();
             if (tag.equals(Tag.STR.getValue())) return Tag.STR;
@@ -210,8 +199,24 @@ final class YamlParser {
             if (tag.equals(Tag.NULL.getValue())) return Tag.NULL;
             throw failure(POLICY, "Unsupported YAML scalar tag", path, event.getStartMark());
         }
-        Tag tag = CORE.resolve(value, event.isPlain());
+        Tag tag = CORE.resolve(event.getValue(), event.isPlain());
         return tag.equals(Tag.ENV_TAG) ? Tag.STR : tag;
+    }
+
+    private void checkScalar(ScalarEvent event, Path path) {
+        String value = event.getValue();
+        int points = 0;
+        int offset = 0;
+        while (offset < value.length()) {
+            int codePoint = value.codePointAt(offset);
+            if (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE) {
+                throw failure(SYNTAX, "Invalid Unicode escape", path, event.getStartMark());
+            }
+            if (++points > limits.getScalarCodePoints()) {
+                throw failure(LIMIT, "Scalar size exceeds the code point limit", path, event.getStartMark());
+            }
+            offset += Character.charCount(codePoint);
+        }
     }
 
     private Object readScalar(ScalarEvent event, Path path) {
@@ -325,7 +330,8 @@ final class YamlParser {
     private KlumYamlException failureAt(String text, Reason reason, String message, String pointer, int offset) {
         int line = 1;
         int column = 1;
-        for (int cursor = text.startsWith("\uFEFF") ? 1 : 0; cursor < offset;) {
+        int cursor = text.startsWith("\uFEFF") ? 1 : 0;
+        while (cursor < offset) {
             int codePoint = text.codePointAt(cursor);
             cursor += Character.charCount(codePoint);
             if (codePoint == '\n' || codePoint == '\r' && (cursor == text.length() || text.charAt(cursor) != '\n')) {
@@ -415,13 +421,17 @@ final class YamlParser {
             int startOffset = tagSource.offsetByCodePoints(tagEndOffset, startIndex - tagEndIndex);
             tagEndIndex = token.getEndMark().orElseThrow().getIndex();
             tagEndOffset = tagSource.offsetByCodePoints(startOffset, tagEndIndex - startIndex);
-            for (int offset = startOffset; offset < tagEndOffset; offset++) {
-                if (tagSource.charAt(offset) != '%') continue;
+            int offset = startOffset;
+            while (offset < tagEndOffset) {
+                if (tagSource.charAt(offset) != '%') {
+                    offset++;
+                    continue;
+                }
                 if (offset + 2 >= tagEndOffset
                         || !isAsciiHex(tagSource.charAt(offset + 1)) || !isAsciiHex(tagSource.charAt(offset + 2))) {
                     throw failureAt(tagSource, SYNTAX, "Malformed YAML tag URI escape", null, offset);
                 }
-                offset += 2;
+                offset += 3;
             }
         }
 

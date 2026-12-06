@@ -34,6 +34,8 @@ import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.ENCODING;
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.LIMIT;
 
 final class StrictYaml implements KlumYaml {
+    private static final String INPUT_BYTE_LIMIT_EXCEEDED = "Input exceeds the UTF-8 byte limit";
+
     private final KlumYamlLimits limits;
 
     StrictYaml(KlumYamlLimits limits) {
@@ -45,18 +47,19 @@ final class StrictYaml implements KlumYaml {
         Objects.requireNonNull(text, "text");
         requireSourceName(sourceName);
         if (text.length() > limits.getInputBytes()) {
-            throw failure(sourceName, LIMIT, "Input exceeds the UTF-8 byte limit");
+            throw failure(sourceName, LIMIT, INPUT_BYTE_LIMIT_EXCEEDED);
         }
 
         int bytes = 0;
-        for (int offset = 0; offset < text.length();) {
+        int offset = 0;
+        while (offset < text.length()) {
             int codePoint = text.codePointAt(offset);
             if (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE) {
                 throw failure(sourceName, ENCODING, "Malformed Unicode input");
             }
             bytes += utf8Width(codePoint);
             if (bytes > limits.getInputBytes()) {
-                throw failure(sourceName, LIMIT, "Input exceeds the UTF-8 byte limit");
+                throw failure(sourceName, LIMIT, INPUT_BYTE_LIMIT_EXCEEDED);
             }
             offset += Character.charCount(codePoint);
         }
@@ -68,7 +71,7 @@ final class StrictYaml implements KlumYaml {
         Objects.requireNonNull(utf8, "utf8");
         requireSourceName(sourceName);
         if (utf8.length > limits.getInputBytes()) {
-            throw failure(sourceName, LIMIT, "Input exceeds the UTF-8 byte limit");
+            throw failure(sourceName, LIMIT, INPUT_BYTE_LIMIT_EXCEEDED);
         }
         try {
             String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(utf8)).toString();
