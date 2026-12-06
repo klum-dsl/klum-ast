@@ -72,9 +72,9 @@ final class YamlParser {
     }
 
     Object parse(String text) {
-        if (text.indexOf('%') < 0) return readDocument(text);
-
-        // Engine 3.2 uses one mutable UTF-8 decoder for URI escapes across scanner instances.
+        // Engine 3.2 shares one mutable URI decoder. Tag properties and %TAG handles
+        // both require a literal '!' before the scanner can reach a percent escape.
+        if (text.indexOf('%') < 0 || text.indexOf('!') < 0) return readDocument(text);
         synchronized (URI_DECODER_LOCK) {
             return readDocument(text);
         }
@@ -390,6 +390,7 @@ final class YamlParser {
 
         @Override
         public Token next() {
+            // Engine 3.2 consumes an already queued token here. checkToken and peekToken can scan.
             return admitToken(delegate.next());
         }
 

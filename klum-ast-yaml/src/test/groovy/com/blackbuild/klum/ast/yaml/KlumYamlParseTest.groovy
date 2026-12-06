@@ -84,6 +84,8 @@ class KlumYamlParseTest extends Specification {
         '!!seq [1, 2]'                            | [1G, 2G]
         '|-\n  a\n  b'                           | 'a\nb'
         '"😀"'                                    | '😀'
+        'sales: 50%'                             | [sales: '50%']
+        '"sales at 50%!"'                         | 'sales at 50%!'
         '"x\uFEFFy"'                              | 'x\uFEFFy'
         "'x\uFEFFy'"                              | 'x\uFEFFy'
     }
@@ -158,6 +160,30 @@ class KlumYamlParseTest extends Specification {
         "a: '😀' # \uFEFF"                 | SYNTAX | 1    | 10
         '|-\n  x\uFEFFy'                   | SYNTAX | 2    | 4
         "['x\uFEFF', !neutralToken x]"     | POLICY | 1    | 8
+    }
+
+    def "sanitizes malformed tag URI diagnostics with source coordinates"() {
+        when:
+        yaml.parse(text, 'uri fixture')
+
+        then:
+        def ex = thrown(KlumYamlException)
+        ex.reason == reason
+        ex.line.asInt == 1
+        ex.column.asInt == column
+        !ex.toString().contains('neutralToken')
+        !ex.toString().contains('expected URI')
+        ex.cause == null
+        !ex.suppressed
+
+        where:
+        text                                                        | reason | column
+        'a: !<tag:example.org,2026:neutralToken%C3%28> x'             | SYNTAX | 39
+        'a: !<tag:example.org,2026:neutralToken%A> x'                 | SYNTAX | 40
+        'a: !<tag:example.org,2026:neutralToken%G7> x'                | SYNTAX | 40
+        'a: !<tag:example.org,2026:neutralToken%'                     | SYNTAX | 40
+        '!neutralToken%A'                                           | POLICY | 1
+        '%TAG !e! tag:example.org,2026:neutralToken%C3%28\n---\nx'   | SYNTAX | 43
     }
 
     def "reports raw reader rejection coordinates through #interpretation input"() {

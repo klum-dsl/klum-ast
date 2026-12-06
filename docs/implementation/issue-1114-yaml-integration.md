@@ -18,22 +18,46 @@ JDK and KlumAST YAML types. Package-private adapter classes keep parser machiner
 The BOM aligns the optional artifact when selected by the application.
 
 The adapter consumes the scanner and parser event stream once. A scanner delegate rejects directive tokens before
-parser interpretation. Malformed directives fail as syntax, with available source coordinates. Tree admission checks
+parser interpretation. Scanner-reported malformed directives fail as syntax, with available coordinates. Tree admission checks
 the entire stream, rejects a second document and distinguishes no document from an explicit empty one. Exception
 messages carry fixed descriptions and escaped caller labels. Structured accessors carry coordinates and reached
 pointers. Source-bearing Engine diagnostics are discarded at the boundary. Engine 3.2 reports rejected raw characters
 by absolute code-point index in the decoded source. Convert that index to a line and column when it identifies the
 same rejected character. Keep coordinates absent for an out-of-range or mismatched index. The public input methods
 validate Unicode before scanning, so Engine's trailing-surrogate reader error is unreachable through these methods.
-Engine 3.2 shares a mutable decoder for percent escapes in tag URIs. The adapter serializes calls whose source contains
-a percent sign to keep that decoder safe across codec instances. Ordinary input uses independent scanner instances
-without that lock.
+### Engine 3.2 URI escapes
+
+`ScannerImpl.scanUriEscapes` calls `UriEncoder.decode(ByteBuffer)`, which reuses one static mutable UTF-8 decoder.
+Direct Engine parsing of a valid escaped Core tag reproduced decoder state errors across eight concurrent callers.
+The decoder API requires separate instances or caller synchronization. [Engine 3.2 source archive](https://repo.maven.apache.org/maven2/org/snakeyaml/snakeyaml-engine/3.2/snakeyaml-engine-3.2-sources.jar) · [JDK 17 decoder contract](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/charset/CharsetDecoder.html)
+
+The adapter holds one lock for a complete parse when the source contains both `!` and `%`. Every Engine 3.2 path to
+URI decoding passes through a tag property or the literal `!` of a `%TAG` handle. A source containing just one of these
+characters can bypass the lock. Sources with both characters in ordinary data can still serialize. The lock coordinates
+calls through the same loaded KlumYaml implementation. Independent Engine clients sharing its decoder can still race
+with those calls.
+
+Both `ScannerImpl.checkToken` overloads and `peekToken` can fetch new tokens. `hasNext` delegates to `checkToken`
+and `next` consumes a queued token. A prototype locking only the fetch-capable calls let exact number construction
+run concurrently. In a Java 17 control with four threads and twelve parses per batch, the prototype cut the median
+from 275–277 ms to 77–78 ms for percent data paired with four 90,000-digit integers. For a mapping with 2,500 ordinary
+percent-bearing values, its median rose from 22–23 ms to 72–73 ms. Keep the coarser lock for candidate documents and
+use the two-character filter to bypass it on those ordinary inputs. The resulting medians were about 12 ms for the
+mapping and 76 ms for the numeric workload. These are local comparison measurements.
+
+Malformed UTF-8, invalid hex and incomplete verbatim tag URI escapes produce marked scanner failures. The adapter
+retains the available coordinates and uses a fixed syntax message. Engine can decode a one-digit final escape in a
+shorthand tag at EOF. The resulting tag fails the Core allowlist with a policy diagnostic at its start. The adapter
+leaves tokenization with Engine and exposes neither its raw message nor its cause.
 
 Node admission before insertion also bounds cumulative entries by nodes minus one. Scalar admission bounds lexical
 numeric length, decimal precision and the largest possible integer bit length. Decimal exponent, scale and adjusted
 magnitude can exceed the lexical size and are checked before exact conversion. Large significands use balanced
 conversion over small JDK integer chunks to bound the combined workload at the supported input envelope. Values
-stay exact with the same decimal scale.
+stay exact with the same decimal scale. Java 17 qualification at the default scalar ceiling parsed fifteen near-limit
+integers in about 0.6 seconds and fifteen near-limit decimals in about 0.5 seconds using balanced conversion. The
+initial direct JDK conversion took about 18 seconds for each workload. At the maximum supported scalar size the
+balanced workloads took about 1.1 and 1.2 seconds, respectively. These measurements justify the conversion strategy.
 
 The sections below retain the original design context and subsequent-slice acceptance criteria. The parser contract
 above and its user guide describe the implemented API and limits. Descriptor emission is the first intended ScHelm
