@@ -1,0 +1,357 @@
+/*
+ * The MIT License (MIT)
+ *
+ * Copyright (c) 2015-2026 Stephan Pauxberger
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+package com.blackbuild.klum.ast.yaml;
+
+import com.blackbuild.klum.ast.yaml.KlumYamlException.Reason;
+import org.snakeyaml.engine.v2.api.LoadSettings;
+import org.snakeyaml.engine.v2.events.CollectionStartEvent;
+import org.snakeyaml.engine.v2.events.Event;
+import org.snakeyaml.engine.v2.events.MappingStartEvent;
+import org.snakeyaml.engine.v2.events.NodeEvent;
+import org.snakeyaml.engine.v2.events.ScalarEvent;
+import org.snakeyaml.engine.v2.events.SequenceStartEvent;
+import org.snakeyaml.engine.v2.exceptions.Mark;
+import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException;
+import org.snakeyaml.engine.v2.exceptions.ReaderException;
+import org.snakeyaml.engine.v2.nodes.Tag;
+import org.snakeyaml.engine.v2.parser.ParserImpl;
+import org.snakeyaml.engine.v2.resolver.CoreScalarResolver;
+import org.snakeyaml.engine.v2.scanner.Scanner;
+import org.snakeyaml.engine.v2.scanner.ScannerImpl;
+import org.snakeyaml.engine.v2.scanner.StreamReader;
+import org.snakeyaml.engine.v2.tokens.Token;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Optional;
+
+import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.LIMIT;
+import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.POLICY;
+import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.SYNTAX;
+import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.VALUE;
+
+final class YamlParser {
+    private static final CoreScalarResolver CORE = new CoreScalarResolver(false);
+    private static final Path ROOT = new Path(null, "");
+
+    private final KlumYamlLimits limits;
+    private final String sourceName;
+    private ParserImpl parser;
+    private int nodes;
+
+    YamlParser(KlumYamlLimits limits, String sourceName) {
+        this.limits = limits;
+        this.sourceName = sourceName;
+    }
+
+    Object parse(String text) {
+        var settings = LoadSettings.builder().setCodePointLimit(limits.getInputBytes()).build();
+        var reader = new StreamReader(settings, text);
+        try {
+            parser = new ParserImpl(settings, new DirectiveRejectingScanner(settings, reader));
+            expect(Event.ID.StreamStart);
+            Event start = parser.next();
+            if (start.getEventId() == Event.ID.StreamEnd) {
+                throw failure(POLICY, "Expected one YAML document", null, start.getStartMark());
+            }
+            if (start.getEventId() != Event.ID.DocumentStart) throw new IllegalStateException("Expected document start");
+            Object tree = read(parser.next(), ROOT, 1);
+            expect(Event.ID.DocumentEnd);
+            Event end = parser.next();
+            if (end.getEventId() == Event.ID.DocumentStart) {
+                throw failure(POLICY, "Multiple YAML documents", null, end.getStartMark());
+            }
+            if (end.getEventId() != Event.ID.StreamEnd) throw new IllegalStateException("Expected stream end");
+            return tree;
+        } catch (MarkedYamlEngineException ex) {
+            throw failure(SYNTAX, "Malformed YAML", null, ex.getProblemMark().or(ex::getContextMark));
+        } catch (ReaderException ex) {
+            throw failure(SYNTAX, "Invalid character in YAML input", null, Optional.empty());
+        }
+    }
+
+    private void expect(Event.ID id) {
+        if (parser.next().getEventId() != id) throw new IllegalStateException("Expected " + id);
+    }
+
+    private Object read(Event event, Path path, int depth) {
+        admitNode(event, path, depth);
+        checkIdentity(event, path);
+        if (event instanceof ScalarEvent scalar) return readScalar(scalar, path);
+        if (event instanceof MappingStartEvent mapping) return readMapping(mapping, path, depth);
+        if (event instanceof SequenceStartEvent sequence) return readSequence(sequence, path, depth);
+        throw new IllegalStateException("Expected a YAML node");
+    }
+
+    private void admitNode(Event event, Path path, int depth) {
+        if (depth > limits.getDepth()) throw failure(LIMIT, "Node depth exceeds the limit", path, event.getStartMark());
+        if (++nodes > limits.getNodes()) throw failure(LIMIT, "Node count exceeds the limit", path, event.getStartMark());
+    }
+
+    private void checkIdentity(Event event, Path path) {
+        if (event.getEventId() == Event.ID.Alias) {
+            throw failure(POLICY, "YAML aliases are unsupported", path, event.getStartMark());
+        }
+        if (event instanceof NodeEvent node && node.getAnchor().isPresent()) {
+            throw failure(POLICY, "YAML anchors are unsupported", path, event.getStartMark());
+        }
+    }
+
+    private LinkedHashMap<String, Object> readMapping(MappingStartEvent event, Path path, int depth) {
+        checkTag(event, Tag.MAP, path);
+        var result = new LinkedHashMap<String, Object>();
+        while (!parser.checkEvent(Event.ID.MappingEnd)) {
+            Event keyEvent = parser.next();
+            admitNode(keyEvent, path, depth + 1);
+            checkIdentity(keyEvent, path);
+            if (!(keyEvent instanceof ScalarEvent scalar) || !resolveScalar(scalar, path).equals(Tag.STR)) {
+                throw failure(POLICY, "Mapping keys must be strings", path, keyEvent.getStartMark());
+            }
+            String key = scalar.getValue();
+            Path member = new Path(path, key);
+            if (result.containsKey(key)) {
+                throw failure(POLICY, "Duplicate mapping key", member, keyEvent.getStartMark());
+            }
+            // Every entry consumes at least one node before insertion, so total entries are bounded by nodes minus one.
+            result.put(key, read(parser.next(), member, depth + 1));
+        }
+        expect(Event.ID.MappingEnd);
+        return result;
+    }
+
+    private ArrayList<Object> readSequence(SequenceStartEvent event, Path path, int depth) {
+        checkTag(event, Tag.SEQ, path);
+        var result = new ArrayList<>();
+        while (!parser.checkEvent(Event.ID.SequenceEnd)) {
+            result.add(read(parser.next(), new Path(path, Integer.toString(result.size())), depth + 1));
+        }
+        expect(Event.ID.SequenceEnd);
+        return result;
+    }
+
+    private void checkTag(CollectionStartEvent event, Tag expected, Path path) {
+        if (!event.getTag().orElse(expected.getValue()).equals(expected.getValue())) {
+            throw failure(POLICY, "Unsupported YAML collection tag", path, event.getStartMark());
+        }
+    }
+
+    private Tag resolveScalar(ScalarEvent event, Path path) {
+        String value = event.getValue();
+        int points = 0;
+        for (int offset = 0; offset < value.length();) {
+            int codePoint = value.codePointAt(offset);
+            if (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE) {
+                throw failure(SYNTAX, "Invalid Unicode escape", path, event.getStartMark());
+            }
+            if (++points > limits.getScalarCodePoints()) {
+                throw failure(LIMIT, "Scalar size exceeds the code point limit", path, event.getStartMark());
+            }
+            offset += Character.charCount(codePoint);
+        }
+        if (event.getTag().isPresent()) {
+            String tag = event.getTag().orElseThrow();
+            if (tag.equals(Tag.STR.getValue())) return Tag.STR;
+            if (tag.equals(Tag.BOOL.getValue())) return Tag.BOOL;
+            if (tag.equals(Tag.INT.getValue())) return Tag.INT;
+            if (tag.equals(Tag.FLOAT.getValue())) return Tag.FLOAT;
+            if (tag.equals(Tag.NULL.getValue())) return Tag.NULL;
+            throw failure(POLICY, "Unsupported YAML scalar tag", path, event.getStartMark());
+        }
+        Tag tag = CORE.resolve(value, event.isPlain());
+        return tag.equals(Tag.ENV_TAG) ? Tag.STR : tag;
+    }
+
+    private Object readScalar(ScalarEvent event, Path path) {
+        Tag tag = resolveScalar(event, path);
+        String value = event.getValue();
+        if (tag.equals(Tag.STR)) return value;
+        if (tag.equals(Tag.NULL) && (value.isEmpty()
+                || !value.equals(" ") && CoreScalarResolver.NULL.matcher(value).matches())) return null;
+        if (tag.equals(Tag.BOOL) && CoreScalarResolver.BOOL.matcher(value).matches()) return value.equalsIgnoreCase("true");
+        if (tag.equals(Tag.INT) && CoreScalarResolver.INT.matcher(value).matches()) return integer(value, path, event);
+        if (tag.equals(Tag.FLOAT) && CoreScalarResolver.FLOAT.matcher(value).matches()) return decimal(value, path, event);
+        throw failure(VALUE, "Invalid scalar for its YAML tag", path, event.getStartMark());
+    }
+
+    private BigInteger integer(String token, Path path, Event event) {
+        // The scalar size check bounds both the token length and the worst-case integer bit length.
+        int radix = 10;
+        int offset = 0;
+        if (token.startsWith("0x")) {
+            radix = 16;
+            offset = 2;
+        } else if (token.startsWith("0o")) {
+            radix = 8;
+            offset = 2;
+        } else if (token.charAt(0) == '+' || token.charAt(0) == '-') {
+            offset = 1;
+        }
+        BigInteger number = ExactInteger.parse(token.substring(offset), radix);
+        if (number.bitLength() > 4L * limits.getScalarCodePoints()) {
+            throw failure(LIMIT, "Integer magnitude exceeds the limit", path, event.getStartMark());
+        }
+        return token.charAt(0) == '-' ? number.negate() : number;
+    }
+
+    private BigDecimal decimal(String token, Path path, Event event) {
+        int start = token.charAt(0) == '+' || token.charAt(0) == '-' ? 1 : 0;
+        if (token.charAt(start) == '.' && !isDigit(token.charAt(start + 1))) {
+            throw failure(VALUE, "Nonfinite decimal", path, event.getStartMark());
+        }
+        int limit = limits.getScalarCodePoints();
+        int significantDigits = 0;
+        int fractionDigits = 0;
+        boolean fraction = false;
+        int offset = start;
+        while (offset < token.length()) {
+            char current = token.charAt(offset);
+            if (current == '.') {
+                fraction = true;
+            } else if (isDigit(current)) {
+                if (fraction) fractionDigits++;
+                if (current != '0' || significantDigits != 0) significantDigits++;
+            } else {
+                break;
+            }
+            offset++;
+        }
+        // The decoded token caps precision. Scale and magnitude can still exceed it via a compact exponent.
+        int scale = fractionDigits - exponent(token, offset, limit, path, event);
+        if (Math.abs(scale) > limit) {
+            throw failure(LIMIT, "Decimal scale exceeds the limit", path, event.getStartMark());
+        }
+        if (significantDigits != 0 && Math.abs(significantDigits - scale - 1) > limit) {
+            throw failure(LIMIT, "Decimal magnitude exceeds the limit", path, event.getStartMark());
+        }
+        if (significantDigits <= ExactInteger.CHUNK_DIGITS) return new BigDecimal(token);
+        String digits = token.substring(start, offset).replace(".", "");
+        BigInteger unscaled = ExactInteger.parse(digits, 10);
+        return new BigDecimal(token.charAt(0) == '-' ? unscaled.negate() : unscaled, scale);
+    }
+
+    private int exponent(String token, int offset, int limit, Path path, Event event) {
+        if (offset == token.length()) return 0;
+        char first = token.charAt(++offset);
+        boolean negative = first == '-';
+        if (negative || first == '+') offset++;
+        int absolute = 0;
+        for (; offset < token.length(); offset++) {
+            absolute = absolute * 10 + token.charAt(offset) - '0';
+            if (absolute > limit) {
+                throw failure(LIMIT, "Decimal exponent exceeds the limit", path, event.getStartMark());
+            }
+        }
+        return negative ? -absolute : absolute;
+    }
+
+    private static boolean isDigit(char character) {
+        return character >= '0' && character <= '9';
+    }
+
+    private KlumYamlException failure(Reason reason, String message, Path path, Optional<Mark> mark) {
+        return new KlumYamlException(sourceName, reason, message, path == null ? null : path.pointer(),
+                mark.map(position -> position.getLine() + 1).orElse(0),
+                mark.map(position -> position.getColumn() + 1).orElse(0));
+    }
+
+    private record Path(Path parent, String segment) {
+        String pointer() {
+            StringBuilder result = new StringBuilder();
+            appendTo(result);
+            return result.toString();
+        }
+
+        private void appendTo(StringBuilder result) {
+            if (parent == null) return;
+            parent.appendTo(result);
+            result.append('/').append(segment.replace("~", "~0").replace("/", "~1"));
+        }
+    }
+
+    private final class DirectiveRejectingScanner implements Scanner {
+        private final StreamReader reader;
+        private final Scanner delegate;
+
+        DirectiveRejectingScanner(LoadSettings settings, StreamReader reader) {
+            this.reader = reader;
+            this.delegate = new ScannerImpl(settings, reader);
+        }
+
+        @Override
+        public boolean checkToken(Token.ID... choices) {
+            try {
+                return delegate.checkToken(choices);
+            } catch (NumberFormatException ex) {
+                throw malformedNumber();
+            }
+        }
+
+        @Override
+        public boolean checkToken(Token.ID choice) {
+            try {
+                return delegate.checkToken(choice);
+            } catch (NumberFormatException ex) {
+                throw malformedNumber();
+            }
+        }
+
+        @Override
+        public Token peekToken() {
+            try {
+                return rejectDirective(delegate.peekToken());
+            } catch (NumberFormatException ex) {
+                throw malformedNumber();
+            }
+        }
+
+        @Override
+        public Token next() {
+            return rejectDirective(delegate.next());
+        }
+
+        @Override
+        public boolean hasNext() {
+            return checkToken();
+        }
+
+        @Override
+        public void resetDocumentIndex() {
+            delegate.resetDocumentIndex();
+        }
+
+        private KlumYamlException malformedNumber() {
+            // Engine 3.2 can throw this directly on an overflowing escape or directive number.
+            return failure(SYNTAX, "Malformed YAML numeric token", null, reader.getMark());
+        }
+
+        private Token rejectDirective(Token token) {
+            if (token.getTokenId() == Token.ID.Directive) {
+                throw failure(POLICY, "YAML directives are unsupported", null, token.getStartMark());
+            }
+            return token;
+        }
+    }
+}

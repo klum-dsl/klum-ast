@@ -100,6 +100,10 @@ extension below now selects the public interface form without adopting a parser 
 ### Selected public YAML interface — #1114
 
 Date: 2026-11-27. Status: **Accepted interface direction; not implemented.**
+The implementation proceeds as a stack. Slice A supplies the parsing overloads and configuration. The emission
+examples below describe the cumulative contract. See the [slice plan](../implementation/issue-1114-yaml-integration.md)
+and [parser user guide](../user/Yaml-Parsing.md).
+
 Authority: the maintainer selected the public-interface option following the bounded local YAML/tree qualification and
 interface discussion. [The plan](../implementation/issue-1114-yaml-integration.md) records the supporting proposals,
 acceptance slices and remaining qualification; [the evidence record](../implementation/evidence/issue-1114-yaml-qualification.md)
