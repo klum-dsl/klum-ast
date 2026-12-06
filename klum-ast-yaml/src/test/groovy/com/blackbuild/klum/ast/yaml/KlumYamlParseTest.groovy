@@ -168,8 +168,8 @@ class KlumYamlParseTest extends Specification {
 
         then:
         def ex = thrown(KlumYamlException)
-        ex.reason == reason
-        ex.line.asInt == 1
+        ex.reason == SYNTAX
+        ex.line.asInt == line
         ex.column.asInt == column
         !ex.toString().contains('neutralToken')
         !ex.toString().contains('expected URI')
@@ -177,13 +177,17 @@ class KlumYamlParseTest extends Specification {
         !ex.suppressed
 
         where:
-        text                                                        | reason | column
-        'a: !<tag:example.org,2026:neutralToken%C3%28> x'             | SYNTAX | 39
-        'a: !<tag:example.org,2026:neutralToken%A> x'                 | SYNTAX | 40
-        'a: !<tag:example.org,2026:neutralToken%G7> x'                | SYNTAX | 40
-        'a: !<tag:example.org,2026:neutralToken%'                     | SYNTAX | 40
-        '!neutralToken%A'                                           | POLICY | 1
-        '%TAG !e! tag:example.org,2026:neutralToken%C3%28\n---\nx'   | SYNTAX | 43
+        text                                                         | line | column
+        'a: !<tag:example.org,2026:neutralToken%C3%28> x'              | 1    | 39
+        'a: !<tag:example.org,2026:neutralToken%A> x'                  | 1    | 40
+        'a: !<tag:example.org,2026:neutralToken%G7> x'                 | 1    | 40
+        'a: !<tag:example.org,2026:neutralToken%'                      | 1    | 40
+        '!neutralToken%A'                                            | 1    | 14
+        '!neutralToken%+1 x'                                         | 1    | 14
+        '!<tag:yaml.org,2002:%７３tr> neutralToken'                   | 1    | 21
+        '!!%٧٣tr neutralToken'                                       | 1    | 3
+        "a: ['😀', !!%73tr x]\nb: !!%٧٣tr neutralToken"              | 2    | 6
+        '%TAG !e! tag:example.org,2026:neutralToken%C3%28\n---\nx'   | 1    | 43
     }
 
     def "reports raw reader rejection coordinates through #interpretation input"() {

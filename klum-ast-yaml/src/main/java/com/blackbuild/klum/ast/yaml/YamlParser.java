@@ -74,19 +74,19 @@ final class YamlParser {
     Object parse(String text) {
         // Engine 3.2 shares one mutable URI decoder. Tag properties and %TAG handles
         // both require a literal '!' before the scanner can reach a percent escape.
-        if (text.indexOf('%') < 0 || text.indexOf('!') < 0) return readDocument(text);
+        if (text.indexOf('%') < 0 || text.indexOf('!') < 0) return readDocument(text, false);
         synchronized (URI_DECODER_LOCK) {
-            return readDocument(text);
+            return readDocument(text, true);
         }
     }
 
-    private Object readDocument(String text) {
+    private Object readDocument(String text, boolean checkTagEscapes) {
         var settings = LoadSettings.builder().setCodePointLimit(limits.getInputBytes()).build();
         var reader = new StreamReader(settings, text);
         int interiorBom = text.indexOf('\uFEFF', 1);
         bomCheck = interiorBom >= 0 ? new BomCheck(text, interiorBom) : null;
         try {
-            parser = new ParserImpl(settings, new CheckedScanner(settings, reader));
+            parser = new ParserImpl(settings, new CheckedScanner(settings, reader, checkTagEscapes ? text : null));
             expect(Event.ID.StreamStart);
             Event start = parser.next();
             if (start.getEventId() == Event.ID.StreamEnd) {
@@ -355,10 +355,14 @@ final class YamlParser {
     private final class CheckedScanner implements Scanner {
         private final StreamReader reader;
         private final Scanner delegate;
+        private final String tagSource;
+        private int tagEndIndex;
+        private int tagEndOffset;
 
-        CheckedScanner(LoadSettings settings, StreamReader reader) {
+        CheckedScanner(LoadSettings settings, StreamReader reader, String tagSource) {
             this.reader = reader;
             this.delegate = new ScannerImpl(settings, reader);
+            this.tagSource = tagSource;
         }
 
         @Override
@@ -391,7 +395,9 @@ final class YamlParser {
         @Override
         public Token next() {
             // Engine 3.2 consumes an already queued token here. checkToken and peekToken can scan.
-            return admitToken(delegate.next());
+            Token token = admitToken(delegate.next());
+            if (tagSource != null && token.getTokenId() == Token.ID.Tag) validateTagEscapes(token);
+            return token;
         }
 
         @Override
@@ -402,6 +408,25 @@ final class YamlParser {
         @Override
         public void resetDocumentIndex() {
             delegate.resetDocumentIndex();
+        }
+
+        private void validateTagEscapes(Token token) {
+            int startIndex = token.getStartMark().orElseThrow().getIndex();
+            int startOffset = tagSource.offsetByCodePoints(tagEndOffset, startIndex - tagEndIndex);
+            tagEndIndex = token.getEndMark().orElseThrow().getIndex();
+            tagEndOffset = tagSource.offsetByCodePoints(startOffset, tagEndIndex - startIndex);
+            for (int offset = startOffset; offset < tagEndOffset; offset++) {
+                if (tagSource.charAt(offset) != '%') continue;
+                if (offset + 2 >= tagEndOffset
+                        || !isAsciiHex(tagSource.charAt(offset + 1)) || !isAsciiHex(tagSource.charAt(offset + 2))) {
+                    throw failureAt(tagSource, SYNTAX, "Malformed YAML tag URI escape", null, offset);
+                }
+                offset += 2;
+            }
+        }
+
+        private boolean isAsciiHex(char character) {
+            return isDigit(character) || character >= 'A' && character <= 'F' || character >= 'a' && character <= 'f';
         }
 
         private KlumYamlException malformedNumber() {

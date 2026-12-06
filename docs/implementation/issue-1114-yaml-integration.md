@@ -45,10 +45,15 @@ percent-bearing values, its median rose from 22–23 ms to 72–73 ms. Keep the 
 use the two-character filter to bypass it on those ordinary inputs. The resulting medians were about 12 ms for the
 mapping and 76 ms for the numeric workload. These are local comparison measurements.
 
-Malformed UTF-8, invalid hex and incomplete verbatim tag URI escapes produce marked scanner failures. The adapter
-retains the available coordinates and uses a fixed syntax message. Engine can decode a one-digit final escape in a
-shorthand tag at EOF. The resulting tag fails the Core allowlist with a policy diagnostic at its start. The adapter
-leaves tokenization with Engine and exposes neither its raw message nor its cause.
+Malformed UTF-8, invalid hex and incomplete verbatim tag URI escapes can produce marked scanner failures. The
+adapter retains the available coordinates and uses a fixed syntax message. Engine 3.2 also accepts some malformed
+spellings because it parses each escape with `Integer.parseInt`. That accepts non-ASCII digits, a sign, and one
+digit at EOF. The adapter checks the raw span of each consumed tag token for two ASCII hexadecimal digits per
+escape before handing it to the parser, advancing a code-point cursor between tokens. Engine still performs URI
+decoding. Scanner errors and these spelling errors carry a sanitized syntax reason and position. Directives
+remain subject to the existing directive rejection. [YAML 1.2.2 URI character syntax](https://yaml.org/spec/1.2.2/#56-miscellaneous-characters)
+
+### Numeric resource controls
 
 Node admission before insertion also bounds cumulative entries by nodes minus one. Scalar admission bounds lexical
 numeric length, decimal precision and the largest possible integer bit length. Decimal exponent, scale and adjusted
