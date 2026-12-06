@@ -21,7 +21,8 @@ resolved-property, Builder, identity, and customization groundwork.
 
 For data authored against the Schema's admitted Builder language, [Struct input](Structured-Input.md#relate-groovy-and-yaml)
 offers generated Factory/Builder entry points taking caller-parsed Maps. It does not invoke this managed importer or
-inherit its codecs, reference binding, mapper coercion or export behavior. YAML parsing remains caller-owned in either
+inherit its codecs, reference binding, mapper coercion or export behavior. Applications can choose the separate
+[bounded YAML parser](Yaml-Parsing.md) to decode a tree for Structured Input. YAML parsing remains caller-owned in either
 workflow; sharing a literal property spelling does not make the two input contracts interchangeable.
 
 ## Responsibilities by Role

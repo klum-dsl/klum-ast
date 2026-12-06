@@ -1,0 +1,20 @@
+plugins {
+    id "klum-ast.multigroovy-conventions"
+    id "klum-ast.jacoco-conventions"
+}
+
+ext.includeDslTestFixtures = false
+
+description = "Bounded YAML parsing for KlumAST"
+
+dependencies {
+    implementation libs.snakeyaml.engine
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from(components.java)
+        }
+    }
+}

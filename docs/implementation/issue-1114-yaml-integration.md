@@ -3,8 +3,70 @@
 Date: 2026-11-27. Category B extension of [ADR 0034](../adr/0034-bounded-structured-authoring.md).
 Related: [#1114](https://github.com/klum-dsl/klum-ast/issues/1114).
 
-Status: **Public interface/factory, optional module and captured overridable limits selected; supporting contract proposed;
-production adoption and implementation unassigned.** This document is a plan, not a delivered client guide.
+Status: **Slice A implements the bounded parser. Slices B and C cover ordered emission and composed consumers.**
+
+## Slice A contract
+
+The reviewed artifact is `com.blackbuild.klum.ast:klum-ast-yaml` and the Java 17 module is
+`com.blackbuild.klum.ast.yaml`. The built-in factory exposes the two parsing overloads and the four parsing limits
+documented in [Optional YAML parsing](../user/Yaml-Parsing.md). Slice B introduces the emission operation and its
+output limit. The stack lands as one bidirectional feature under the implementation stack policy.
+
+The module uses `org.snakeyaml:snakeyaml-engine:3.2` (Apache License 2.0) as an external runtime dependency.
+Gradle `implementation` maps to Maven runtime scope and a plain JPMS `requires` edge. The exported API names only
+JDK and KlumAST YAML types. Package-private adapter classes keep parser machinery inaccessible to consumers.
+The BOM aligns the optional artifact when selected by the application.
+
+The adapter consumes the scanner and parser event stream once. A scanner delegate rejects directive tokens before
+parser interpretation. Scanner-reported malformed directives fail as syntax, with available coordinates. Tree admission checks
+the entire stream, rejects a second document and distinguishes no document from an explicit empty one. Exception
+messages carry fixed descriptions and escaped caller labels. Structured accessors carry coordinates and reached
+pointers. Source-bearing Engine diagnostics are discarded at the boundary. Engine 3.2 reports rejected raw characters
+by absolute code-point index in the decoded source. Convert that index to a line and column when it identifies the
+same rejected character. Keep coordinates absent for an out-of-range or mismatched index. The public input methods
+validate Unicode before scanning, so Engine's trailing-surrogate reader error is unreachable through these methods.
+### Engine 3.2 URI escapes
+
+`ScannerImpl.scanUriEscapes` calls `UriEncoder.decode(ByteBuffer)`, which reuses one static mutable UTF-8 decoder.
+Direct Engine parsing of a valid escaped Core tag reproduced decoder state errors across eight concurrent callers.
+The decoder API requires separate instances or caller synchronization. [Engine 3.2 source archive](https://repo.maven.apache.org/maven2/org/snakeyaml/snakeyaml-engine/3.2/snakeyaml-engine-3.2-sources.jar) · [JDK 17 decoder contract](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/charset/CharsetDecoder.html)
+
+The adapter holds one lock for a complete parse when the source contains both `!` and `%`. Every Engine 3.2 path to
+URI decoding passes through a tag property or the literal `!` of a `%TAG` handle. A source containing just one of these
+characters can bypass the lock. Sources with both characters in ordinary data can still serialize. The lock coordinates
+calls through the same loaded KlumYaml implementation. Independent Engine clients sharing its decoder can still race
+with those calls.
+
+Both `ScannerImpl.checkToken` overloads and `peekToken` can fetch new tokens. `hasNext` delegates to `checkToken`
+and `next` consumes a queued token. A prototype locking only the fetch-capable calls let exact number construction
+run concurrently. In a Java 17 control with four threads and twelve parses per batch, the prototype cut the median
+from 275–277 ms to 77–78 ms for percent data paired with four 90,000-digit integers. For a mapping with 2,500 ordinary
+percent-bearing values, its median rose from 22–23 ms to 72–73 ms. Keep the coarser lock for candidate documents and
+use the two-character filter to bypass it on those ordinary inputs. The resulting medians were about 12 ms for the
+mapping and 76 ms for the numeric workload. These are local comparison measurements.
+
+Malformed UTF-8, invalid hex and incomplete verbatim tag URI escapes can produce marked scanner failures. The
+adapter retains the available coordinates and uses a fixed syntax message. Engine 3.2 also accepts some malformed
+spellings because it parses each escape with `Integer.parseInt`. That accepts non-ASCII digits, a sign, and one
+digit at EOF. The adapter checks the raw span of each consumed tag token for two ASCII hexadecimal digits per
+escape before handing it to the parser, advancing a code-point cursor between tokens. Engine still performs URI
+decoding. Scanner errors and these spelling errors carry a sanitized syntax reason and position. Directives
+remain subject to the existing directive rejection. [YAML 1.2.2 URI character syntax](https://yaml.org/spec/1.2.2/#56-miscellaneous-characters)
+
+### Numeric resource controls
+
+Node admission before insertion also bounds cumulative entries by nodes minus one. Scalar admission bounds lexical
+numeric length, decimal precision and the largest possible integer bit length. Decimal exponent, scale and adjusted
+magnitude can exceed the lexical size and are checked before exact conversion. Large significands use balanced
+conversion over small JDK integer chunks to bound the combined workload at the supported input envelope. Values
+stay exact with the same decimal scale. Java 17 qualification at the default scalar ceiling parsed fifteen near-limit
+integers in about 0.6 seconds and fifteen near-limit decimals in about 0.5 seconds using balanced conversion. The
+initial direct JDK conversion took about 18 seconds for each workload. At the maximum supported scalar size the
+balanced workloads took about 1.1 and 1.2 seconds, respectively. These measurements justify the conversion strategy.
+
+The sections below retain the original design context and subsequent-slice acceptance criteria. The parser contract
+above and its user guide describe the implemented API and limits. Descriptor emission is the first intended ScHelm
+consumer. Standalone resource emission has a separate consumer qualification.
 
 ## Authority and current behavior
 
@@ -42,9 +104,8 @@ runtime scope and non-transitive JPMS `requires`. Its types must remain absent f
 the actual Gradle metadata, POM and named-module consumers; a local Java 17 dependency-edge control supports this shape
 but is not published-build proof. Do not shade, add a parser-wide BOM constraint, or create a Maven/plugin framework.
 
-No parser release is selected. After separate adoption authority, keep one exact version in the existing settings catalog
-and record the actually resolved coordinates/hash, Java baseline, transitives, license and exports. The inspected Engine
-2.10 POM has no runtime transitives; that is evidence about that release, not a future dependency guarantee.
+Engine 3.2 is pinned in the settings catalog. Its published POM declares test dependencies only. The optional module
+uses the exported scanner, parser, resolver and event APIs. Its eventual emitter can use the exported emitter APIs.
 
 ## Selected factory shape and proposed instance surface
 
@@ -161,8 +222,8 @@ String, unknown is Optional.empty. A duplicate points to the second member; an i
 Only available supplied-text marks become 1-based Unicode-code-point line/column. Predecode/emission errors have no text
 location. Do not invent a syntax leaf or a later Struct location from a plain tree.
 
-Preserve original library causes without exposing them in method signatures; library cause wording is not stable.
-Wrapper messages omit source excerpts and escape controls in rendered labels/pointers. JVM Errors pass through; unexpected
+Keep source-bearing library diagnostics out of the public cause chain. Wrapper messages use fixed descriptions and
+escape controls in rendered labels. Tree pointers are structured input data. JVM Errors pass through; unexpected
 adapter bugs are not syntax failures. Null text/bytes/source arguments use NPE naming the parameter; empty source is
 IllegalArgumentException. Emitting tree null is valid. No runtime dependency is needed solely for KlumModelException.
 
@@ -238,8 +299,8 @@ replacement scope must be explicit; do not quietly broaden Core to a Kubernetes 
 
 ## Implementation slices and acceptance map
 
-No slice is assigned by this documentation. Library adoption remains a separately authorized prerequisite to production
-dependency declarations. Final supporting contracts and ranges must be reconciled before implementation acceptance.
+Use these boundaries to review each slice and qualify the cumulative feature. The parsing limits and diagnostics above
+apply to A. B and C retain their emission and consumer gates.
 
 | Slice / reasoned commit boundary | Modules and public/generated seams | Required acceptance |
 | --- | --- | --- |
@@ -264,22 +325,17 @@ automatically. Keep sources/Javadocs/third-party notices and publication invento
 
 ## Documentation, compatibility and remaining work
 
-This plan changes no source/runtime behavior or delivered interface, so current user pages, migration navigation and
-CHANGES remain accurate. When implemented, document the optional codec and policy in docs/user, link sidebar and affected
-Struct/Jackson pages, update migration navigation if needed and record actual delivered behavior in CHANGES. Turn the
-examples into compiled/documentary consumer tests; the sketches here must not become a claim that the type exists today.
+The optional parser has a user page, documentary coverage, a Javadoc JAR and a changelog entry. Extend them alongside
+the emission and composed consumer examples. As part of C and before the feature lands, add the module to the
+versioned Pages API index for source revisions that contain it. Keep the historical renderer inputs valid for earlier
+versions. Existing input paths keep their parser and mapper choices.
 
 No Model/Template serialized state, retained provenance, lifecycle phase, ownership rule, compiler-generated ABI or metadata
 protocol changes. Existing caller parsers and managed Jackson remain compatible. #1113/#1121 effective-Model subsets,
 #953 resource loading, #1085 active-child ergonomics, #955 trusted migration and #971 enforcement retain independent owners.
 Generated input JSON Schema is neither output/reconstruction schema nor an automatic codec/Struct validation gate.
 
-The public interface, builder-created immutable implementation and optional-module decision remain accepted. Remaining
-supporting decisions are exact artifact/module naming and supporting descriptors, the practical default/supported ranges
-and derived numeric guards, finite binary-value emission and the precise ScHelm replacement/stream boundary. Finalization
-uses the received conditional ScHelm verdict. Remaining scope decisions must be accepted explicitly; no new interface
-interview, framework or blanket replacement claim is warranted.
-No parser release, release placement or production implementation is authorized by agreeing or merging this plan.
+Emission and composed consumer qualification remain separate slices. Use the descriptor-first consumer boundary and
+retain ScHelm input and stream handling at the caller boundary. Release placement and adoption have separate owners.
 
-Tracker relationship: Related: #1114. Keep issue state, labels, milestone and native dependencies unchanged. This is a
-documentation/decision slice, not issue completion. Hive reconciliation remains separate from worker execution/delivery.
+Tracker relationship: Related: #1114. Keep issue state, labels, milestone and native dependencies unchanged. Slice A advances the parser acceptance criteria. Hive reconciliation remains separate from worker execution/delivery.

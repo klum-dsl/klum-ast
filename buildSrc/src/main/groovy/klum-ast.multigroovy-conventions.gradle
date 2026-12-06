@@ -110,7 +110,9 @@ tasks.register('verifyTestLaneIsolation', VerifyTestLaneIsolationTask) {
 // Need to add test fixtures as source, since we compile with different spock versions
 tasks.withType(GroovyCompile).configureEach {
     if (!name.contains("Test") || name.contains("Fixtures")) return
-    it.source(project(':klum-ast').sourceSets.testFixtures.groovy.srcDirs)
+    if (project.findProperty("includeDslTestFixtures") != false) {
+        it.source(project(':klum-ast').sourceSets.testFixtures.groovy.srcDirs)
+    }
 }
 
 tasks.named('check') {

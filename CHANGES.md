@@ -2,6 +2,10 @@
 
 ## Features
 
+- Add an optional Java 17 artifact for [bounded YAML 1.2 Core parsing](docs/user/Yaml-Parsing.md). Decode one
+  document into an ordered Java tree with exact numbers, strict UTF-8, and per-operation limits. Ordered emission
+  and consumer qualification are subsequent slices of [#1114](https://github.com/klum-dsl/klum-ast/issues/1114).
+
 - Resolve an exact Structured Input enum token before calling an ordinary typed Builder with
   `StructScalars.findExact`. See [standalone enum lookup](docs/user/Structured-Input.md#standalone-enum-lookup)
   ([#1154](https://github.com/klum-dsl/klum-ast/issues/1154)).
