@@ -27,6 +27,10 @@ import spock.lang.Issue
 import spock.lang.Specification
 
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.ENCODING
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.LIMIT
@@ -60,8 +64,10 @@ class KlumYamlParseTest extends Specification {
     }
 
     def "admits document root #text"() {
-        expect:
+        when:
         def value = yaml.parse(text, 'value')
+
+        then:
         value == expected
         value?.class == expected?.class
 
@@ -78,6 +84,8 @@ class KlumYamlParseTest extends Specification {
         '!!seq [1, 2]'                            | [1G, 2G]
         '|-\n  a\n  b'                           | 'a\nb'
         '"😀"'                                    | '😀'
+        '"x\uFEFFy"'                              | 'x\uFEFFy'
+        "'x\uFEFFy'"                              | 'x\uFEFFy'
     }
 
     def "rejects #text with a structured #reason diagnostic"() {
@@ -146,12 +154,20 @@ class KlumYamlParseTest extends Specification {
         '[😀, !neutralToken x]'           | POLICY | 1    | 5
         'a: "\\qneutralToken"'           | SYNTAX | 1    | 6
         'a: neutralToken\n...\n['          | SYNTAX | 3    | 1
+        'a\n\uFEFFb'                      | SYNTAX | 2    | 1
+        "a: '😀' # \uFEFF"                 | SYNTAX | 1    | 10
+        '|-\n  x\uFEFFy'                   | SYNTAX | 2    | 4
+        "['x\uFEFF', !neutralToken x]"     | POLICY | 1    | 8
     }
 
     def "checks strict encoding for both input overloads"() {
-        expect:
-        yaml.parse('é'.getBytes(StandardCharsets.UTF_8), 'bytes') == 'é'
-        yaml.parse([0xef, 0xbb, 0xbf, 0x31] as byte[], 'bytes') == 1G
+        when:
+        def value = yaml.parse('é'.getBytes(StandardCharsets.UTF_8), 'bytes')
+        def bomValue = yaml.parse([0xef, 0xbb, 0xbf, 0x31] as byte[], 'bytes')
+
+        then:
+        value == 'é'
+        bomValue == 1G
 
         when:
         yaml.parse(input, 'invalid')
@@ -229,11 +245,42 @@ class KlumYamlParseTest extends Specification {
         String octal = '70123456' * 513
         String decimal = "-${digits}.0050e-27"
 
-        expect:
-        yaml.parse("-${digits}", 'integer') == new BigInteger("-${digits}")
-        yaml.parse("0x${hex}", 'hex') == new BigInteger(hex, 16)
-        yaml.parse("0o${octal}", 'octal') == new BigInteger(octal, 8)
-        yaml.parse(decimal, 'decimal').equals(new BigDecimal(decimal))
+        when:
+        def integer = yaml.parse("-${digits}", 'integer')
+        def hexadecimal = yaml.parse("0x${hex}", 'hex')
+        def octalInteger = yaml.parse("0o${octal}", 'octal')
+        def exactDecimal = yaml.parse(decimal, 'decimal')
+
+        then:
+        integer == new BigInteger("-${digits}")
+        hexadecimal == new BigInteger(hex, 16)
+        octalInteger == new BigInteger(octal, 8)
+        exactDecimal.equals(new BigDecimal(decimal))
+    }
+
+    def "parses escaped Core tag URIs across concurrent codec instances"() {
+        given:
+        int workers = 8
+        def pool = Executors.newFixedThreadPool(workers)
+        def start = new CyclicBarrier(workers)
+
+        when:
+        def futures = (1..workers).collect {
+            KlumYaml codec = KlumYaml.builder().build()
+            pool.submit({
+                start.await(10, TimeUnit.SECONDS)
+                200.times {
+                    assert codec.parse('!<tag:yaml.org,2002:%73%74%72> x', 'tagged') == 'x'
+                }
+                true
+            } as Callable<Boolean>)
+        }
+
+        then:
+        futures.every { it.get(15, TimeUnit.SECONDS) }
+
+        cleanup:
+        pool?.shutdownNow()
     }
 
     def "rejects unsupported limit settings"() {

@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast.yaml;
 
 import com.blackbuild.klum.ast.yaml.KlumYamlException.Reason;
 import org.snakeyaml.engine.v2.api.LoadSettings;
+import org.snakeyaml.engine.v2.common.ScalarStyle;
 import org.snakeyaml.engine.v2.events.CollectionStartEvent;
 import org.snakeyaml.engine.v2.events.Event;
 import org.snakeyaml.engine.v2.events.MappingStartEvent;
@@ -40,6 +41,7 @@ import org.snakeyaml.engine.v2.resolver.CoreScalarResolver;
 import org.snakeyaml.engine.v2.scanner.Scanner;
 import org.snakeyaml.engine.v2.scanner.ScannerImpl;
 import org.snakeyaml.engine.v2.scanner.StreamReader;
+import org.snakeyaml.engine.v2.tokens.ScalarToken;
 import org.snakeyaml.engine.v2.tokens.Token;
 
 import java.math.BigDecimal;
@@ -54,12 +56,14 @@ import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.SYNTAX;
 import static com.blackbuild.klum.ast.yaml.KlumYamlException.Reason.VALUE;
 
 final class YamlParser {
+    private static final Object URI_DECODER_LOCK = new Object();
     private static final CoreScalarResolver CORE = new CoreScalarResolver(false);
     private static final Path ROOT = new Path(null, "");
 
     private final KlumYamlLimits limits;
     private final String sourceName;
     private ParserImpl parser;
+    private BomCheck bomCheck;
     private int nodes;
 
     YamlParser(KlumYamlLimits limits, String sourceName) {
@@ -68,10 +72,21 @@ final class YamlParser {
     }
 
     Object parse(String text) {
+        if (text.indexOf('%') < 0) return readDocument(text);
+
+        // Engine 3.2 uses one mutable UTF-8 decoder for URI escapes across scanner instances.
+        synchronized (URI_DECODER_LOCK) {
+            return readDocument(text);
+        }
+    }
+
+    private Object readDocument(String text) {
         var settings = LoadSettings.builder().setCodePointLimit(limits.getInputBytes()).build();
         var reader = new StreamReader(settings, text);
+        int interiorBom = text.indexOf('\uFEFF', 1);
+        bomCheck = interiorBom >= 0 ? new BomCheck(text, interiorBom) : null;
         try {
-            parser = new ParserImpl(settings, new DirectiveRejectingScanner(settings, reader));
+            parser = new ParserImpl(settings, new CheckedScanner(settings, reader));
             expect(Event.ID.StreamStart);
             Event start = parser.next();
             if (start.getEventId() == Event.ID.StreamEnd) {
@@ -221,35 +236,43 @@ final class YamlParser {
         if (token.charAt(start) == '.' && !isDigit(token.charAt(start + 1))) {
             throw failure(VALUE, "Nonfinite decimal", path, event.getStartMark());
         }
+        Significand significand = scanSignificand(token, start);
         int limit = limits.getScalarCodePoints();
-        int significantDigits = 0;
+        // The decoded token caps precision. Scale and magnitude can still exceed it via a compact exponent.
+        int scale = significand.fractionDigits() - exponent(token, significand.end(), limit, path, event);
+        if (Math.abs(scale) > limit) {
+            throw failure(LIMIT, "Decimal scale exceeds the limit", path, event.getStartMark());
+        }
+        int precision = significand.precision();
+        if (precision != 0 && Math.abs(precision - scale - 1) > limit) {
+            throw failure(LIMIT, "Decimal magnitude exceeds the limit", path, event.getStartMark());
+        }
+        if (precision <= ExactInteger.CHUNK_DIGITS) return new BigDecimal(token);
+        String digits = token.substring(start, significand.end()).replace(".", "");
+        BigInteger unscaled = ExactInteger.parse(digits, 10);
+        return new BigDecimal(token.charAt(0) == '-' ? unscaled.negate() : unscaled, scale);
+    }
+
+    private static Significand scanSignificand(String token, int offset) {
+        int precision = 0;
         int fractionDigits = 0;
         boolean fraction = false;
-        int offset = start;
         while (offset < token.length()) {
             char current = token.charAt(offset);
             if (current == '.') {
                 fraction = true;
             } else if (isDigit(current)) {
                 if (fraction) fractionDigits++;
-                if (current != '0' || significantDigits != 0) significantDigits++;
+                if (current != '0' || precision != 0) precision++;
             } else {
                 break;
             }
             offset++;
         }
-        // The decoded token caps precision. Scale and magnitude can still exceed it via a compact exponent.
-        int scale = fractionDigits - exponent(token, offset, limit, path, event);
-        if (Math.abs(scale) > limit) {
-            throw failure(LIMIT, "Decimal scale exceeds the limit", path, event.getStartMark());
-        }
-        if (significantDigits != 0 && Math.abs(significantDigits - scale - 1) > limit) {
-            throw failure(LIMIT, "Decimal magnitude exceeds the limit", path, event.getStartMark());
-        }
-        if (significantDigits <= ExactInteger.CHUNK_DIGITS) return new BigDecimal(token);
-        String digits = token.substring(start, offset).replace(".", "");
-        BigInteger unscaled = ExactInteger.parse(digits, 10);
-        return new BigDecimal(token.charAt(0) == '-' ? unscaled.negate() : unscaled, scale);
+        return new Significand(offset, fractionDigits, precision);
+    }
+
+    private record Significand(int end, int fractionDigits, int precision) {
     }
 
     private int exponent(String token, int offset, int limit, Path path, Event event) {
@@ -272,7 +295,12 @@ final class YamlParser {
     }
 
     private KlumYamlException failure(Reason reason, String message, Path path, Optional<Mark> mark) {
-        return new KlumYamlException(sourceName, reason, message, path == null ? null : path.pointer(),
+        String pointer = path == null ? null : path.pointer();
+        if (bomCheck != null && mark.isPresent()) {
+            // Engine excludes even quoted BOMs when advancing columns.
+            return bomCheck.failureAt(reason, message, pointer, mark.orElseThrow().getIndex());
+        }
+        return new KlumYamlException(sourceName, reason, message, pointer,
                 mark.map(position -> position.getLine() + 1).orElse(0),
                 mark.map(position -> position.getColumn() + 1).orElse(0));
     }
@@ -291,11 +319,11 @@ final class YamlParser {
         }
     }
 
-    private final class DirectiveRejectingScanner implements Scanner {
+    private final class CheckedScanner implements Scanner {
         private final StreamReader reader;
         private final Scanner delegate;
 
-        DirectiveRejectingScanner(LoadSettings settings, StreamReader reader) {
+        CheckedScanner(LoadSettings settings, StreamReader reader) {
             this.reader = reader;
             this.delegate = new ScannerImpl(settings, reader);
         }
@@ -321,7 +349,7 @@ final class YamlParser {
         @Override
         public Token peekToken() {
             try {
-                return rejectDirective(delegate.peekToken());
+                return admitToken(delegate.peekToken());
             } catch (NumberFormatException ex) {
                 throw malformedNumber();
             }
@@ -329,7 +357,7 @@ final class YamlParser {
 
         @Override
         public Token next() {
-            return rejectDirective(delegate.next());
+            return admitToken(delegate.next());
         }
 
         @Override
@@ -347,11 +375,62 @@ final class YamlParser {
             return failure(SYNTAX, "Malformed YAML numeric token", null, reader.getMark());
         }
 
-        private Token rejectDirective(Token token) {
+        private Token admitToken(Token token) {
             if (token.getTokenId() == Token.ID.Directive) {
                 throw failure(POLICY, "YAML directives are unsupported", null, token.getStartMark());
             }
+            if (bomCheck != null) bomCheck.admit(token);
             return token;
+        }
+    }
+
+    // Engine accepts raw BOMs as plain content or trivia. Check only sources containing an interior BOM,
+    // using the scanner's quoted-token spans instead of interpreting YAML quoting or comments again.
+    private final class BomCheck {
+        private final String text;
+        private int offset;
+        private int index;
+
+        BomCheck(String text, int offset) {
+            this.text = text;
+            this.offset = offset;
+            this.index = text.codePointCount(0, offset);
+        }
+
+        void admit(Token token) {
+            if (offset < 0) return;
+            int end = token.getEndMark().orElseThrow().getIndex();
+            if (index >= end) return;
+            if (index < token.getStartMark().orElseThrow().getIndex() || !isQuoted(token)) {
+                throw failureAt(SYNTAX, "Unexpected byte order mark", null, index);
+            }
+            do {
+                int next = text.indexOf('\uFEFF', offset + 1);
+                if (next >= 0) index += text.codePointCount(offset, next);
+                offset = next;
+            } while (offset >= 0 && index < end);
+        }
+
+        private boolean isQuoted(Token token) {
+            return token instanceof ScalarToken scalar
+                    && (scalar.getStyle() == ScalarStyle.DOUBLE_QUOTED || scalar.getStyle() == ScalarStyle.SINGLE_QUOTED);
+        }
+
+        KlumYamlException failureAt(Reason reason, String message, String pointer, int sourceIndex) {
+            int offset = text.offsetByCodePoints(0, sourceIndex);
+            int line = 1;
+            int column = 1;
+            for (int cursor = text.startsWith("\uFEFF") ? 1 : 0; cursor < offset;) {
+                int codePoint = text.codePointAt(cursor);
+                cursor += Character.charCount(codePoint);
+                if (codePoint == '\n' || codePoint == '\r' && (cursor == text.length() || text.charAt(cursor) != '\n')) {
+                    line++;
+                    column = 1;
+                } else {
+                    column++;
+                }
+            }
+            return new KlumYamlException(sourceName, reason, message, pointer, line, column);
         }
     }
 }

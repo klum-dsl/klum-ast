@@ -30,6 +30,7 @@ chooses when to invoke a Factory or Builder. [Jackson integration](Jackson-Integ
 ## Accepted YAML
 
 - Supply exactly one document. An explicit empty document resolves to null. A blank or comment-only stream fails.
+  A leading byte order mark is accepted. Within the document, quoted scalars can contain the BOM character.
 - Mapping keys must decode as Strings. Repeated decoded keys fail before insertion. `<<` is an ordinary key.
 - Core resolves plain booleans and nulls, integers to `BigInteger`, and finite decimal values to `BigDecimal`.
   Plain `yes`, `on` and dates remain Strings. Quote keys such as `"true"` when they must remain Strings.

@@ -21,7 +21,9 @@ The adapter consumes the scanner and parser event stream once. A scanner delegat
 parser interpretation. Malformed directives fail as syntax, with available source coordinates. Tree admission checks
 the entire stream, rejects a second document and distinguishes no document from an explicit empty one. Exception
 messages carry fixed descriptions and escaped caller labels. Structured accessors carry coordinates and reached
-pointers. Source-bearing Engine diagnostics are discarded at the boundary.
+pointers. Source-bearing Engine diagnostics are discarded at the boundary. Engine 3.2 shares a mutable decoder for
+percent escapes in tag URIs. The adapter serializes calls whose source contains a percent sign to keep that decoder
+safe across codec instances. Ordinary input uses independent scanner instances without that lock.
 
 Node admission before insertion also bounds cumulative entries by nodes minus one. Scalar admission bounds lexical
 numeric length, decimal precision and the largest possible integer bit length. Decimal exponent, scale and adjusted
@@ -290,8 +292,10 @@ automatically. Keep sources/Javadocs/third-party notices and publication invento
 
 ## Documentation, compatibility and remaining work
 
-The optional parser has a user page, documentary coverage and a changelog entry. Extend them alongside the emission
-and composed consumer examples in the later slices. Existing input paths keep their parser and mapper choices.
+The optional parser has a user page, documentary coverage, a Javadoc JAR and a changelog entry. Extend them alongside
+the emission and composed consumer examples. As part of C and before the feature lands, add the module to the
+versioned Pages API index for source revisions that contain it. Keep the historical renderer inputs valid for earlier
+versions. Existing input paths keep their parser and mapper choices.
 
 No Model/Template serialized state, retained provenance, lifecycle phase, ownership rule, compiler-generated ABI or metadata
 protocol changes. Existing caller parsers and managed Jackson remain compatible. #1113/#1121 effective-Model subsets,
