@@ -1,5 +1,12 @@
 # Migration
 
+## Adopt the optional YAML codec
+
+Applications can explicitly select the [bounded YAML codec](Yaml-Parsing.md) for a single YAML 1.2 Core document.
+Check scalar and key resolution, duplicate names, tags, aliases and document boundaries when switching an existing parser.
+For Schema-authored YAML, check the parsed root and invoke [the appropriate Struct entry point](Structured-Input.md#adopt-yaml-for-a-schema).
+For YAML output, project the desired value tree first and check it with the intended downstream reader before switching writers.
+
 ## Unreleased Integer/String Struct alternatives
 
 To opt into [Integer/String alternatives](Structured-Input.md#integerstring-alternatives), use matched

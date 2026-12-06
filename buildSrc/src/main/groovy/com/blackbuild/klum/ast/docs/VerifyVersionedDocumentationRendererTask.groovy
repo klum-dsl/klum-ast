@@ -98,12 +98,26 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
         outputs.mkdirs()
         initializeFixture(fixture)
         Map<String, File> moduleJavadocs = initializeModuleJavadocs(fixture)
+        String beforeYaml = git(fixture, ['rev-parse', 'HEAD']).trim()
+        new File(fixture, 'klum-ast-yaml/build.gradle').text = '// YAML module in this source revision\n'
+        git(fixture, ['add', 'klum-ast-yaml/build.gradle'])
+        git(fixture, ['commit', '-m', 'fixture YAML module'])
         String revision = git(fixture, ['rev-parse', 'HEAD']).trim()
+
+        File previous = new File(outputs, 'before-yaml')
+        git(fixture, ['checkout', '--detach', beforeYaml])
+        render(fixture, previous, beforeYaml, '4.0.0-rc.1', 'public-rc', moduleJavadocs)
+        git(fixture, ['checkout', '--detach', revision])
+        assertTrue(!new File(previous, '4.0.0-rc.1/api/klum-ast-yaml').exists(),
+                'a pre-YAML revision must omit the YAML API files even when their build output is present')
+        assertTrue(!new File(previous, '4.0.0-rc.1/api/index.html').text.contains('klum-ast-yaml'),
+                'a pre-YAML revision must omit the YAML API index link')
 
         File currentOne = new File(outputs, 'output-one')
         File currentTwo = new File(outputs, 'output-two')
         render(fixture, currentOne, revision, '4.0.0-rc.1', 'public-rc', moduleJavadocs)
-        render(fixture, currentTwo, revision, '4.0.0-rc.1', 'public-rc', moduleJavadocs)
+        Map<String, File> reversedJavadocs = moduleJavadocs.entrySet().toList().reverse().collectEntries { [(it.key): it.value] }
+        render(fixture, currentTwo, revision, '4.0.0-rc.1', 'public-rc', reversedJavadocs)
         assertEqual(treeDigest(currentOne), treeDigest(currentTwo), 'Repeated exact-revision rendering must be deterministic')
         File exactLanding = new File(currentOne, '4.0.0-rc.1/index.html')
         File nestedPage = new File(currentOne, '4.0.0-rc.1/Guide/Nested/index.html')

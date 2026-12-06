@@ -42,12 +42,14 @@ class VersionedDocumentationRenderer {
     static final String RENDERER_ID = 'klum-ast-buildsrc-static-html-v1'
     private static final String CURRENT_ROUTE_ALIASES = '_Aliases.json'
     private static final String KLUM_VERSION_PLACEHOLDER = '<klum-version>'
+    private static final String YAML_MODULE = 'klum-ast-yaml'
     static final Map<String, String> MODULE_REPRESENTATIVE_JAVADOCS = [
             'klum-ast'                : 'com/blackbuild/klum/ast/compiler/internal/ast/DSLASTTransformation.html',
             'klum-ast-runtime'        : 'com/blackbuild/klum/ast/runtime/KlumModelObject.html',
             'klum-ast-test-support'   : 'com/blackbuild/klum/ast/testsupport/TemplateScope.html',
             'klum-ast-annotations'    : 'com/blackbuild/klum/ast/DSL.html',
             'klum-ast-jackson'        : 'com/blackbuild/klum/ast/jackson/KlumAstModule.html',
+            (YAML_MODULE)            : 'com.blackbuild.klum.ast.yaml/com/blackbuild/klum/ast/yaml/KlumYaml.html',
             'klum-ast-bean-validation': 'com/blackbuild/klum/ast/validation/bean/Level.html',
             'klum-ast-gradle-plugin'  : 'com/blackbuild/klum/ast/gradle/KlumAstSchemaPlugin.html'
     ].asImmutable()
@@ -69,7 +71,6 @@ class VersionedDocumentationRenderer {
         String brandingManifestPath = optionalRelativePath(inputs.brandingManifestPath, 'brandingManifestPath')
         String releaseStage = inputs.releaseStage?.toString()
         String finalBrandingApprovalPath = optionalRelativePath(inputs.finalBrandingApprovalPath, 'finalBrandingApprovalPath')
-        Map<String, File> moduleJavadocs = version.startsWith('4.') ? requiredModuleJavadocs(inputs.moduleJavadocs, objectDirectory) : [:]
         Map<String, String> javadocInputChecksums = new TreeMap<>(normalizedChecksums(inputs.javadocInputChecksums ?: [:]))
         Map<String, File> additionalFiles = normalizedAdditionalFiles(inputs.additionalFiles ?: [:])
         String apiIndexMarkdown = inputs.apiIndexMarkdown?.toString() ?: ''
@@ -110,6 +111,8 @@ class VersionedDocumentationRenderer {
         git(objectDirectory, ['cat-file', '-e', "${revision}^{commit}"])
         if (version.startsWith('4.') && git(objectDirectory, ['rev-parse', 'HEAD']).trim() != revision)
             fail('4.x module Javadocs must be generated from the selected checked-out revision.')
+        Map<String, File> moduleJavadocs = version.startsWith('4.') ?
+                requiredModuleJavadocs(inputs.moduleJavadocs, objectDirectory, revision) : [:]
 
         String sourceRoot = version.startsWith('4.') ? 'docs/user' : 'wiki'
         String routeAliasesPath = sourceRoot == 'docs/user' ? "$sourceRoot/$CURRENT_ROUTE_ALIASES" : null
@@ -256,7 +259,7 @@ class VersionedDocumentationRenderer {
         javadocInputChecksums.putAll(copyModuleJavadocs(exactDirectory, moduleJavadocs))
         if (!moduleJavadocs.isEmpty() || apiIndexMarkdown) {
             outputPaths.add('api/index.html')
-            writeGeneratedPage(exactDirectory, 'api/index.html', 'api-index.md', apiIndexMarkdown ?: apiIndex(version), version, status,
+            writeGeneratedPage(exactDirectory, 'api/index.html', 'api-index.md', apiIndexMarkdown ?: apiIndex(version, moduleJavadocs.keySet()), version, status,
                     pageOutputs, wikiPages, sourceNavigation, sourceFooter, presentation, logoTarget, logoAltText, faviconTarget)
         }
 
@@ -370,13 +373,20 @@ class VersionedDocumentationRenderer {
         [path: path, sha256: sha256(approvalBytes), owner: approval.owner, brandingManifestSha256: manifestDigest]
     }
 
-    private static Map<String, File> requiredModuleJavadocs(Object values, File objectDirectory) {
+    static Map<String, String> representativeJavadocs(File objectDirectory, String revision) {
+        boolean hasYaml = gitObjectExists(objectDirectory, revision, "$YAML_MODULE/build.gradle")
+        MODULE_REPRESENTATIVE_JAVADOCS.findAll { module, type -> hasYaml || module != YAML_MODULE }
+    }
+
+    private static Map<String, File> requiredModuleJavadocs(Object values, File objectDirectory, String revision) {
         if (!(values instanceof Map))
             fail('Module Javadocs must be a module-to-directory map')
+        Map<String, String> expected = representativeJavadocs(objectDirectory, revision)
         Map<String, File> normalized = [:]
         (values as Map).each { key, value ->
             if (!(key instanceof String) || !MODULE_REPRESENTATIVE_JAVADOCS.containsKey(key))
                 fail("Module Javadocs must use the explicit API allowlist: ${MODULE_REPRESENTATIVE_JAVADOCS.keySet()}")
+            if (!expected.containsKey(key)) return
             File directory = value instanceof File ? value : new File(value.toString())
             File expectedDirectory = new File(objectDirectory, "$key/build/docs/javadoc").canonicalFile
             if (directory.canonicalFile != expectedDirectory)
@@ -385,17 +395,17 @@ class VersionedDocumentationRenderer {
                 fail("Module Javadoc output is missing for $key: $directory")
             if (!new File(directory, 'index.html').file)
                 fail("Module Javadoc output is incomplete for $key: $directory")
-            if (!new File(directory, MODULE_REPRESENTATIVE_JAVADOCS[key]).file)
-                fail("Representative public type is absent from $key Javadocs: ${MODULE_REPRESENTATIVE_JAVADOCS[key]}")
+            if (!new File(directory, expected[key]).file)
+                fail("Representative public type is absent from $key Javadocs: ${expected[key]}")
             if (containsMirrorJavadoc(directory))
                 fail("IDE source mirrors must not appear in $key Javadocs")
             normalized[key] = directory.canonicalFile
         }
-        if (normalized.keySet() != MODULE_REPRESENTATIVE_JAVADOCS.keySet())
-            fail("Module Javadocs must contain exactly the explicit API allowlist: ${MODULE_REPRESENTATIVE_JAVADOCS.keySet()}")
+        if (normalized.keySet() != expected.keySet())
+            fail("Module Javadocs must contain the selected revision's API modules: ${expected.keySet()}")
         if (normalized.values().toSet().size() != normalized.size())
             fail('Module Javadocs must use distinct isolated module outputs')
-        normalized
+        expected.keySet().collectEntries { module -> [(module): normalized[module]] }
     }
 
     private static Map<String, String> copyModuleJavadocs(File exactDirectory, Map<String, File> moduleJavadocs) {
@@ -523,10 +533,10 @@ class VersionedDocumentationRenderer {
                 "<p>Its <a href=\"$version/api/\">isolated module API reference</a> belongs to the same exact version.</p>"
     }
 
-    private static String apiIndex(String version) {
+    private static String apiIndex(String version, Set<String> modules) {
         "# KlumAST $version API reference\n\n" +
                 'Each published module has a distinct Javadoc base. The BOM and IDE-only source mirrors are not API inputs.\n\n' +
-                MODULE_REPRESENTATIVE_JAVADOCS.keySet().collect { module -> "- [$module](api/$module/)" }.join('\n') +
+                modules.collect { module -> "- [$module](api/$module/)" }.join('\n') +
                 '\n\n[Documentation landing](../)\n'
     }
 

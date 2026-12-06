@@ -3,7 +3,7 @@
 Date: 2026-11-27. Category B extension of [ADR 0034](../adr/0034-bounded-structured-authoring.md).
 Related: [#1114](https://github.com/klum-dsl/klum-ast/issues/1114).
 
-Status: **Slices A and B implement bounded parsing and exact ordered emission. Slice C covers composed consumers.**
+Status: **Slices A and B implement bounded parsing and exact ordered emission. Slice C adds composed consumer qualification.**
 
 ## Slice A contract
 
@@ -364,4 +364,26 @@ Generated input JSON Schema is neither output/reconstruction schema nor an autom
 Use the descriptor-first consumer boundary for composed qualification and retain ScHelm input and stream handling
 at the caller boundary. Release placement and adoption have separate owners.
 
-Tracker relationship: Related: #1114. Keep issue state, labels, milestone and native dependencies unchanged. Slices A and B advance the codec acceptance criteria. Hive reconciliation remains separate from worker execution/delivery.
+### Slice C qualification
+
+Run `./gradlew :klum-ast-gradle-plugin:test --tests '*YamlArtifactDocumentaryTest' verifyVersionedDocumentationRenderer`
+on Java 17. The qualifier compiles Schemas against the matched compiler, packages them, compiles Java and static and
+dynamic Groovy callers against the packaged APIs, then launches independent processes with JARs. It exercises Groovy
+3/4/5 on the classpath and Groovy 4/5 on the module path. The named consumer compiles without Engine, runs with
+Engine and confirms the client module cannot read Engine. The core runtime artifact set contains neither codec nor parser.
+
+An independent Draft 2020-12 validator checks the YAML-derived values against a compiled Schema's generated body
+document. A missing `@Struct.Required` member fails that explicit check and uses its default under `FromStruct`.
+The consumer also covers the positional key guard, reached-null pointer and label, earlier effects and the original
+PostApply exception. It checks ordered map and list trees by equality plus iteration order at every mapping.
+
+The descriptor fixture projects an effective Model through a caller-configured mapper, reconstructs the selected
+fields with a trusted Schema, and separately checks emitted YAML through a classic decoder. It covers nested order,
+ambiguous keys, Unicode and failure before replacing an existing file.
+
+A separate read-only replay uses the [pinned ScHelm descriptor path](https://github.com/schelm-io/schelm/tree/21832a4d3a2cac1e59bfdaf5679785568a481ffd/modules/runtime/src).
+It substitutes the codec at the emission call and exercises the original writer, reader and trusted `PackageSchema`.
+Compare recursive order, grammar, limits and failure before filesystem changes. ScHelm owns acceptance of diagnostic
+and presentation differences and the decision to adopt the codec.
+
+Tracker relationship: Related: #1114. Hive owns final acceptance and tracker reconciliation.

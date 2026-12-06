@@ -74,7 +74,7 @@ abstract class VerifyCredentialFreeDocumentationTracerTask extends DefaultTask {
             generateJavadocs(cleanCheckout)
             File fourZeroOutput = new File(output, 'fixed-4.0')
             renderFourZero(cleanCheckout, fourZeroOutput, SUCCESSFUL_FOUR_ZERO_REVISION, rendererRevision)
-            assertFourZeroOutput(fourZeroOutput, rendererRevision)
+            assertFourZeroOutput(cleanCheckout, fourZeroOutput, rendererRevision)
 
             File historicalOutput = new File(output, 'historical-3.0.1')
             renderHistorical(cleanCheckout, historicalOutput, rendererRevision)
@@ -119,7 +119,7 @@ abstract class VerifyCredentialFreeDocumentationTracerTask extends DefaultTask {
                 version              : TRACER_VERSION,
                 status               : 'tracer',
                 brandingManifestPath : 'docs/branding/season-4-klumast.json',
-                moduleJavadocs       : moduleJavadocs(checkout))
+                moduleJavadocs       : moduleJavadocs(checkout, revision))
     }
 
     private void renderHistorical(File checkout, File output, String rendererRevision) {
@@ -135,14 +135,15 @@ abstract class VerifyCredentialFreeDocumentationTracerTask extends DefaultTask {
                 landingSourcePath       : 'Home.md')
     }
 
-    private static Map<String, File> moduleJavadocs(File checkout) {
-        VersionedDocumentationRenderer.MODULE_REPRESENTATIVE_JAVADOCS.collectEntries { String module, String ignored ->
+    private static Map<String, File> moduleJavadocs(File checkout, String revision) {
+        VersionedDocumentationRenderer.representativeJavadocs(checkout, revision).collectEntries { String module, String ignored ->
             [(module): new File(checkout, "$module/build/docs/javadoc")]
         }
     }
 
     private void generateJavadocs(File checkout) {
-        List<String> tasks = VersionedDocumentationRenderer.MODULE_REPRESENTATIVE_JAVADOCS.keySet().collect { ":$it:javadoc" }
+        String revision = git(checkout, ['rev-parse', 'HEAD']).trim()
+        List<String> tasks = VersionedDocumentationRenderer.representativeJavadocs(checkout, revision).keySet().collect { ":$it:javadoc" }
         ProcessBuilder builder = new ProcessBuilder((['./gradlew', '--no-daemon', '--console=plain'] + tasks).collect { it.toString() }).directory(checkout)
         builder.environment().put('GRADLE_USER_HOME', new File(temporaryDir, 'gradle-user-home').absolutePath)
         ['SONATYPE_USERNAME', 'SONATYPE_PASSWORD', 'SIGNING_KEY', 'SIGNING_PASSWORD', 'GRADLE_PUBLISH_KEY', 'GRADLE_PUBLISH_SECRET', 'KLUM_AST_RELEASE_AUTHORIZED'].each { builder.environment().remove(it) }
@@ -160,12 +161,12 @@ abstract class VerifyCredentialFreeDocumentationTracerTask extends DefaultTask {
             fail("Credential-free tracer has a forbidden task in its graph: $graphTasks")
     }
 
-    private static void assertFourZeroOutput(File output, String rendererRevision) {
+    private static void assertFourZeroOutput(File checkout, File output, String rendererRevision) {
         File exact = new File(output, TRACER_VERSION)
         assertContains(new File(exact, 'index.html'), 'Credential-free tracer', 'tracer status chrome')
         assertContains(new File(output, 'index.html'), "href=\"$TRACER_VERSION/\"", 'root selector')
         assertContains(new File(exact, 'site-manifest.json'), rendererRevision, 'actual renderer revision')
-        VersionedDocumentationRenderer.MODULE_REPRESENTATIVE_JAVADOCS.each { String module, String type ->
+        VersionedDocumentationRenderer.representativeJavadocs(checkout, SUCCESSFUL_FOUR_ZERO_REVISION).each { String module, String type ->
             if (!new File(exact, "api/$module/$type").file)
                 fail("Tracer omitted isolated API base for $module")
         }
