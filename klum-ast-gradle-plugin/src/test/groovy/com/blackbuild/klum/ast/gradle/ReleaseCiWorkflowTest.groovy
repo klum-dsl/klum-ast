@@ -472,7 +472,7 @@ class ReleaseCiWorkflowTest extends Specification {
         policy.replaceAll(/\s+/, ' ').contains('Only `public-availability-proved` permits the next manual record step')
     }
 
-    @Issue('488')
+    @Issue(['488', '1114'])
     def 'isolated consumers retain all public coordinates and Portal markers without local fallback'() {
         given:
         String maven = new File(root, 'release/maven-consumer/build.gradle').text
@@ -486,7 +486,8 @@ class ReleaseCiWorkflowTest extends Specification {
         expect:
         coordinates ==
                 ['klum-ast-bom', 'klum-ast-annotations', 'klum-ast', 'klum-ast-runtime',
-                 'klum-ast-test-support', 'klum-ast-jackson', 'klum-ast-bean-validation', 'klum-ast-gradle-plugin'] as Set
+                 'klum-ast-test-support', 'klum-ast-jackson', 'klum-ast-yaml',
+                 'klum-ast-bean-validation', 'klum-ast-gradle-plugin'] as Set
         markers ==
                 ['com.blackbuild.klum-ast-schema', 'com.blackbuild.klum-ast-model', 'com.blackbuild.convention.groovy'] as Set
         settings[0].count('mavenCentral()') == 1
