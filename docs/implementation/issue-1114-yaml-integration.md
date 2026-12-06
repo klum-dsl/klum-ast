@@ -84,6 +84,12 @@ and conservative decimal digit bounds before exact conversion. Bound adjusted ma
 the writer generates output. The writer accounts for exact UTF-8 bytes before append, including presentation,
 escapes and repeated numeric tokens. Failed emissions return no document and report a structured emit diagnostic.
 
+Build a reached diagnostic pointer lazily. Escaping traverses its admitted path segments with one sizing pass and
+one append pass. Each key or index code unit contributes at most two pointer code units plus the segment separator.
+Ancestor keys have either been accounted for by the writer or are still in Engine's bounded event lookahead, and
+each key is checked against the scalar allowance and remaining output budget before queuing. A writer failure may
+occur while earlier events are being flushed. In that case the diagnostic leaves the pointer absent.
+
 The sections below retain the original design context and subsequent-slice acceptance criteria. Descriptor
 emission is the first intended ScHelm consumer. Standalone resource emission has a separate consumer
 qualification. Slice C owns composed application and artifact acceptance.

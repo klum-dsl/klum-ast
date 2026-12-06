@@ -27,14 +27,36 @@ record YamlPath(YamlPath parent, String segment) {
     static final YamlPath ROOT = new YamlPath(null, "");
 
     String pointer() {
-        StringBuilder result = new StringBuilder();
+        var result = new StringBuilder(pointerLength());
         appendTo(result);
         return result.toString();
+    }
+
+    private int pointerLength() {
+        if (parent == null) return 0;
+        int length = segment.length() + 1;
+        for (int index = 0; index < segment.length(); index++) {
+            if (requiresEscape(segment.charAt(index))) length++;
+        }
+        return parent.pointerLength() + length;
     }
 
     private void appendTo(StringBuilder result) {
         if (parent == null) return;
         parent.appendTo(result);
-        result.append('/').append(segment.replace("~", "~0").replace("/", "~1"));
+        result.append('/');
+        int start = 0;
+        for (int index = 0; index < segment.length(); index++) {
+            char current = segment.charAt(index);
+            if (requiresEscape(current)) {
+                result.append(segment, start, index).append('~').append(current == '~' ? '0' : '1');
+                start = index + 1;
+            }
+        }
+        result.append(segment, start, segment.length());
+    }
+
+    private static boolean requiresEscape(char character) {
+        return character == '~' || character == '/';
     }
 }

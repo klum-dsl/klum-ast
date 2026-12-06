@@ -121,6 +121,24 @@ class KlumYamlEmitTest extends Specification {
         yaml.parse(output, 'round trip') == tree
     }
 
+    def "round trips literal escape spellings beside the corresponding Unicode in nested keys and values"() {
+        given:
+        String controls = '\u007f\u2028\u2029\uFEFF'
+        String spellings = '\\x7f\\u2028\\u2029\\uFEFF'
+        String mixed = 'start' + controls + spellings + controls + 'end'
+        def tree = [items: [[(mixed): [controls, spellings, mixed],
+                             (spellings): [(controls): mixed], (controls): spellings]]]
+
+        when:
+        String output = yaml.emit(tree, 'portable nested')
+        Object decoded = yaml.parse(output, 'round trip')
+
+        then:
+        decoded == tree
+        mappingOrders(decoded) == mappingOrders(tree)
+        yaml.emit(decoded, 're-emission') == output
+    }
+
     def "maps numeric wrappers to their exact integer or decimal value"() {
         when:
         def value = yaml.parse(yaml.emit(input, 'numeric output'), 'numeric input')
@@ -235,6 +253,47 @@ class KlumYamlEmitTest extends Specification {
         !expanded.contains('*')
         yaml.parse(expanded, 'repeated') == [shared, shared]
         codec.emit(shared, 'retry') == yaml.emit(shared, 'ordinary')
+    }
+
+    def "builds a complete pointer for admitted keys when a leaf fails with output pending"() {
+        given:
+        int depth = 60
+        int repetitions = 2000
+        String key = '~/'.repeat(repetitions)
+        String pointer = ('/' + '~0~1'.repeat(repetitions)).repeat(depth)
+        def output = yaml.emit(nested(key, depth, 'x'), 'reference')
+        def codec = configured(KlumYamlLimits.builder().withOutputBytes(output.length() - 1))
+
+        when:
+        codec.emit(nested(key, depth, leaf), 'bounded pointer')
+
+        then:
+        def failure = thrown(KlumYamlException)
+        failure.operation == EMIT
+        failure.reason == reason
+        failure.pointer.orElseThrow() == pointer
+        !failure.message.contains('~/~/')
+
+        where:
+        leaf                 | reason
+        new Object()         | VALUE
+        'x'.repeat(8000)     | LIMIT
+    }
+
+    def "reports buffered writer exhaustion without allocating a speculative pointer"() {
+        given:
+        def tree = nested('~/'.repeat(2000), 60, 'x')
+        String output = yaml.emit(tree, 'reference')
+        def codec = configured(KlumYamlLimits.builder().withOutputBytes(output.length() - 1))
+
+        when:
+        codec.emit(tree, 'bounded writer')
+
+        then:
+        def failure = thrown(KlumYamlException)
+        failure.operation == EMIT
+        failure.reason == LIMIT
+        failure.pointer.isEmpty()
     }
 
     def "enforces output byte limit including UTF-8 characters and end marker"() {
@@ -402,6 +461,11 @@ class KlumYamlEmitTest extends Specification {
 
         cleanup:
         executor.shutdownNow()
+    }
+
+    private static Object nested(String key, int depth, Object leaf) {
+        depth.times { leaf = [(key): leaf] }
+        leaf
     }
 
     private static KlumYaml configured(KlumYamlLimits.Builder builder) {
