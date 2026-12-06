@@ -56,12 +56,31 @@ issue-tracker and authorization wording above remains local.
 The reusable AFK-window and Mobile Mode protocols, commit-addressable handoff, and safe evidence-context contract are
 also proposals for that same baseline issue. Its KlumAST overlay remains local: the exact burst/capacity limits,
 resource-sensitive concurrency reduction, license-policy hard stops, peer-Hive classification, and human ownership of
-uncertain classification and all GitHub changes.
+uncertain classification. GitHub writes follow the [repository publication policy](pull-requests.md).
 
-When a KlumAST worker completes, apply the generic `work-orchestrator` completion-handoff protocol; this overlay does not
-authorize automatic follow-up work or change the root `AGENTS.md` delivery/archive states. In particular, a worker that
-reaches `(ready:PR)` provides the generic review/change brief in its final callback, then requests rather than self-applies
+When a KlumAST worker completes, apply the generic `work-orchestrator` completion-handoff protocol. Continue covered work
+under [the approved-feature mandate](#execute-approved-features); a handoff grants no new scope or delivery authority.
+A worker that reaches `(ready:PR)` provides the generic review/change brief in its final callback, then requests rather than self-applies
 archive reconciliation. The Hive alone performs the explicit final check for root `AGENTS.md`'s `(arch)` state.
+
+## Execute approved features
+
+Authorization to implement a feature whose design and plan are reviewed and approved covers the whole approved feature,
+whether it uses one PR or a stack. Hive continues through planned slice dispatch, isolated worktrees, implementation,
+local history cleanup, applicable independent review, validation, [draft publication](pull-requests.md#worker-draft-pull-request-authorization),
+routine restacking and revalidation, reviewed-slice promotion, and current-head CI and in-scope remediation. Continue
+until ready for final acceptance, or through an already authorized delivery step, without asking again at routine checkpoints. An individual worker
+handoff, review finding, draft PR, or ordinary CI failure is not a feature stop.
+
+Escalate a material architecture, compatibility, security, product or scope decision, a changed or uncertain dependency
+contract, an in-scope blocker that cannot be resolved, or missing access or authority. Keep independent review,
+qualification, evidence freshness and remote-channel requirements binding. Final acceptance and merge retain their existing
+authority; implementation approval alone does not grant them.
+
+Feature scope determines what may be implemented. Stack admission determines when planned successors may start, including
+bounded early work inside that feature. Publication rules govern remote operations. Speculative work on other feature
+candidates requires a separate grant. An [AFK grant](#afk-adv-dec-local-overlay) can cover additional assignments while
+the maintainer is unavailable, within its existing limits. Normal feature work needs neither grant and expands neither one.
 
 ## Owner-private project-memory adapter
 
@@ -94,6 +113,49 @@ their delivery condition or investigation value remains active.
 Parallel-worker publication follows the [S1 overlap procedure](../implementation/issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal).
 It does not extend AFK publication authority.
 
+### Multi-slice implementation stacks
+
+- **Approve the plan before starting.** Follow the [approved-feature mandate](#execute-approved-features). Plans normally
+  live in the vault. A planning PR may be part of the same native GitHub stack and may remain unmerged once approved.
+  Pin the approved revision or reference in the
+  assignment. Keep private vault artifacts and paths out of public PRs unless their disclosure is authorized. Ordinary
+  small fixes outside this workflow follow the usual issue and PR guidance without a separate planning document.
+- **Assign and base each slice.** Use one user-visible worker, one dedicated branch and isolated worktree, and one
+  reviewable native GitHub stacked draft PR per implementation slice. Hive may admit the next slice on the exact
+  corrected parent draft head as soon as the first round of review fixes is committed. Re-review, ready status, and
+  full CI can follow. Hive may admit work from the initial draft tip when the approved dependency contract
+  is stable and downstream restacking is likely routine. An unresolved public contract goes back to Hive for a decision.
+  Record the pinned base SHA and dependency assumptions on admission. When the parent moves, the child worker owns
+  routine restacking with native `gh stack` and revalidation within the assignment. Follow the
+  [commit policy](commits.md#preserve-reviewed-history) and escalate material contract changes and overlapping findings
+  that affect other slices to Hive. Stack admission does not extend AFK or
+  [remote-publication authority](pull-requests.md#worker-draft-pull-request-authorization).
+- **Own qualification after promotion.** Give the slice worker bounded authority in the assignment to fix, push, and
+  monitor as appropriate. Once the PR is marked ready, the worker verifies that authoritative CI starts for the exact
+  current head under the [draft readiness rules](pull-requests.md#draft-readiness-and-qualification). The worker investigates
+  missing starts and failed builds, addresses in-scope build failures and authentic SonarCloud findings with additive
+  commits, and follows each updated head until the required checks pass or a concrete blocker remains. Use genuine
+  current results and diagnosis-driven retries under the existing checks. Synthetic results, fabricated statuses, blind reruns,
+  retry-to-green, unrelated fixes, weaker checks, and automated keepalive are outside this authority. Pre-existing issues
+  and shared gates stay with their owners. Hand Hive concise evidence for the final green head or blocker, with the
+  relevant run and attempt links. Routine polling stays with the worker.
+  Each ready slice needs accepted review, passing applicable authoritative CI and authentic SonarCloud results, and
+  findings resolved or explicitly accepted.
+- **Review each slice. Merge the feature.** Hive holds every slice unmerged until all agreed slices are implemented,
+  reviewed, and accepted, and the applicable combined-stack qualification against current
+  `master` is verified under the existing [exact-identity and O1/D1/D2 rules](../implementation/issue-1127-s1-manual-admission.md)
+  and [hosted Sonar rules](../implementation/issue-1127-docs-qualification.md#authentic-sonar-and-full-workflow-synchronization).
+  A later change that invalidates a predecessor requires correction and revalidation before the feature lands. Hive
+  retains promotion, merge, tracker, and authorization decisions even when individual slices are ready and green.
+  Once the combined feature is accepted and qualified, Hive chooses one cumulative merge or consecutive bottom-up
+  merges. During bottom-up landing, proceed without waiting for duplicate runs only when the actual integration tree
+  and qualification-relevant inputs are unchanged, retained proof is already successful, and the existing D1
+  evidence rules and required checks permit its use. A changed tree or context requires applicable fresh qualification.
+
+Upstream reflection: the approved-feature mandate, bounded slice admission and worker-owned CI, feature-level delivery,
+and review traceability are candidates for [Engineering Baseline #2](https://github.com/blackbuild/engineering-baseline/issues/2).
+KlumAST's qualification and authorization rules stay local. This records a candidate, not an upstream policy change.
+
 ## AFK-ADV-DEC local overlay
 
 The Hive is KlumAST's only dispatcher and authoritative record during an AFK burst. It may admit one non-renewing,
@@ -108,7 +170,7 @@ quota/capacity visibility, an unexpected decision or exception, ambiguous or sta
 policy conflict, or any request for remote state. It records the stop as `unavailable` or a safe evidence reference rather
 than estimating hidden quota or process state.
 
-The accepted permanent authority is local only: within its declared scope a worker may use an isolated worktree and branch,
+Work relying on AFK authority remains local only: within its declared scope a worker may use an isolated worktree and branch,
 edit, validate, review local history, and create a local commit. It never authorizes credentials, push, GitHub changes,
 merge, release, workflow dispatch, or external evidence storage. The only children are declared two-axis local-review
 children. Before each child starts, the Hive records its name, both review axes, capacity count, local scope, and audit
