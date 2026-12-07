@@ -1,5 +1,7 @@
 # Unreleased (4.2.x)
 
+- Include the project’s MIT license at `META-INF/LICENSE` in published main, sources, Javadoc, and test-fixtures JARs
+  ([#1170](https://github.com/klum-dsl/klum-ast/issues/1170)).
 - Repair Groovy 4/5 named-module Builder property assignment, including inherited writes in `@Builder.Method`,
   and direct generated Builder scalar/List/Map converter calls. Generated calls link through the existing exported generated-runtime
   base while retaining runtime normalization, mutation guards and converter argument handling. Recompile affected
