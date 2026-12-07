@@ -127,9 +127,16 @@ It does not extend AFK publication authority.
   is stable and downstream restacking is likely routine. An unresolved public contract goes back to Hive for a decision.
   Record the pinned base SHA and dependency assumptions on admission. When the parent moves, the child worker owns
   routine restacking with native `gh stack` and revalidation within the assignment. Follow the
-  [commit policy](commits.md#preserve-reviewed-history) and escalate material contract changes and overlapping findings
-  that affect other slices to Hive. Stack admission does not extend AFK or
+  [commit policy](commits.md#preserve-reviewed-history). Stack admission does not extend AFK or
   [remote-publication authority](pull-requests.md#worker-draft-pull-request-authorization).
+- **Flag fixes that affect downstream work.** When a worker identifies review or SonarCloud fixes that may affect an
+  active downstream slice, tell the feature driver early which contracts, shared files, fixtures, or assumptions may
+  change. The driver alerts affected workers through authorized channels. Hive handles the handoff when no driver is
+  assigned. Slice-local fixes need no downstream notice.
+  The downstream worker continues independent work and checkpoints and pauses any affected work the fix could
+  invalidate. Escalate material changes to the approved dependency contract to Hive. Once the fixes are committed,
+  share the exact corrected parent head and any material change from the expected scope so affected workers can
+  restack and revalidate under the existing admission rules. Full parent CI can follow.
 - **Own qualification after promotion.** Give the slice worker bounded authority in the assignment to fix, push, and
   monitor as appropriate. Once the PR is marked ready, the worker verifies that authoritative CI starts for the exact
   current head under the [draft readiness rules](pull-requests.md#draft-readiness-and-qualification). The worker investigates
