@@ -72,15 +72,18 @@ routine restacking and revalidation, reviewed-slice promotion, and current-head 
 until ready for final acceptance, or through an already authorized delivery step, without asking again at routine checkpoints. An individual worker
 handoff, review finding, draft PR, or ordinary CI failure is not a feature stop.
 
-When coordination across slices warrants a feature driver, Hive normally delegates planned slice admission and dispatch,
-direct worker contact, review and native restack coordination, reviewed-slice promotion, and qualification supervision
-within that approved feature. Record the grant in the assignment. Hive and the maintainer retain final acceptance,
-merge, tracker decisions, cross-feature scheduling, and material scope or product decisions.
+When coordination across slices warrants a feature driver, assigning one under an approved feature plan conveys the
+bounded mandate for planned slice admission and dispatch, direct communication with assigned workers, review coordination
+and routing of findings, dependency management and coordination of native restacks and revalidation, reviewed-slice
+promotion, and qualification supervision. The assignment identifies the approved feature, scope, and any restrictions
+or other deviations from this mandate. The driver acts within it without waiting for routine Hive acknowledgement.
+Hive remains the authoritative worker record and uses existing handoffs at consequential transitions.
 
-Escalate a material architecture, compatibility, security, product or scope decision, a changed or uncertain dependency
-contract, an in-scope blocker that cannot be resolved, or missing access or authority. Keep independent review,
-qualification, evidence freshness and remote-channel requirements binding. Final acceptance and merge retain their existing
-authority; implementation approval alone does not grant them.
+Hive and the maintainer retain final acceptance, merge, tracker decisions, cross-feature scheduling, and material
+architecture, compatibility, security, product, or scope decisions. Escalate a changed or uncertain dependency contract,
+an unresolved in-scope blocker, or missing access or authority. Keep independent review, qualification, evidence freshness,
+and remote-channel requirements binding. The mandate applies to ordinary approved-feature work. AFK dispatch and
+local-only authority follow the [AFK overlay](#afk-adv-dec-local-overlay).
 
 Feature scope determines what may be implemented. Stack admission determines when planned successors may start, including
 bounded early work inside that feature. Publication rules govern remote operations. Speculative work on other feature
@@ -134,16 +137,16 @@ It does not extend AFK publication authority.
   routine restacking with native `gh stack` and revalidation within the assignment. Follow the
   [commit policy](commits.md#preserve-reviewed-history). Stack admission does not extend AFK or
   [remote-publication authority](pull-requests.md#worker-draft-pull-request-authorization).
-- **Flag fixes that affect downstream work.** When a worker identifies review or SonarCloud fixes that may affect an
+- **Flag corrections that affect downstream work.** When a worker identifies a planned correction that may affect an
   active downstream slice, tell the feature driver early which contracts, shared files, fixtures, or assumptions may
   change. The driver alerts affected workers through authorized channels. Hive handles the handoff when no driver is
   assigned. Slice-local fixes need no downstream notice.
-  The downstream worker continues independent work and checkpoints and pauses any affected work the fix could
-  invalidate. Escalate material changes to the approved dependency contract to Hive. Once the fixes are committed,
+  The downstream worker continues independent work and checkpoints or pauses affected work as needed to avoid material
+  rework. Escalate material changes to the approved dependency contract to Hive. Once the corrections are committed,
   share the exact corrected parent head and any material change from the expected scope so affected workers can
   restack and revalidate under the existing admission rules. Full parent CI can follow.
-- **Review dependencies and the combined feature.** Slice workers own implementation, arranging independent Standards
-  and Specification reviews, remediation, and CI. The driver substantively reviews each slice for dependency effects
+- **Review dependencies and the combined feature.** Slice workers own implementation, remediation, qualification, and
+  arranging independent review on all applicable axes. The driver substantively reviews each slice for dependency effects
   and contract fit, routes findings to the owning workers, and separately reviews the combined feature. Rely on
   independent slice reviews where their scope and evidence still apply.
 - **Own qualification after promotion.** Give the slice worker bounded authority in the assignment to fix, push, and
@@ -168,13 +171,14 @@ It does not extend AFK publication authority.
   merges. During bottom-up landing, proceed without waiting for duplicate runs only when the actual integration tree
   and qualification-relevant inputs are unchanged, retained proof is already successful, and the existing D1
   evidence rules and required checks permit its use. A changed tree or context requires applicable fresh qualification.
-  Use existing handoffs to record the exact head and base at admission, then the live head and base, tested merge
-  commit and tree, and run and attempt at final qualification and landing-time reuse. Intermediate mechanical restacks
-  can use the existing handoff or PR record when their evidence is needed.
+  Use existing handoffs and PR evidence to record the exact head and base at admission, then the live head and base,
+  tested merge commit and tree, and run and attempt at final qualification and landing-time reuse. Use those same
+  records for intermediate restacks when their evidence is needed. Landing-time reuse requires the full D1 record.
 
-Upstream reflection: the approved-feature mandate, bounded slice admission and worker-owned CI, feature-level delivery,
-and review traceability are candidates for [Engineering Baseline #2](https://github.com/blackbuild/engineering-baseline/issues/2).
-KlumAST's qualification and authorization rules stay local. This records a candidate, not an upstream policy change.
+Candidates for [Engineering Baseline #2](https://github.com/blackbuild/engineering-baseline/issues/2) include the
+approved-feature mandate, bounded feature-driver delegation, impact-based downstream notification, worker-owned
+superseded-run cancellation, proportionate driver review and evidence retention, feature-level delivery, and review
+traceability. KlumAST's qualification, SonarCloud, publication, and AFK constraints stay local.
 
 ## AFK-ADV-DEC local overlay
 

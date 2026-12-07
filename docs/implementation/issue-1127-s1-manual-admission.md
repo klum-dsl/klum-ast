@@ -24,8 +24,8 @@ For example (identities illustrative; use full SHAs in actual evidence):
 
 Add detail only for actual overlap, shared-contract uncertainty, complex consumers or a nonstandard validation proposal:
 identify the interacting revisions/paths/contracts, integration evidence, affected consumers, proposed checks/omissions
-and unresolved questions needed for Hive's decision. Composable edits need Hive-coordinated integration timing; shared
-contract uncertainty goes to Hive before PR creation. Resolve actual conflicts and qualify the integration. A clean merge
+and unresolved questions needed for Hive's decision. Follow the [PR overlap guidance](../agents/pull-requests.md#overlap-and-proportionate-qualification-proposal)
+for composable edits and shared-contract uncertainty. Resolve actual conflicts and qualify the integration. A clean merge
 or disjoint paths alone does not establish semantic independence.
 
 Under [ADR 0035 O1/D2](../adr/0035-proportionate-pr-qualification.md), retain independent commits where no relevant overlap
@@ -83,7 +83,7 @@ requires every D1 step and independent reviewer/Hive or maintainer attestation a
 | Situation | Decision and reason |
 | --- | --- |
 | Incompatible semantics, even across different paths | Resolve the conflict and qualify integration; a clean textual merge is insufficient. |
-| Composable edits in the same file | Hive coordinates integration timing and consumer validation; follow the [review-traceability rules](../agents/commits.md#preserve-reviewed-history). |
+| Composable edits in the same file | Coordinate integration timing and consumer validation under the [PR overlap guidance](../agents/pull-requests.md#overlap-and-proportionate-qualification-proposal). Follow the [review-traceability rules](../agents/commits.md#preserve-reviewed-history). |
 | Disjoint paths sharing a generated/runtime contract, or uncertain consumers | Refer to Hive before PR creation; path separation does not prove independence. |
 | Independent concepts and consumers; master moved | Retain independent commits; refresh overlap and pinned integration facts. |
 | Stale event head or missing actual checkout evidence | Event identity alone is insufficient. An evidenced checkout whose tree matches recomputed integration is a D1 candidate; missing checkout proof blocks reuse. |

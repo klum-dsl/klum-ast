@@ -30,8 +30,8 @@ Run each agent assignment in its own isolated worktree. Its branch, base revisio
 known before editing. Do not treat an agent worktree as an IDE-main replacement, and do not mix assignments in one
 worktree. Report the worktree path, branch, and final commit when handing an implementation or policy change back.
 
-Treat a proposed handoff as speculative until the Hive admits it. A handoff is reviewable only when it names the
-accepted contract or issue reference, the exact base revision, the bounded local-commit outcome, and the validation
+Treat a proposed handoff as speculative until admitted under the applicable repository rules. A handoff is reviewable
+only when it names the accepted contract or issue reference, the exact base revision, the bounded local-commit outcome, and the validation
 that will establish it. The completion record then names the worktree, branch, final commit, validation, and rebase
 status against that base. If the base moved, rebase and revalidate before handoff, or record the safe stop; never
 silently substitute a moving branch name for commit-addressable evidence.
@@ -94,12 +94,11 @@ Give the new task the stable short label, callback ID, a bounded outcome, local 
 
 If a task fails to report, inspect its thread before inferring status. Reconcile every report against live evidence and explain only material changes.
 
-The Hive is the sole dispatcher and authoritative worker record for this horizon. It alone records admissions,
-capacity, and completion handoffs. A worker acts within its assignment and the repository's publication rules;
-it cannot dispatch ordinary work. The only permitted child work is explicitly declared
-two-axis local review: before it starts, the Hive names the child, the two review axes, its scope, and its capacity
-count; its start, result, validation, and stop condition are audited in the callback/evidence record. Undeclared,
-non-review, remote, or cross-repository children are prohibited.
+The Hive is the authoritative worker record for this horizon. It dispatches ordinary work unless the repository overlay
+authorizes delegated dispatch. Child work is limited to declared two-axis local review and any ordinary dispatch
+specifically authorized by the overlay. During AFK the Hive is the sole dispatcher and applies the AFK limits to all
+child work. Before a local-review child starts, Hive names the child, both review axes, its scope, and its capacity
+count. Audit its start, result, validation, and stop condition in the callback or evidence record.
 
 When a worker reaches `(ready:PR)`, its final callback must also contain a concise **review/change brief**. This is a review aid, not a file-by-file changelog. Include two to five outcome bullets; key files grouped as implementation, tests, and user-facing documentation (state `none` for an absent category); grouped minor or auxiliary changes; meaningful validation; and the review focus or compatibility risk (or explicit `none`). For simple work, the brief may be copied into the draft pull-request body. For complex work, it is the executive summary while the pull request retains the fuller rationale and evidence.
 
@@ -240,21 +239,22 @@ Before handing off an overview or an orchestrator task, verify:
 - [ ] Cross-cutting candidates were routed once with the required evidence and ownership fields, then deduplicated by receivers without triggering work, GitHub writes, repository changes, or feedback loops.
 - [ ] Refreshing and rendering made no repository, tracker, project, PR, release, or task-state mutation beyond a user-authorized task lifecycle action.
 - [ ] An AFK window, when active, records an explicit deadline, capacity mode, and model/reasoning ceiling; admission evidence is fresh; every launched task is a local-only worktree task within the capacity cap; and no recurring automation or remote mutation was used.
-- [ ] Every speculative handoff is commit-addressable and records contract, base, worktree/branch, validation, and rebase status; the Hive returned a full overview before any further dispatch.
-- [ ] Every local-review child was declared by name with two review axes, counted against capacity, and audited; all other child dispatch is absent.
+- [ ] Every speculative handoff is commit-addressable and records contract, base, worktree/branch, validation, and rebase status; the Hive returned a full overview before further dispatch when the AFK return rules require it.
+- [ ] Each local-review child was declared by name with two review axes, counted against capacity, and audited. Any other child dispatch was authorized by the ordinary repository overlay.
 - [ ] A safe `re`-policy stop uses the repository's `(paused)` title, says it is waiting for explicit resume, and is considered before new AFK candidates after a fresh admission check.
 - [ ] A release/run evidence stream exists outside the product repository for each created worker, has valid start/finish events or an explicit audit gap, and contains no prohibited sensitive content.
 - [ ] The release-close aggregation produces only a sanitized report and machine-readable summary for the proposed engineering-baseline/release-governance location; its measurements preserve unavailable/unknown states.
 
 ## KlumAST overlay
 
-The sole-dispatcher rule permits Hive to delegate planned slice dispatch to a feature driver within an
-[approved feature](../../../docs/agents/short-term-backlog.md#execute-approved-features). Hive remains the authoritative
-worker record. The delegation is specific to the assignment and leaves AFK dispatch with Hive.
+For ordinary KlumAST feature work, follow the
+[approved-feature mandate](../../../docs/agents/short-term-backlog.md#execute-approved-features) for driver delegation,
+routine progression, and stopping conditions. Work relying on AFK authority follows the local-only overlay.
 
 For KlumAST, use root `AGENTS.md` as the authoritative task-title and delivery/archive policy; use `docs/agents/short-term-backlog.md` for model-selection and task-boundary rules; use `docs/agents/issue-tracker.md` and `docs/agents/pull-requests.md` for GitHub and publication authority. Apply `klum-review-release` for release reconciliation, `klum-curate-issues` for issue inventories, `klum-grill-issue` for unresolved maintainer decisions, and `klum-implement-issue` only for accepted implementation work. The current release plan, issue-culture artifacts, ADRs, local GitHub state, and task threads supply the release-specific evidence.
 
-Follow the [approved-feature mandate](../../../docs/agents/short-term-backlog.md#execute-approved-features) for routine progression and stopping conditions. Work relying on AFK authority stays within its local-only overlay; tests, CI load, and local resource pressure may reduce that window's concurrency. License-plugin conflicts remain hard stops under `AGENTS.md`; do not adapt files or configuration to evade them.
+Tests, CI load, and local resource pressure may reduce AFK concurrency. License-plugin conflicts remain hard stops
+under `AGENTS.md`; do not adapt files or configuration to evade them.
 
 ## Baseline reflection
 

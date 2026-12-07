@@ -18,14 +18,16 @@ does not apply to that planned slice, even in an architecturally significant fea
 
 If a condition cannot be met within scope, stop at the safe local boundary and escalate the specific blocker to Hive.
 Draft publication includes the assigned branch and, for an assigned native stack slice, registering that draft in its
-stack. It does not authorize promotion, merge, or scope expansion. Follow the [commit policy](commits.md#preserve-reviewed-history)
+stack. It does not by itself authorize promotion, merge, or scope expansion. Reviewed-slice promotion follows the
+[approved-feature mandate](short-term-backlog.md#execute-approved-features). Follow the [commit policy](commits.md#preserve-reviewed-history)
 and verify each remote channel below. Work relying on AFK authority is still subject to the [local-only AFK rules](short-term-backlog.md#afk-adv-dec-local-overlay).
 
 ## Overlap and proportionate qualification proposal
 
 Before PR creation, include a proportionate [S1 overlap assessment](../implementation/issue-1127-s1-manual-admission.md#before-pr-creation-o1-overlap-and-d2-validation-proposal)
-in the review brief; a compact paragraph suffices for straightforward independent changes. Coordinate composable overlap
-and shared-contract uncertainty with Hive before publication. Exceptional evidence reuse requires the separate mandatory
+in the review brief; a compact paragraph suffices for straightforward independent changes. Hive or its assigned driver
+coordinates composable overlap within the approved feature. Bring shared-contract uncertainty and cross-feature overlap
+to Hive before publication. Exceptional evidence reuse requires the separate mandatory
 [S1 D1 checklist](../implementation/issue-1127-s1-manual-admission.md#d1-manual-admission-record); workers cannot self-certify it.
 
 ## Delivery authorization audit
@@ -87,11 +89,13 @@ boundary and ask for direction.
 Draft preview is advisory. Follow the [D3 operational runbook](../implementation/issue-1127-draft-ready-timing.md):
 verify that promotion requests genuine current qualification, and verify authoritative results before merge under existing Hive authority.
 
-An approved-feature assignment normally allows the slice worker to cancel demonstrably superseded CI on its assigned PR,
-coordinating with the driver when assigned. Direct driver cancellation requires a specific grant. Verify channel authority,
-the assigned PR, old head, run and attempt against live state. Retain consequential failure and qualification evidence
-before cancelling. Establish that the run cannot serve current qualification and that cancellation affects only the assigned
-work. Leave current, unverified, or unrelated runs alone. Record cancellation as the actual outcome. Hive retains any
+Within an approved-feature assignment, the slice worker may cancel a demonstrably superseded run on its assigned PR.
+The driver may coordinate through the worker and needs a specific grant to cancel directly. Verify channel authority and
+check the assigned PR, old head, run, and attempt against live state. Establish that the run is no longer needed for
+current qualification or retained evidence, including potential admissible D1 proof, and that cancellation affects only
+assigned work. Preserve consequential failure and qualification evidence before cancelling. A newer head, a replacement
+run, or expected finish order alone does not establish supersession. Leave current, unverified, or unrelated runs alone.
+Record cancellation as the actual outcome. Hive retains any
 [D1 evidence disposition](../implementation/issue-1127-s1-manual-admission.md#d1-manual-admission-record), including whether an
 obsolete cancellation can be retired. Required checks still apply.
 
