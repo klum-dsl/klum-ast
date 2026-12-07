@@ -72,6 +72,15 @@ dependencies {
 </dependencies>
 ```
 
+### Jackson Version
+
+The optional adapter brings in Jackson Databind 2.23.0 by default. Databind brings in Jackson Core 2.23.0 and Jackson
+Annotations 2.23 according to the [Jackson 2.23.0 BOM](https://repo.maven.apache.org/maven2/com/fasterxml/jackson/jackson-bom/2.23.0/jackson-bom-2.23.0.pom).
+If your application supplies its own Jackson 2 dependencies, keep them aligned with the corresponding Jackson BOM. Add a
+format module such as `jackson-dataformat-yaml` explicitly when your mapper uses it.
+
+When building KlumAST itself, use `-PjacksonVersion=<version>` to select the Databind and test YAML module versions.
+
 ### Module Registration
 
 Register the module through discovery or explicitly:
