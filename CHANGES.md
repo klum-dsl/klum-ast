@@ -64,6 +64,8 @@
   artifacts with matching patched compiler/runtime versions; replacing the runtime alone does not repair older generated
   bytecode. See [migration guidance](docs/user/Migration.md#named-module-helper-repair)
   ([#1137](https://github.com/klum-dsl/klum-ast/issues/1137)).
+- Include the project’s MIT license at `META-INF/LICENSE` in published main, sources, Javadoc, and test-fixtures JARs
+  ([#1170](https://github.com/klum-dsl/klum-ast/issues/1170)).
 
 ## Release tooling
 

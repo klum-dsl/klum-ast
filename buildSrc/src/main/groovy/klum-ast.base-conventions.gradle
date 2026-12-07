@@ -1,3 +1,5 @@
+import org.gradle.jvm.tasks.Jar
+
 plugins {
     id 'signing'
     id 'maven-publish'
@@ -37,6 +39,15 @@ publishing.publications.configureEach {
                 email = 'stephan@blackbuild.com'
                 url = 'https://github.com/pauxus'
             }
+        }
+    }
+}
+
+def projectLicense = rootProject.layout.projectDirectory.file('LICENSE')
+tasks.withType(Jar).configureEach {
+    if (name in ['jar', 'sourcesJar', 'javadocJar', 'testFixturesJar']) {
+        from(projectLicense) {
+            into 'META-INF'
         }
     }
 }
