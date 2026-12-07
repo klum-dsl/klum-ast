@@ -248,6 +248,10 @@ Before handing off an overview or an orchestrator task, verify:
 
 ## KlumAST overlay
 
+The sole-dispatcher rule permits Hive to delegate planned slice dispatch to a feature driver within an
+[approved feature](../../../docs/agents/short-term-backlog.md#execute-approved-features). Hive remains the authoritative
+worker record. The delegation is specific to the assignment and leaves AFK dispatch with Hive.
+
 For KlumAST, use root `AGENTS.md` as the authoritative task-title and delivery/archive policy; use `docs/agents/short-term-backlog.md` for model-selection and task-boundary rules; use `docs/agents/issue-tracker.md` and `docs/agents/pull-requests.md` for GitHub and publication authority. Apply `klum-review-release` for release reconciliation, `klum-curate-issues` for issue inventories, `klum-grill-issue` for unresolved maintainer decisions, and `klum-implement-issue` only for accepted implementation work. The current release plan, issue-culture artifacts, ADRs, local GitHub state, and task threads supply the release-specific evidence.
 
 Follow the [approved-feature mandate](../../../docs/agents/short-term-backlog.md#execute-approved-features) for routine progression and stopping conditions. Work relying on AFK authority stays within its local-only overlay; tests, CI load, and local resource pressure may reduce that window's concurrency. License-plugin conflicts remain hard stops under `AGENTS.md`; do not adapt files or configuration to evade them.

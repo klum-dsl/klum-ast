@@ -5,9 +5,9 @@ Use this checklist for any pull request that changes public behavior, compatibil
 ## Worker draft-pull-request authorization
 
 A worker may push an assigned dedicated branch and open a draft PR without renewed permission for either a small,
-localized change following an established pattern or a bounded implementation slice assigned by Hive under an
-[approved feature plan](short-term-backlog.md#execute-approved-features). The small/localized limitation does not apply
-to that planned slice, even in an architecturally significant feature. In both cases:
+localized change following an established pattern or a bounded implementation slice assigned by Hive or its delegated
+driver under an [approved feature plan](short-term-backlog.md#execute-approved-features). The small/localized limitation
+does not apply to that planned slice, even in an architecturally significant feature. In both cases:
 
 - The issue or approved plan settles the intended behavior; no material product or maintainer decision remains.
 - The work does not require an unresolved cross-cutting architecture, compatibility, public or generated API, migration,
@@ -86,6 +86,14 @@ boundary and ask for direction.
 
 Draft preview is advisory. Follow the [D3 operational runbook](../implementation/issue-1127-draft-ready-timing.md):
 verify that promotion requests genuine current qualification, and verify authoritative results before merge under existing Hive authority.
+
+An approved-feature assignment normally allows the slice worker to cancel demonstrably superseded CI on its assigned PR,
+coordinating with the driver when assigned. Direct driver cancellation requires a specific grant. Verify channel authority,
+the assigned PR, old head, run and attempt against live state. Retain consequential failure and qualification evidence
+before cancelling. Establish that the run cannot serve current qualification and that cancellation affects only the assigned
+work. Leave current, unverified, or unrelated runs alone. Record cancellation as the actual outcome. Hive retains any
+[D1 evidence disposition](../implementation/issue-1127-s1-manual-admission.md#d1-manual-admission-record), including whether an
+obsolete cancellation can be retired. Required checks still apply.
 
 ## Architecture prose qualification authority
 
