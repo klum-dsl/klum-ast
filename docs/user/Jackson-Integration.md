@@ -71,6 +71,16 @@ dependencies {
 </dependencies>
 ```
 
+### Jackson Version
+
+The 4.2.x maintenance line defaults to Jackson Databind 2.21.9, from the Jackson 2.21 LTS line. The adapter brings
+Databind and its transitive Core and Annotations dependencies. For YAML input, add your own compatible
+`jackson-dataformat-yaml` dependency and configure the mapper as shown in [Managed Import](#managed-import).
+
+When building KlumAST from source, `-PjacksonVersion=2.14.2` selects the older supported endpoint for both the adapter
+and its YAML tests. Applications consuming a published adapter select their Jackson versions through their own
+dependency management.
+
 ### Module Registration
 
 Register the module through discovery or explicitly:

@@ -24,6 +24,12 @@ For examples of adding YAML to an existing Schema, follow the
 [keyed child sequences](#owned-sequence-structured-input), check how each item supplies its key. When upgrading
 from 3.x, also use the [Builder-first migration checklist](Builder-First-Migration.md).
 
+### Jackson adapter default
+
+If you use `klum-ast-jackson`, check your resolved Jackson dependencies and rerun representative imports and exports
+after upgrading to the 4.2.x maintenance release with Databind 2.21.9. Review any Jackson BOM or strict version constraints
+in your application. See [Jackson version setup](Jackson-Integration.md#jackson-version).
+
 ### Named-module helper repair
 
 The 4.2.x maintenance repair for [#1137](https://github.com/klum-dsl/klum-ast/issues/1137) corrects generated Builder

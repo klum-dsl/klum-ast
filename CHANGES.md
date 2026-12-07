@@ -1,5 +1,8 @@
 # Unreleased (4.2.x)
 
+- Update the optional `klum-ast-jackson` adapter default to Jackson Databind 2.21.9 (Jackson 2.21 LTS).
+  See [Jackson version setup](docs/user/Jackson-Integration.md#jackson-version).
+
 - Include the project’s MIT license at `META-INF/LICENSE` in published main, sources, Javadoc, and test-fixtures JARs
   ([#1170](https://github.com/klum-dsl/klum-ast/issues/1170)).
 - Repair Groovy 4/5 named-module Builder property assignment, including inherited writes in `@Builder.Method`,

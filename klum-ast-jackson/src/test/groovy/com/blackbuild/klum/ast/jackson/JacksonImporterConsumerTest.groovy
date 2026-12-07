@@ -68,7 +68,7 @@ class JacksonImporterConsumerTest extends Specification {
     @Issue(['463', '729'])
     def "an external static Groovy consumer compiles every importer mode against Jackson 2.21"() {
         given:
-        writeBuild('2.21.0', 'groovy')
+        writeBuild('2.21.9', 'groovy')
         writeModel()
         writeSource('consumer/src/main/groovy/example/StaticConsumer.groovy', '''
             package example
