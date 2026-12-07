@@ -51,6 +51,8 @@
 
 ## Fixes
 
+- Update the optional [Jackson 2 adapter](docs/user/Jackson-Integration.md#jackson-version) to Jackson Databind 2.23.0 by default.
+
 - Select the published Spock 2.4 Groovy 5.0 artifact for explicitly configured Groovy 5.1 patch versions. KlumAST's
   Groovy 5 compatibility lane continues to cover Groovy 5.0. See [Gradle plugin guidance](docs/user/Gradle-Plugins.md#comblackbuildconventiongroovy)
   ([#1110](https://github.com/klum-dsl/klum-ast/issues/1110)).
@@ -64,6 +66,8 @@
   artifacts with matching patched compiler/runtime versions; replacing the runtime alone does not repair older generated
   bytecode. See [migration guidance](docs/user/Migration.md#named-module-helper-repair)
   ([#1137](https://github.com/klum-dsl/klum-ast/issues/1137)).
+- Include the project’s MIT license at `META-INF/LICENSE` in published main, sources, Javadoc, and test-fixtures JARs
+  ([#1170](https://github.com/klum-dsl/klum-ast/issues/1170)).
 
 ## Release tooling
 
