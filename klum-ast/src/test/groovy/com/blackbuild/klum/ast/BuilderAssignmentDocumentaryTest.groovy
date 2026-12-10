@@ -175,6 +175,90 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         model.stored.isEmpty()
     }
 
+    def 'explicit strategies retain the #transform setter lock'() {
+        given:
+        def type = createClass(SCHEMA.replace('import com.blackbuild.klum.ast.DSL', """
+            import com.blackbuild.klum.ast.DSL
+            import groovy.transform.$transform
+            import java.util.concurrent.locks.ReentrantReadWriteLock
+        """).replace('@Builder.Assignment', """
+            @Builder.Assignment
+            @$transform
+        """).replace("                setCalls(calls + 1)", """
+                def field = getClass().getDeclaredField('$lockName')
+                field.accessible = true
+                def lock = field.get(this)
+                assert $holdsLock
+                setCalls(calls + 1)
+        """))
+
+        when:
+        def model = type.Create.With {
+            annotations([seed: 'value'])
+            annotations(AssignmentStrategy.SET, [:])
+        }
+
+        then:
+        model.calls == 2
+        model.stored.isEmpty()
+
+        where:
+        transform       | lockName         | holdsLock
+        'Synchronized'  | '$lock'          | 'Thread.holdsLock(lock)'
+        'WithReadLock'  | '$reentrantlock' | '((ReentrantReadWriteLock) lock).readHoldCount > 0'
+        'WithWriteLock' | '$reentrantlock' | '((ReentrantReadWriteLock) lock).isWriteLockedByCurrentThread()'
+    }
+
+    def 'a declaration default rejects @#transform instead of bypassing the transform'() {
+        when:
+        createClass(SCHEMA.replace('import com.blackbuild.klum.ast.DSL', """
+            import com.blackbuild.klum.ast.DSL
+            import groovy.transform.$transform
+        """).replace('@Builder.Assignment', """
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @$declaration
+        """))
+
+        then:
+        def error = thrown(MultipleCompilationErrorsException)
+        error.message.contains("Cannot apply an assignment default to annotations with method transform @$transform")
+
+        where:
+        transform       | declaration
+        'Synchronized'  | 'Synchronized'
+        'WithReadLock'  | 'WithReadLock'
+        'WithWriteLock' | 'WithWriteLock'
+        'TimedInterrupt' | 'TimedInterrupt(value = 10L, applyToAllClasses = false)'
+    }
+
+    def 'a descendant cannot replace an inherited assignment overload'() {
+        given:
+        createClass(SCHEMA.replace('@Builder.Assignment', declaration))
+
+        when:
+        createClass('''
+            @DSL
+            class ChildMetadata extends Metadata {
+                @Builder.Method
+                void annotations(Map<String, String> value) {
+                    setStored(value)
+                }
+
+                @Builder.Method
+                void annotations(AssignmentStrategy strategy, Map<String, String> value) {
+                    setStored(value)
+                }
+            }
+        ''')
+
+        then:
+        def error = thrown(MultipleCompilationErrorsException)
+        error.message.toLowerCase(Locale.ROOT).contains('final')
+
+        where:
+        declaration << ['@Builder.Assignment', '@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)']
+    }
+
     def 'rejects competing direct and domain assignment strategies on the same setter'() {
         given:
         createNonDslClass('''
@@ -395,7 +479,6 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         import com.blackbuild.klum.ast.Builder
         import com.blackbuild.klum.ast.DSL
         import com.blackbuild.klum.ast.runtime.KlumModelException
-import org.codehaus.groovy.control.MultipleCompilationErrorsException
 
         @DSL
         class Metadata {

@@ -383,8 +383,9 @@ public final class GeneratedDslSupport {
         apiMethod.setGenericsTypes(projectGenericsTypes(implementationMethod.getGenericsTypes()));
         copyAnnotationsFromSourceToTarget(implementationMethod, apiMethod, Collections.emptyList());
         copyProjectedDocumentation(implementationMethod, apiMethod);
-        if (BuilderAssignment.isOverload(implementationMethod))
+        if (BuilderAssignment.isOverload(implementationMethod)) {
             apiMethod.putNodeMetaData(BuilderAssignment.class, Boolean.TRUE);
+        }
         publicInterface.addMethod(apiMethod);
         implementationMethod.setNodeMetaData(API_METHOD_METADATA_KEY, apiMethod);
         addProjectedRelationshipClosureOmission(publicInterface, apiMethod, hasGeneratedRelationshipCreatorTag(implementationMethod));

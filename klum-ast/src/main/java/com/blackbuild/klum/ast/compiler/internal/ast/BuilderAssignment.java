@@ -39,6 +39,7 @@ import org.codehaus.groovy.ast.expr.MethodCallExpression;
 import org.codehaus.groovy.ast.expr.PropertyExpression;
 import org.codehaus.groovy.ast.expr.VariableExpression;
 import org.codehaus.groovy.control.SourceUnit;
+import org.codehaus.groovy.transform.GroovyASTTransformationClass;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -51,7 +52,9 @@ import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.a
 import static org.codehaus.groovy.ast.ClassHelper.VOID_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.make;
 import static org.codehaus.groovy.ast.tools.GeneralUtils.*;
+import static groovyjarjarasm.asm.Opcodes.ACC_FINAL;
 import static groovyjarjarasm.asm.Opcodes.ACC_PRIVATE;
+import static groovyjarjarasm.asm.Opcodes.ACC_PUBLIC;
 import static groovyjarjarasm.asm.Opcodes.ACC_PROTECTED;
 import static groovyjarjarasm.asm.Opcodes.ACC_SYNCHRONIZED;
 import static groovyjarjarasm.asm.Opcodes.ACC_SYNTHETIC;
@@ -63,6 +66,7 @@ final class BuilderAssignment {
     private static final String DISPATCH_PREFIX = "$klum$assignmentDispatch$";
     private static final Set<String> TYPE_CHECKING_ANNOTATIONS = Set.of(
             CompileStatic.class.getName(), CompileDynamic.class.getName(), TypeChecked.class.getName());
+    private static final ClassNode LOCAL_TRANSFORM = make(GroovyASTTransformationClass.class);
     private static final String MUTATION_GUARD = "$klum$assertMutable";
     private static final ClassNode STRATEGY = make(AssignmentStrategy.class);
     private static final ClassNode OPT_IN = make(Builder.Assignment.class);
@@ -121,6 +125,9 @@ final class BuilderAssignment {
         }
 
         boolean hasDefault = optedIn && skipsEmpty(declarations.get(0));
+        if (hasDefault) {
+            validateBodyTransforms(source, setter);
+        }
         MethodNode target = hasDefault ? wrapSetter(builder, setter) : setter;
         if (hasDefault || inheritedDispatch != null) {
             // Explicit calls remain virtual even when the ordinary method applies a declaration policy.
@@ -142,6 +149,19 @@ final class BuilderAssignment {
             if (dispatch != null) return dispatch;
         }
         return null;
+    }
+
+    private static void validateBodyTransforms(SourceUnit source, MethodNode setter) {
+        for (AnnotationNode annotation : setter.getAnnotations()) {
+            ClassNode type = annotation.getClassNode();
+            String name = type.getName();
+            if (!type.getAnnotations(LOCAL_TRANSFORM).isEmpty()
+                    && !TYPE_CHECKING_ANNOTATIONS.contains(name)) {
+                addCompileError(source, "Cannot apply an assignment default to " + setter.getName()
+                        + " with method transform @" + type.getNameWithoutPackage()
+                        + ". Use an explicit assignment strategy on the call instead.", setter);
+            }
+        }
     }
 
     private static MethodNode wrapSetter(ClassNode builder, MethodNode setter) {
@@ -183,6 +203,7 @@ final class BuilderAssignment {
         VariableExpression mode = varX(strategy);
 
         MethodBuilder.createPublicMethod(setter.getName())
+                .mod(ACC_PUBLIC | ACC_FINAL)
                 .returning(VOID_TYPE)
                 .params(strategy, payload)
                 .setGenericsTypes(setter.getGenericsTypes())
@@ -242,8 +263,9 @@ final class BuilderAssignment {
         List<Parameter> parameters = new ArrayList<>(List.of(method.getParameters()));
         // Groovy generates shortened signatures by omitting defaulted parameters from right to left.
         for (int i = parameters.size() - 1; i >= 0 && parameters.size() > 2; i--) {
-            if (parameters.get(i).hasInitialExpression())
+            if (parameters.get(i).hasInitialExpression()) {
                 parameters.remove(i);
+            }
         }
         return parameters.size() == 2
                 && parameters.get(0).getOriginType().redirect().equals(STRATEGY)
