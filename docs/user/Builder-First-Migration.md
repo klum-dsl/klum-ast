@@ -279,6 +279,10 @@ Metadata.Create.With {
 }
 ```
 
+With a `SKIP_NULL_OR_EMPTY` default, `annotations(null)` skips the setter, just as a source expression that evaluates to
+null does. To run the original setter's null handling, call `annotations(AssignmentStrategy.SET, null)`. If the setter
+rejects null, that call still reports its original error.
+
 Use one direct or domain assignment declaration on a setter. A bare `@Builder.Assignment` retains ordinary assignment as
 the default. An admitted Struct operation that calls the setter uses the declaration policy after input validation.
 
