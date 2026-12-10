@@ -1,0 +1,280 @@
+/*
+ * The MIT License (MIT)
+ *
+ * Copyright (c) 2015-2026 Stephan Pauxberger
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+package com.blackbuild.klum.ast
+
+import com.blackbuild.klum.ast.runtime.KlumModelException
+import org.codehaus.groovy.control.MultipleCompilationErrorsException
+import spock.lang.Issue
+import spock.lang.See
+import spock.lang.Tag
+
+import javax.tools.ToolProvider
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
+
+@Issue('1195')
+@Tag('documentary')
+@See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Builder-First-Migration.md#explicit-assignment-strategies')
+class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
+
+    def 'an explicit assignment strategy controls an existing typed Map replacement setter'() {
+        given:
+        def type = createClass(SCHEMA)
+        def supplied = [fresh: 'value']
+        def invocations = []
+
+        when:
+        def model = type.Create.With {
+            annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, null)
+            assert calls == 0
+            annotations([seed: 'value'])
+            annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, [:])
+            assert stored == [seed: 'value']
+            annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, supplied)
+            assert stored.is(supplied)
+            annotations(AssignmentStrategy.SET, [:])
+            invocations.add(calls)
+        }
+
+        then:
+        model.stored.isEmpty()
+        invocations == [3]
+        def api = getClass('Metadata_DSL$Builder')
+        api.getMethod('annotations', AssignmentStrategy, Map).genericParameterTypes[1].typeName ==
+                'java.util.Map<java.lang.String, java.lang.String>'
+    }
+
+    def 'bare and explicit null retain the setter error'() {
+        given:
+        def type = createClass(SCHEMA)
+
+        when:
+        type.Create.With {
+            if (explicit) {
+                annotations(AssignmentStrategy.SET, null)
+            } else {
+                annotations(null)
+            }
+        }
+
+        then:
+        def error = thrown(KlumModelException)
+        error.message.contains('annotations requires a Map')
+
+        where:
+        explicit << [false, true]
+    }
+
+    def 'a sealed Builder rejects skip before evaluating Map emptiness'() {
+        given:
+        def type = createClass(SCHEMA)
+        def captured = []
+        def model = type.Create.With {
+            annotations([seed: 'value'])
+            captured.add(delegate)
+        }
+        def incoming = new LinkedHashMap<String, String>() {
+            @Override
+            boolean isEmpty() {
+                throw new AssertionError((Object) 'evaluated input after the Construction session')
+            }
+        }
+
+        when:
+        captured.first().annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, incoming)
+
+        then:
+        def error = thrown(KlumModelException)
+        error.message.contains('Construction session has completed')
+        model.stored == [seed: 'value']
+        model.calls == 1
+    }
+
+    def 'strategy overload is callable from separately compiled Java and Groovy against a Schema JAR'() {
+        given:
+        createClass(SCHEMA)
+        File schemaJar = new File(tempFolder.root, 'schema.jar')
+        File schemaClasses = compilerConfiguration.targetDirectory
+        schemaJar.withOutputStream { output ->
+            new JarOutputStream(output).withCloseable { jar ->
+                schemaClasses.eachFileRecurse { file ->
+                    if (file.isFile()) {
+                        jar.putNextEntry(new JarEntry(schemaClasses.toPath().relativize(file.toPath()).toString()))
+                        file.withInputStream { it.transferTo(jar) }
+                        jar.closeEntry()
+                    }
+                }
+            }
+        }
+        File source = new File(tempFolder.root, 'MapWriter.java')
+        source.text = '''
+            import com.blackbuild.klum.ast.AssignmentStrategy;
+            import java.util.Map;
+
+            public final class MapWriter {
+                public static void configure(Metadata_DSL.Builder<Metadata> builder) {
+                    builder.annotations(Map.of("seed", "value"));
+                    builder.annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, Map.of());
+                    builder.annotations(AssignmentStrategy.SET, Map.of("java", "value"));
+                }
+            }
+        '''
+        File javaClasses = tempFolder.newFolder('java-consumer')
+        String classpath = [System.getProperty('java.class.path'), schemaJar.absolutePath].join(File.pathSeparator)
+        assert ToolProvider.systemJavaCompiler.run(
+                null, null, null, '-classpath', classpath, '-d', javaClasses.absolutePath, source.absolutePath) == 0
+        def binaryLoader = new URLClassLoader([schemaJar.toURI().toURL(), javaClasses.toURI().toURL()] as URL[], oldLoader)
+        def groovyLoader = new GroovyClassLoader(binaryLoader)
+
+        when:
+        def api = binaryLoader.loadClass('Metadata_DSL$Builder')
+        def configure = binaryLoader.loadClass('MapWriter').getMethod('configure', api)
+        def fromJava = binaryLoader.loadClass('MetadataOwner').Create.With {
+            metadata {
+                configure.invoke(null, delegate)
+            }
+        }.metadata
+        def writer = groovyLoader.parseClass('''
+            import com.blackbuild.klum.ast.AssignmentStrategy
+            import groovy.transform.CompileStatic
+
+            class GroovyMapWriter {
+                @CompileStatic
+                static MetadataOwner checked() {
+                    MetadataOwner.Create.With {
+                        metadata {
+                            annotations([seed: 'value'])
+                            annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, [:])
+                            annotations(AssignmentStrategy.SET, ['static': 'value'])
+                        }
+                    }
+                }
+
+                static MetadataOwner dynamic() {
+                    MetadataOwner.Create.With {
+                        metadata {
+                            annotations(AssignmentStrategy.SET, [dynamic: 'value'])
+                        }
+                    }
+                }
+            }
+        ''')
+        def fromStaticGroovy = writer.checked().metadata
+        def fromDynamicGroovy = writer.dynamic().metadata
+
+        then:
+        fromJava.stored == [java: 'value']
+        fromJava.calls == 2
+        fromStaticGroovy.stored == ['static': 'value']
+        fromStaticGroovy.calls == 2
+        fromDynamicGroovy.stored == [dynamic: 'value']
+        fromDynamicGroovy.calls == 1
+
+        cleanup:
+        groovyLoader?.close()
+        binaryLoader?.close()
+    }
+
+    def 'ordinary named-map dispatch matches a Schema without opt-in for existing inputs'() {
+        given:
+        def baseline = createClass(SCHEMA.replace('Metadata', 'PlainMetadata').replace('@Builder.Assignment', ''))
+        def optedIn = createClass(SCHEMA)
+
+        when:
+        def before = baseline.Create.With(annotations: input)
+        def after = optedIn.Create.With(annotations: input)
+
+        then:
+        before.stored == [named: 'value']
+        after.stored == before.stored
+        after.calls == before.calls
+
+        where:
+        input << [[named: 'value'], ['legacy', [named: 'value']], [null, [named: 'value']]]
+    }
+
+    def 'compiled Struct input keeps using the ordinary operation'() {
+        given:
+        createClass(SCHEMA)
+        createClass(SCHEMA.replace('Metadata', 'PlainMetadata').replace('@Builder.Assignment', ''))
+        def binaryLoader = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
+        def optedIn = binaryLoader.loadClass('Metadata')
+        def baseline = binaryLoader.loadClass('PlainMetadata')
+        Map input = parseYaml('stored: {struct: value}')
+
+        expect:
+        optedIn.Create.FromStruct(input).stored == [struct: 'value']
+        baseline.Create.FromStruct(input).stored == [struct: 'value']
+
+        cleanup:
+        binaryLoader?.close()
+    }
+
+    def 'an authored overload with a default argument may already reserve the strategy signature'() {
+        when:
+        createClass(SCHEMA.replace('int calls', '''
+            int calls
+
+            @Builder.Method
+            void annotations(AssignmentStrategy mode, Map<String, String> value, String note = '') {
+                setStored(value)
+            }
+        '''))
+
+        then:
+        def error = thrown(MultipleCompilationErrorsException)
+        error.message.contains('Assignment overload conflicts with an existing annotations(AssignmentStrategy, Map)')
+    }
+
+    private static final String SCHEMA = '''
+        import com.blackbuild.klum.ast.Builder
+        import com.blackbuild.klum.ast.DSL
+        import com.blackbuild.klum.ast.runtime.KlumModelException
+import org.codehaus.groovy.control.MultipleCompilationErrorsException
+
+        @DSL
+        class Metadata {
+            Map<String, String> stored
+            int calls
+
+            @Builder.Method
+            void annotations(String source, Map<String, String> value) {
+                annotations(value)
+            }
+
+            @Builder.Method
+            @Builder.Assignment
+            void annotations(Map<String, String> value) {
+                if (value == null) throw new KlumModelException('annotations requires a Map')
+                setCalls(calls + 1)
+                setStored(value)
+            }
+        }
+
+        @DSL
+        class MetadataOwner {
+            Metadata metadata
+        }
+    '''
+}

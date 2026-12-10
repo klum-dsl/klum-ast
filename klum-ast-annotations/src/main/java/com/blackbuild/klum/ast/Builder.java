@@ -79,6 +79,16 @@ public final class Builder {
     }
 
     /**
+     * Adds the experimental assignment-strategy overload to a public void Builder method
+     * that already accepts a typed Map as its sole argument.
+     */
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.SOURCE)
+    @Documented
+    public @interface Assignment {
+    }
+
+    /**
      * Projects one DSL Object parameter to its exact generated Builder type in the method's Builder-side contract.
      *
      * <p>The completed-Model method retains the declared Model type. Only the explicitly annotated position changes in

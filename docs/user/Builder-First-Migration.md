@@ -210,6 +210,39 @@ method is unambiguous and remains silent. A non-void return unrelated to the fie
 declaration; rename it or make it setter-like. Methods without a
 same-named writable field retain their existing map-method fallback without a diagnostic.
 
+### Explicit assignment strategies
+
+An authored whole-value Map setter can opt into a strategy-first overload with `@Builder.Assignment` on a public
+`void @Builder.Method` with one typed Map parameter and no default argument or declared exceptions.
+
+```groovy
+import com.blackbuild.klum.ast.AssignmentStrategy
+import com.blackbuild.klum.ast.Builder
+import com.blackbuild.klum.ast.DSL
+
+@DSL
+class Metadata {
+    Map<String, String> stored
+
+    @Builder.Method
+    @Builder.Assignment
+    void annotations(Map<String, String> value) {
+        setStored(value)
+    }
+}
+
+Metadata.Create.With {
+    annotations([existing: 'value'])
+    annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, [:]) // preserves the existing entries
+    annotations(AssignmentStrategy.SET, [:])                // passes an empty Map to the setter
+}
+```
+
+The two-argument overload checks that the Builder is active and mutable. `SKIP_NULL_OR_EMPTY` skips the original
+setter for a null or empty Map. `SET` forwards the input, including null, to the original setter. The original setter
+determines how it validates and stores the value. The strategy is selected per call and the ordinary one-argument
+setter remains available.
+
 ### 2. Compile and Run a Representative Model
 
 Compile and execute at least one real root configuration. A unit test that calls `Config.Create.With` is usually the
