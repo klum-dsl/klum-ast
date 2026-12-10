@@ -243,6 +243,45 @@ setter for a null or empty Map. `SET` forwards the input, including null, to the
 determines how it validates and stores the value. The strategy is selected per call and the ordinary one-argument
 setter remains available.
 
+Declare a default on an individual setter by supplying the strategy to `@Builder.Assignment`. When several setters
+share the same convention, declare it on a method-targeted domain annotation instead:
+
+```groovy
+import com.blackbuild.klum.ast.AssignmentStrategy
+import com.blackbuild.klum.ast.Builder
+import com.blackbuild.klum.ast.DSL
+
+import java.lang.annotation.ElementType
+import java.lang.annotation.Retention
+import java.lang.annotation.RetentionPolicy
+import java.lang.annotation.Target
+
+@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+@interface OptionalMetadata {}
+
+@DSL
+class Metadata {
+    Map<String, String> stored
+
+    @Builder.Method
+    @OptionalMetadata
+    void annotations(Map<String, String> value) {
+        setStored(value)
+    }
+}
+
+Metadata.Create.With {
+    annotations([existing: 'value'])
+    annotations([:])                         // uses the default and preserves the entries
+    annotations(AssignmentStrategy.SET, [:]) // bypasses the default and replaces the Map
+}
+```
+
+Use one direct or domain assignment declaration on a setter. A bare `@Builder.Assignment` retains ordinary assignment as
+the default. An admitted Struct operation that calls the setter uses the declaration policy after input validation.
+
 ### 2. Compile and Run a Representative Model
 
 Compile and execute at least one real root configuration. A unit test that calls `Config.Create.With` is usually the

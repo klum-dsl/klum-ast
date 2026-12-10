@@ -81,11 +81,15 @@ public final class Builder {
     /**
      * Adds the experimental assignment-strategy overload to a public void Builder method
      * that already accepts a typed Map as its sole argument.
+     *
+     * <p>May be supplied directly or by a domain annotation on the method.</p>
      */
-    @Target(ElementType.METHOD)
-    @Retention(RetentionPolicy.SOURCE)
+    @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE})
+    @Retention(RetentionPolicy.RUNTIME)
     @Documented
     public @interface Assignment {
+        /** Strategy for the ordinary one-argument call. An explicit strategy takes precedence. */
+        AssignmentStrategy value() default AssignmentStrategy.SET;
     }
 
     /**

@@ -26,11 +26,17 @@ package com.blackbuild.klum.ast.compiler.internal.ast;
 import com.blackbuild.klum.ast.AssignmentStrategy;
 import com.blackbuild.klum.ast.Builder;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedKlumBuilder;
+import groovy.transform.CompileDynamic;
+import groovy.transform.CompileStatic;
+import groovy.transform.TypeChecked;
+import org.codehaus.groovy.ast.AnnotationNode;
 import org.codehaus.groovy.ast.ClassNode;
 import org.codehaus.groovy.ast.GenericsType;
 import org.codehaus.groovy.ast.MethodNode;
 import org.codehaus.groovy.ast.Parameter;
+import org.codehaus.groovy.ast.expr.Expression;
 import org.codehaus.groovy.ast.expr.MethodCallExpression;
+import org.codehaus.groovy.ast.expr.PropertyExpression;
 import org.codehaus.groovy.ast.expr.VariableExpression;
 import org.codehaus.groovy.control.SourceUnit;
 
@@ -39,15 +45,24 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
 import static org.codehaus.groovy.ast.ClassHelper.VOID_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.make;
 import static org.codehaus.groovy.ast.tools.GeneralUtils.*;
+import static groovyjarjarasm.asm.Opcodes.ACC_PRIVATE;
+import static groovyjarjarasm.asm.Opcodes.ACC_PROTECTED;
+import static groovyjarjarasm.asm.Opcodes.ACC_SYNCHRONIZED;
+import static groovyjarjarasm.asm.Opcodes.ACC_SYNTHETIC;
 
-/** Generates the explicit strategy-first overload for opted-in authored Map setters. */
+/** Generates the strategy-first overload and the optional declaration policy for authored Map setters. */
 final class BuilderAssignment {
 
+    private static final String BODY_PREFIX = "$klum$assignmentBody$";
+    private static final String DISPATCH_PREFIX = "$klum$assignmentDispatch$";
+    private static final Set<String> TYPE_CHECKING_ANNOTATIONS = Set.of(
+            CompileStatic.class.getName(), CompileDynamic.class.getName(), TypeChecked.class.getName());
     private static final String MUTATION_GUARD = "$klum$assertMutable";
     private static final ClassNode STRATEGY = make(AssignmentStrategy.class);
     private static final ClassNode OPT_IN = make(Builder.Assignment.class);
@@ -58,54 +73,143 @@ final class BuilderAssignment {
     static void generate(ClassNode model, ClassNode builder, SourceUnit source) {
         model.getMethods().stream()
                 .filter(method -> method.getDeclaringClass().equals(model))
-                .filter(BuilderAssignment::optsIn)
+                .filter(method -> !assignmentDeclarations(method).isEmpty())
                 .forEach(method -> reportIneligible(source, method));
 
         // Collect before modifying the Builder method table.
         builder.getMethods().stream()
                 .filter(method -> method.getDeclaringClass().equals(builder))
-                .filter(BuilderAssignment::optsIn)
                 .toList()
                 .forEach(method -> generate(builder, source, method));
     }
 
-    private static boolean optsIn(MethodNode method) {
-        return !method.getAnnotations(OPT_IN).isEmpty();
+    private static List<AnnotationNode> assignmentDeclarations(MethodNode method) {
+        List<AnnotationNode> declarations = new ArrayList<>();
+        for (AnnotationNode annotation : method.getAnnotations()) {
+            ClassNode type = annotation.getClassNode();
+            if (type.equals(OPT_IN)) {
+                declarations.add(annotation);
+            } else {
+                declarations.addAll(type.getAnnotations(OPT_IN));
+            }
+        }
+        return declarations;
     }
 
     private static void generate(ClassNode builder, SourceUnit source, MethodNode setter) {
-        if (!isEligible(setter)) {
+        List<AnnotationNode> declarations = assignmentDeclarations(setter);
+        if (declarations.size() > 1) {
+            addCompileError(source, "Conflicting assignment strategies on " + setter.getName()
+                    + ". Declare one direct or domain assignment strategy.", setter);
+            return;
+        }
+
+        boolean optedIn = !declarations.isEmpty();
+        if (optedIn && !isEligible(setter)) {
             reportIneligible(source, setter);
             return;
         }
-        if (builder.getMethods(setter.getName()).stream().anyMatch(BuilderAssignment::hasStrategySignature)) {
+        if (!isMapOperation(setter)) return;
+
+        MethodNode inheritedDispatch = inheritedDispatch(builder, setter);
+        if (!optedIn && inheritedDispatch == null) return;
+        if (optedIn && inheritedDispatch == null
+                && builder.getMethods(setter.getName()).stream().anyMatch(BuilderAssignment::hasStrategySignature)) {
             addCompileError(source, "Assignment overload conflicts with an existing " + setter.getName()
                     + "(AssignmentStrategy, Map) method.", setter);
             return;
         }
 
+        boolean hasDefault = optedIn && skipsEmpty(declarations.get(0));
+        MethodNode target = hasDefault ? wrapSetter(builder, setter) : setter;
+        if (hasDefault || inheritedDispatch != null) {
+            // Explicit calls remain virtual even when the ordinary method applies a declaration policy.
+            target = addDispatchMethod(builder, setter, target);
+        }
+        if (optedIn && inheritedDispatch == null) {
+            addStrategyOverload(builder, setter, target);
+        }
+    }
+
+    private static boolean skipsEmpty(AnnotationNode declaration) {
+        return declaration.getMember("value") instanceof PropertyExpression strategy
+                && AssignmentStrategy.SKIP_NULL_OR_EMPTY.name().equals(strategy.getPropertyAsString());
+    }
+
+    private static MethodNode inheritedDispatch(ClassNode builder, MethodNode setter) {
+        for (ClassNode parent = builder.getSuperClass(); parent != null; parent = parent.getSuperClass()) {
+            MethodNode dispatch = parent.getDeclaredMethod(DISPATCH_PREFIX + setter.getName(), setter.getParameters());
+            if (dispatch != null) return dispatch;
+        }
+        return null;
+    }
+
+    private static MethodNode wrapSetter(ClassNode builder, MethodNode setter) {
+        Parameter original = setter.getParameters()[0];
+        Parameter publicParameter = param(original.getOriginType(), original.getName());
+        publicParameter.addAnnotations(original.getAnnotations());
+
+        MethodNode body = builder.addMethod(BODY_PREFIX + setter.getName(),
+                ACC_PRIVATE | ACC_SYNTHETIC | (setter.getModifiers() & ACC_SYNCHRONIZED),
+                VOID_TYPE, new Parameter[]{original}, ClassNode.EMPTY_ARRAY, setter.getCode());
+        body.setSynthetic(true);
+        body.setSourcePosition(setter);
+        body.setGenericsTypes(setter.getGenericsTypes());
+        setter.getAnnotations().stream()
+                .filter(annotation -> TYPE_CHECKING_ANNOTATIONS.contains(annotation.getClassNode().getName()))
+                .forEach(body::addAnnotation);
+
+        VariableExpression value = varX(publicParameter);
+        setter.setParameters(new Parameter[]{publicParameter});
+        // A super call applies this declaration's policy and body, even if a child overrides the virtual bridge.
+        setter.setCode(block(stmt(mutationGuard()), ifS(nonempty(value), stmt(callSetter(body, value)))));
+        return body;
+    }
+
+    private static MethodNode addDispatchMethod(ClassNode builder, MethodNode setter, MethodNode target) {
+        Parameter parameter = param(setter.getParameters()[0].getOriginType(), "value");
+        MethodNode method = builder.addMethod(DISPATCH_PREFIX + setter.getName(),
+                ACC_PROTECTED | ACC_SYNTHETIC, VOID_TYPE, new Parameter[]{parameter}, ClassNode.EMPTY_ARRAY,
+                stmt(callSetter(target, varX(parameter))));
+        method.setSynthetic(true);
+        method.setGenericsTypes(setter.getGenericsTypes());
+        return method;
+    }
+
+    private static void addStrategyOverload(ClassNode builder, MethodNode setter, MethodNode target) {
         Parameter strategy = param(STRATEGY, "strategy");
         Parameter payload = param(setter.getParameters()[0].getOriginType(), "value");
         VariableExpression value = varX(payload);
         VariableExpression mode = varX(strategy);
-        MethodCallExpression guard = callX(varX("this"), MUTATION_GUARD);
-        guard.setMethodTarget(make(GeneratedKlumBuilder.class).getDeclaredMethod(MUTATION_GUARD, Parameter.EMPTY_ARRAY));
-        MethodCallExpression assign = callX(varX("this"), setter.getName(), args(value));
-        assign.setMethodTarget(setter);
 
         MethodBuilder.createPublicMethod(setter.getName())
                 .returning(VOID_TYPE)
                 .params(strategy, payload)
+                .setGenericsTypes(setter.getGenericsTypes())
                 .sourceLinkTo(setter)
                 .documentationTitle("Applies an explicit assignment strategy before calling the ordinary setter.")
-                .statement(guard)
+                .statement(mutationGuard())
                 .statement(callX(classX(Objects.class), "requireNonNull", args(mode, constX("strategy"))))
-                .statement(ifS(
-                        orX(eqX(mode, propX(classX(STRATEGY), "SET")),
-                                andX(notNullX(value), notX(callX(value, "isEmpty")))),
-                        stmt(assign)))
+                .statement(ifS(orX(eqX(mode, propX(classX(STRATEGY), "SET")), nonempty(value)),
+                        stmt(callSetter(target, value))))
                 .addTo(builder)
                 .putNodeMetaData(BuilderAssignment.class, Boolean.TRUE);
+    }
+
+    private static MethodCallExpression mutationGuard() {
+        MethodCallExpression guard = callX(varX("this"), MUTATION_GUARD);
+        guard.setMethodTarget(make(GeneratedKlumBuilder.class).getDeclaredMethod(MUTATION_GUARD, Parameter.EMPTY_ARRAY));
+        return guard;
+    }
+
+    private static Expression nonempty(VariableExpression value) {
+        return andX(notNullX(value), notX(callX(value, "isEmpty")));
+    }
+
+    private static MethodCallExpression callSetter(MethodNode target, VariableExpression payload) {
+        MethodCallExpression call = callX(varX("this"), target.getName(), args(payload));
+        call.setMethodTarget(target);
+        return call;
     }
 
     static boolean isOverload(MethodNode method) {
@@ -113,13 +217,18 @@ final class BuilderAssignment {
     }
 
     private static boolean isEligible(MethodNode method) {
-        return method.isPublic() && !method.isStatic() && !method.isAbstract()
-                && method.getReturnType().equals(VOID_TYPE)
+        return isMapOperation(method)
                 && !method.getAnnotations(BUILDER_METHOD).isEmpty()
-                && method.getParameters().length == 1
                 && !method.getParameters()[0].hasInitialExpression()
                 && isTypedMap(method.getParameters()[0].getOriginType())
                 && method.getExceptions().length == 0;
+    }
+
+    private static boolean isMapOperation(MethodNode method) {
+        return method.isPublic() && !method.isStatic() && !method.isAbstract()
+                && method.getReturnType().equals(VOID_TYPE)
+                && method.getParameters().length == 1
+                && method.getParameters()[0].getOriginType().redirect().getName().equals(Map.class.getName());
     }
 
     private static boolean isTypedMap(ClassNode type) {
