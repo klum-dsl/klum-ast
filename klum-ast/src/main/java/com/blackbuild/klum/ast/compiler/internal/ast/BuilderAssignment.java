@@ -50,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.createGeneratedAnnotation;
@@ -142,11 +143,17 @@ final class BuilderAssignment {
     }
 
     private static void inheritStringDispatch(ClassNode builder, MethodNode method) {
-        if (method.isPublic() && !method.isStatic() && !method.isAbstract()
-                && method.getReturnType().equals(STRING_TYPE) && method.getParameters().length == 1
-                && payloadType(method, 0).equals(STRING_TYPE) && inheritedDispatch(builder, method) != null) {
-            addDispatchMethod(builder, method, method);
-        }
+        if (!method.isPublic() || method.isStatic() || method.isAbstract()
+                || !method.getReturnType().equals(STRING_TYPE)) return;
+        List<Parameter> signature = findCall(method, parameters -> parameters.size() == 1
+                && parameters.get(0).getOriginType().equals(STRING_TYPE));
+        if (signature.isEmpty()) return;
+
+        MethodNode inheritedSetter = builder.getSuperClass().getMethod(method.getName(), signature.toArray(Parameter[]::new));
+        if (inheritedSetter == null || inheritedDispatch(builder, inheritedSetter) == null) return;
+
+        // Bind to the inherited JVM signature so virtual dispatch also finds Groovy's late-generated default-argument methods.
+        addDispatchMethod(builder, inheritedSetter, inheritedSetter);
     }
 
     private static List<AnnotationNode> assignmentDeclarations(AnnotatedNode site) {
@@ -278,7 +285,7 @@ final class BuilderAssignment {
                 .params(strategy, payload)
                 .setGenericsTypes(setter.getGenericsTypes())
                 .sourceLinkTo(setter)
-                .documentationTitle("Applies an explicit assignment strategy before calling the ordinary setter.")
+                .documentationTitle("Applies the supplied assignment strategy in place of any declaration default.")
                 .statement(mutationGuard())
                 .statement(callX(classX(Objects.class), "requireNonNull", args(mode, constX("strategy"))));
         Expression acceptsNonNullValue = orX(strategyIs(mode, AssignmentStrategy.SKIP_NULL), notEmpty(value));
@@ -360,14 +367,18 @@ final class BuilderAssignment {
     }
 
     private static List<Parameter> conflictingCall(MethodNode method) {
+        return findCall(method, BuilderAssignment::acceptsTwoNulls);
+    }
+
+    private static List<Parameter> findCall(MethodNode method, Predicate<List<Parameter>> matches) {
         List<Parameter> parameters = new ArrayList<>(List.of(method.getParameters()));
-        if (acceptsTwoNulls(parameters)) return parameters;
+        if (matches.test(parameters)) return parameters;
 
         // Groovy generates shortened signatures by omitting defaulted parameters from right to left.
         for (int i = parameters.size() - 1; i >= 0 && parameters.size() > 1; i--) {
             if (parameters.get(i).hasInitialExpression()) {
                 parameters.remove(i);
-                if (acceptsTwoNulls(parameters)) return parameters;
+                if (matches.test(parameters)) return parameters;
             }
         }
         return List.of();

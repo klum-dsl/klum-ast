@@ -391,6 +391,9 @@ class StringAssignmentTest extends AbstractDSLSpec {
                 public static String configure(Service_DSL.Builder<Service> builder) {
                     builder.description(1, "from Java");
                     builder.description(null);
+                    if (!"from Java".equals(builder.getDescription())) {
+                        throw new AssertionError("Expected the ordinary call to preserve the description");
+                    }
                     return builder.description(AssignmentStrategy.SET, "");
                 }
             }
@@ -481,7 +484,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
         parent?.close()
     }
 
-    def 'a #boundary descendant can override a defaulted String setter and invoke the ordinary super call'() {
+    def 'a #boundary descendant can override a defaulted String setter with #signature'() {
         given:
         String childSource = '''
             @DSL
@@ -499,7 +502,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
                     "assigned: $value"
                 }
             }
-        '''
+        '''.replace('String value)', signature + ')')
         URLClassLoader binaries
         GroovyClassLoader compiler
         def child
@@ -521,22 +524,29 @@ class StringAssignmentTest extends AbstractDSLSpec {
             assert description('use super') == 'assigned: use super'
             assert calls == 1
             assert description == 'seeded'
-            assert description(AssignmentStrategy.SET, '') == 'assigned: '
+            assert description(AssignmentStrategy.SET, 'use super') == 'assigned: use super'
             assert calls == 2
+            assert description == 'seeded'
+            assert description(AssignmentStrategy.SET, '') == 'assigned: '
+            assert calls == 3
             assert description == ''
             assert description(null) == 'assigned: null'
         }
 
         then:
         result.description == null
-        result.calls == 3
+        result.calls == 4
 
         cleanup:
         compiler?.close()
         binaries?.close()
 
         where:
-        boundary << ['same-source', 'binary']
+        boundary      | signature
+        'same-source' | 'String value'
+        'same-source' | 'String value, int ignored = 0'
+        'binary'      | 'String value'
+        'binary'      | 'String value, int ignored = 0'
     }
 
     def 'compiled Struct and YAML use the ordinary String operation and exclude the selector'() {
