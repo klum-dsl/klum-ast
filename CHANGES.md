@@ -51,6 +51,9 @@
 
 ## Fixes
 
+- Update AnnoDocimal to 1.0.2 to preserve literal dollar signs and exact parameter names in projected Javadoc
+  ([AnnoDocimal #103](https://github.com/blackbuild/anno-docimal/issues/103)).
+
 - Update the optional [Jackson 2 adapter](docs/user/Jackson-Integration.md#jackson-version) to Jackson Databind 2.23.0 by default.
 
 - Select the published Spock 2.4 Groovy 5.0 artifact for explicitly configured Groovy 5.1 patch versions. KlumAST's
