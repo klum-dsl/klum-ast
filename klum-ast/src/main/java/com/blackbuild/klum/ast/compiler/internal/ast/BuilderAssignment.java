@@ -47,11 +47,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.createGeneratedAnnotation;
 import static com.blackbuild.klum.ast.compiler.internal.ast.GeneratedDslSupport.hasGeneratedTag;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
 import static org.codehaus.groovy.ast.ClassHelper.VOID_TYPE;
+import static org.codehaus.groovy.ast.ClassHelper.isPrimitiveType;
 import static org.codehaus.groovy.ast.ClassHelper.make;
 import static org.codehaus.groovy.ast.tools.GeneralUtils.*;
 import static groovyjarjarasm.asm.Opcodes.ACC_FINAL;
@@ -85,11 +87,17 @@ final class BuilderAssignment {
                 .filter(method -> !assignmentDeclarations(method).isEmpty())
                 .forEach(method -> reportIneligible(source, method));
 
-        // Collect before modifying the Builder method table.
-        builder.getMethods().stream()
+        List<MethodNode> declared = builder.getMethods().stream()
                 .filter(method -> method.getDeclaringClass().equals(builder))
-                .toList()
-                .forEach(method -> generate(builder, source, method));
+                .toList();
+        ClassNode parent = builder.getSuperClass();
+        for (MethodNode method : declared) {
+            if (parent.getMethods(method.getName()).stream().anyMatch(BuilderAssignment::isOverload)) {
+                List<Parameter> conflict = conflictingCall(method);
+                if (conflict != null) reportConflict(source, method, conflict, method);
+            }
+        }
+        declared.forEach(method -> generate(builder, source, method));
     }
 
     private static List<AnnotationNode> assignmentDeclarations(MethodNode method) {
@@ -122,12 +130,7 @@ final class BuilderAssignment {
 
         MethodNode inheritedDispatch = inheritedDispatch(builder, setter);
         if (!optedIn && inheritedDispatch == null) return;
-        if (optedIn && inheritedDispatch == null
-                && builder.getMethods(setter.getName()).stream().anyMatch(BuilderAssignment::hasStrategySignature)) {
-            addCompileError(source, "Assignment overload conflicts with an existing " + setter.getName()
-                    + "(AssignmentStrategy, Map) method.", setter);
-            return;
-        }
+        if (inheritedDispatch == null && hasConflictingCall(builder, source, setter)) return;
 
         boolean hasDefault = optedIn && skipsEmpty(declarations.get(0));
         if (hasDefault) {
@@ -266,17 +269,63 @@ final class BuilderAssignment {
                 && Arrays.stream(arguments).noneMatch(argument -> argument.isWildcard() || argument.isPlaceholder());
     }
 
-    private static boolean hasStrategySignature(MethodNode method) {
-        List<Parameter> parameters = new ArrayList<>(List.of(method.getParameters()));
-        // Groovy generates shortened signatures by omitting defaulted parameters from right to left.
-        for (int i = parameters.size() - 1; i >= 0 && parameters.size() > 2; i--) {
-            if (parameters.get(i).hasInitialExpression()) {
-                parameters.remove(i);
+    private static boolean hasConflictingCall(ClassNode builder, SourceUnit source, MethodNode setter) {
+        for (MethodNode method : builder.getMethods(setter.getName())) {
+            if (!isVisibleIn(builder, method)) continue;
+            List<Parameter> conflict = conflictingCall(method);
+            if (conflict != null) {
+                reportConflict(source, method, conflict, setter);
+                return true;
             }
         }
-        return parameters.size() == 2
-                && parameters.get(0).getOriginType().redirect().equals(STRATEGY)
-                && parameters.get(1).getOriginType().redirect().getName().equals(Map.class.getName());
+        return false;
+    }
+
+    private static boolean isVisibleIn(ClassNode builder, MethodNode method) {
+        ClassNode owner = method.getDeclaringClass();
+        return owner.equals(builder) || method.isPublic() || method.isProtected()
+                || !method.isPrivate() && Objects.equals(owner.getPackageName(), builder.getPackageName());
+    }
+
+    private static List<Parameter> conflictingCall(MethodNode method) {
+        List<Parameter> parameters = new ArrayList<>(List.of(method.getParameters()));
+        if (acceptsTwoNulls(parameters)) return parameters;
+
+        // Groovy generates shortened signatures by omitting defaulted parameters from right to left.
+        for (int i = parameters.size() - 1; i >= 0 && parameters.size() > 1; i--) {
+            if (parameters.get(i).hasInitialExpression()) {
+                parameters.remove(i);
+                if (acceptsTwoNulls(parameters)) return parameters;
+            }
+        }
+        return null;
+    }
+
+    private static boolean acceptsTwoNulls(List<Parameter> parameters) {
+        if (parameters.size() == 2) {
+            return parameters.stream().noneMatch(parameter -> isPrimitiveType(parameter.getOriginType()));
+        }
+        // Groovy also treats a trailing array as varargs. Two nulls can fill it or leave it empty.
+        if (parameters.size() == 1) {
+            return parameters.get(0).getOriginType().isArray();
+        }
+        return parameters.size() == 3 && parameters.get(2).getOriginType().isArray()
+                && !isPrimitiveType(parameters.get(0).getOriginType())
+                && !isPrimitiveType(parameters.get(1).getOriginType());
+    }
+
+    private static void reportConflict(SourceUnit source, MethodNode existing, List<Parameter> parameters, MethodNode site) {
+        String argumentTypes = parameters.stream()
+                .map(parameter -> simpleTypeName(parameter.getOriginType()))
+                .collect(Collectors.joining(", "));
+        String name = existing.getName();
+        addCompileError(source, "The existing " + name + "(" + argumentTypes
+                + ") on " + existing.getDeclaringClass().getName() + " conflicts with generated "
+                + name + "(AssignmentStrategy, Map).", site);
+    }
+
+    private static String simpleTypeName(ClassNode type) {
+        return type.isArray() ? simpleTypeName(type.getComponentType()) + "[]" : type.getNameWithoutPackage();
     }
 
     private static void reportIneligible(SourceUnit source, MethodNode method) {

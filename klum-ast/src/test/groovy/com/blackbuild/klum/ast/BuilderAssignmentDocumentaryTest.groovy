@@ -307,7 +307,8 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
         then:
         def error = thrown(MultipleCompilationErrorsException)
-        error.message.toLowerCase(Locale.ROOT).contains('final')
+        error.message.contains('existing annotations(AssignmentStrategy, Map)')
+        error.message.contains('generated annotations(AssignmentStrategy, Map)')
 
         where:
         declaration << ['@Builder.Assignment', '@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)']
@@ -454,7 +455,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         after.calls == before.calls
 
         where:
-        input << [[named: 'value'], ['legacy', [named: 'value']], [null, [named: 'value']]]
+        input << [[named: 'value'], [7, [named: 'value']]]
     }
 
     def 'compiled Struct input keeps using the ordinary operation'() {
@@ -501,20 +502,81 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         binaryLoader?.close()
     }
 
-    def 'an authored overload with a default argument may already reserve the strategy signature'() {
+    def 'rejects an assignment opt-in when an existing Builder operation accepts the same two null arguments'() {
         when:
-        createClass(SCHEMA.replace('int calls', '''
+        createClass(SCHEMA.replace('int calls', """
             int calls
 
             @Builder.Method
-            void annotations(AssignmentStrategy mode, Map<String, String> value, String note = '') {
-                setStored(value)
-            }
-        '''))
+            void annotations($parameters) {}
+        """))
 
         then:
         def error = thrown(MultipleCompilationErrorsException)
-        error.message.contains('Assignment overload conflicts with an existing annotations(AssignmentStrategy, Map)')
+        error.message.contains("existing annotations($signature)")
+        error.message.contains('generated annotations(AssignmentStrategy, Map)')
+
+        where:
+        parameters                                                         | signature
+        'String source, Map<String, String> value'                           | 'String, Map'
+        'Integer source, Map<String, String> value'                          | 'Integer, Map'
+        'Object source, String value'                                        | 'Object, String'
+        "AssignmentStrategy mode, Map<String, String> value, String n = ''"  | 'AssignmentStrategy, Map'
+        "Integer source, Map<String, String> value, String n = ''"           | 'Integer, Map'
+        'Object... args'                                                     | 'Object[]'
+        'int... args'                                                        | 'int[]'
+    }
+
+    def 'rejects a conflicting operation across #boundary inheritance when #owner introduces the opt-in'() {
+        given:
+        String conflicting = """
+            @Builder.Method void annotations(Integer source, Map<String, String> value, String note = '') {}
+        """
+        String parentSource = owner == 'parent' ? SCHEMA :
+                SCHEMA.replace('@Builder.Assignment', '').replace('int calls', "int calls\n$conflicting")
+        String childMethod = owner == 'parent' ? conflicting : '''
+            @Builder.Method @Builder.Assignment
+            void annotations(Map<String, String> value) { setStored(value) }
+        '''
+        String childSource = """
+            @DSL
+            class ChildMetadata extends Metadata {
+                $childMethod
+            }
+        """
+        URLClassLoader binaryParent
+        GroovyClassLoader childCompiler
+        if (boundary == 'binary') {
+            createClass(parentSource)
+            binaryParent = new URLClassLoader([schemaArchive().toURI().toURL()] as URL[], oldLoader)
+            childCompiler = new GroovyClassLoader(binaryParent, compilerConfiguration)
+        }
+
+        when:
+        if (childCompiler) {
+            childCompiler.parseClass('''
+                import com.blackbuild.klum.ast.Builder
+                import com.blackbuild.klum.ast.DSL
+            ''' + childSource)
+        } else {
+            createClass(parentSource + childSource)
+        }
+
+        then:
+        def error = thrown(MultipleCompilationErrorsException)
+        error.message.contains('existing annotations(Integer, Map)')
+        error.message.contains('generated annotations(AssignmentStrategy, Map)')
+
+        cleanup:
+        childCompiler?.close()
+        binaryParent?.close()
+
+        where:
+        boundary      | owner
+        'same-source' | 'parent'
+        'same-source' | 'child'
+        'binary'      | 'parent'
+        'binary'      | 'child'
     }
 
     private File schemaArchive() {
@@ -553,7 +615,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
             int calls
 
             @Builder.Method
-            void annotations(String source, Map<String, String> value) {
+            void annotations(int source, Map<String, String> value) {
                 annotations(value)
             }
 

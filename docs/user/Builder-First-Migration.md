@@ -247,6 +247,11 @@ setter for a null or empty Map. `SET` forwards the input, including null, to the
 determines how it validates and stores the value. The strategy is selected per call and the ordinary one-argument
 setter remains available.
 
+The compiler rejects an opt-in if another Builder operation with the same name can accept two null arguments.
+For example, an existing `annotations(Integer, Map)` makes `annotations(null, map)` ambiguous with the strategy
+overload. The check includes inherited operations, signatures shortened by Groovy default arguments, and varargs.
+It also applies when a descendant adds a conflicting operation to a Builder that already inherits a strategy overload.
+
 Declare a default on an individual setter by supplying the strategy to `@Builder.Assignment`. When several setters
 share the same convention, declare it on a method-targeted domain annotation instead:
 
