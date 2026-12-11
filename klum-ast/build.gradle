@@ -55,6 +55,7 @@ gradle.projectsEvaluated {
         systemProperty('klumRuntimePom', klumRuntimePom.get().asFile)
         systemProperty('klumBomPom', klumBomPom.get().asFile)
         systemProperty('klumVersion', project.version.toString())
+        systemProperty('annoDocimalVersion', libs.versions.annodocimal.get())
         systemProperty('klumCompilerClasses', tasks.named('compileJava', JavaCompile).get().destinationDirectory.get().asFile)
         systemProperty('klumJacksonJar', project(':klum-ast-jackson').tasks.named('jar').flatMap { it.archiveFile }.get().asFile)
         systemProperty('klumBeanValidationJar', project(':klum-ast-bean-validation').tasks.named('jar').flatMap { it.archiveFile }.get().asFile)

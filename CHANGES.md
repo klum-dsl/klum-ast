@@ -51,6 +51,9 @@
 
 ## Fixes
 
+- Update AnnoDocimal to 1.0.2 to preserve literal dollar signs and exact parameter names in projected Javadoc
+  ([AnnoDocimal #103](https://github.com/blackbuild/anno-docimal/issues/103)).
+
 - Update the optional [Jackson 2 adapter](docs/user/Jackson-Integration.md#jackson-version) to Jackson Databind 2.23.0 by default.
 
 - Select the published Spock 2.4 Groovy 5.0 artifact for explicitly configured Groovy 5.1 patch versions. KlumAST's
@@ -68,6 +71,8 @@
   ([#1137](https://github.com/klum-dsl/klum-ast/issues/1137)).
 - Include the project’s MIT license at `META-INF/LICENSE` in published main, sources, Javadoc, and test-fixtures JARs
   ([#1170](https://github.com/klum-dsl/klum-ast/issues/1170)).
+- Emit projected custom Factory methods in a deterministic order so repeated compilations of the same Schema with the
+  same toolchain produce identical Factory class files ([#1124](https://github.com/klum-dsl/klum-ast/issues/1124)).
 
 ## Release tooling
 
