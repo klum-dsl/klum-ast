@@ -25,6 +25,7 @@
 package com.blackbuild.klum.ast.jackson
 
 import com.blackbuild.klum.ast.AbstractDSLSpec
+import com.blackbuild.klum.ast.AssignmentStrategy
 import com.blackbuild.klum.ast.runtime.KlumModelException
 import com.blackbuild.klum.ast.runtime.internal.TemplateManager
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -38,7 +39,7 @@ class StructuredInputDispatchProbeTest extends AbstractDSLSpec {
     def setup() { createNonDslClass(StructuredInputProbeFixture.SOURCE) }
 
     @Issue('1195')
-    def 'managed Jackson binds a scalar directly with a Schema-wide assignment default'() {
+    def 'managed Jackson binds a scalar directly despite declaration and receiver policies'() {
         given:
         createNonDslClass('''
             package assignmentbinding
@@ -61,10 +62,18 @@ class StructuredInputDispatchProbeTest extends AbstractDSLSpec {
         def input = KlumJacksonInput.map(['display-text': value])
         def ordinaryResult = importer.readRoot(ordinary, input)
         def optedInResult = importer.readRoot(optedIn, input)
+        def jackson = importer
+        def scopedResult = optedIn.Create.With {
+            def receiver = delegate
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                jackson.applyToBuilder(receiver, input)
+            }
+        }
 
         then:
         ordinaryResult.description == value
         optedInResult.description == ordinaryResult.description
+        scopedResult.description == ordinaryResult.description
 
         cleanup:
         binaries?.close()

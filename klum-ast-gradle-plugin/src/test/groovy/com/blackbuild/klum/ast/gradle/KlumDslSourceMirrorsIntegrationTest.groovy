@@ -191,7 +191,7 @@ class KlumDslSourceMirrorsIntegrationTest extends Specification {
         javadoc.text.contains('4.0.1')
     }
 
-    @Issue(['703', '737'])
+    @Issue(['703', '737', '1195'])
     def "refreshed source mirrors retain the public static support contracts for client test sources"() {
         when: 'the schema compiles its public contract and refreshes its IDEA-only source mirror'
         BuildResult generated = run(':schema:createKlumDslSourceMirrors', ':consumer:test')
@@ -206,6 +206,8 @@ class KlumDslSourceMirrorsIntegrationTest extends Specification {
         mirror.text.contains('interface TemplateScope {')
         mirror.text.contains('Template Template = null')
         mirror.text.contains('Recipient With(Recipient template, Closure<?> body)')
+        mirror.text.readLines().any { it.contains('withAssignmentPolicy(AssignmentStrategy strategy')
+                && it.contains('@DelegatesTo') && it.contains('Builder.class') }
 
         and: 'the mirror remains IDEA metadata, not a test compilation input'
         generated.task(':schema:compileGroovy').outcome == TaskOutcome.SUCCESS
