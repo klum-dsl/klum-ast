@@ -1,0 +1,8 @@
+{
+    "schemaVersion": 1,
+    "stage": "candidate",
+    "version": "4.2.2-rc.1",
+    "sha": "d38826b02da0740fb05352424ad3744d66e1b379",
+    "exactPath": "pending/4.2.2-rc.1/d38826b02da0740fb05352424ad3744d66e1b379/",
+    "manifestSha256": "0e6f48cbdea769e2ec6c326b0530c39c2c2d5f96c5a55b7f951c82a2503bf2b0"
+}
