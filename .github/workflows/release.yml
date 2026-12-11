@@ -19,6 +19,10 @@ on:
         description: "Full source commit SHA on master or release/<major>.<minor>.x"
         required: true
         type: string
+      direct_patch:
+        description: "Direct patch final only: enter the approved <version>@<full source SHA>"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -45,6 +49,7 @@ jobs:
           SOURCE_REPOSITORY: ${{ github.repository }}
           SOURCE_REPOSITORY_ID: ${{ github.repository_id }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
+          DIRECT_PATCH: ${{ inputs.direct_patch }}
         shell: bash
         run: |
           set -euo pipefail
@@ -69,6 +74,18 @@ jobs:
           maintenance_branch="release/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
           if [[ "$SOURCE_REF" != refs/heads/master && "$SOURCE_REF" != "refs/heads/$maintenance_branch" ]]; then
             echo "Release workflows may run only from master or $maintenance_branch." >&2
+            exit 1
+          fi
+          if [[ -n "$DIRECT_PATCH" ]]; then
+            if [[ "$RELEASE_STAGE" != final || "$SOURCE_REF" != "refs/heads/$maintenance_branch" ||
+                  ! "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.[1-9][0-9]*$ ||
+                  ! "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ || "$DIRECT_PATCH" != "$RELEASE_VERSION@$EXPECTED_COMMIT" ]]; then
+              echo 'Direct patch requires a patch final on its matching maintenance line and an exact version@SHA approval.' >&2
+              exit 1
+            fi
+          fi
+          if [[ "$RELEASE_STAGE" != milestone && "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+            echo 'Do not retry RC/final publication in Actions. Retain the run and follow RELEASING.md.' >&2
             exit 1
           fi
 
@@ -118,6 +135,47 @@ jobs:
           assert_remote_identity_absent 'release tag' "git/ref/tags/v$RELEASE_VERSION"
           assert_remote_identity_absent 'GitHub release' "releases/tags/v$RELEASE_VERSION"
 
+      - &direct-patch-history
+        name: Reject prior RC evidence for a direct patch
+        if: inputs.direct_patch != ''
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/git"
+          rc_prefix="$RELEASE_VERSION-rc."
+          gh api "$api/matching-refs/tags/v$rc_prefix" |
+            jq -e 'type == "array" and length == 0' >/dev/null || {
+              echo 'Direct patch requires a successful tag lookup with no matching RC tags.' >&2
+              exit 1
+            }
+
+          # A current RC must leave an immutable Pages entry before publication,
+          # even if registry publication or later verification leaves no tag.
+          read_tree() {
+            gh api "$api/trees/$1" | jq -e 'select(.truncated == false and (.tree | type) == "array") | .tree'
+          }
+          ledger="$(read_tree gh-pages)"
+          jq -e 'any(.[]; .path == ".nojekyll" and .type == "blob")' <<< "$ledger" >/dev/null
+          jq -e --arg prefix "$rc_prefix" 'all(.[]; (.path | startswith($prefix) | not))' <<< "$ledger" >/dev/null || {
+            echo 'Direct patch blocked by a public RC documentation entry.' >&2
+            exit 1
+          }
+          for directory in pending pending-rejected; do
+            tree="$(jq -er --arg dir "$directory" '
+              [.[] | select(.path == $dir)] | if length == 0 then "" else
+              .[0] | select(.type == "tree" and (.sha | test("^[0-9a-f]{40}$"))) | .sha end' <<< "$ledger")"
+            [[ -z "$tree" ]] && continue
+            read_tree "$tree" | jq -e --arg prefix "$rc_prefix" '
+              all(.[]; (.path | startswith($prefix) | not))' >/dev/null || {
+                echo "Direct patch blocked by RC history or unavailable evidence in $directory." >&2
+                exit 1
+              }
+          done
+
   verify-release-ci:
     name: Verify exact-SHA CI and trusted SonarCloud
     if: inputs.stage != 'milestone'
@@ -162,7 +220,7 @@ jobs:
       commit: ${{ inputs.commit }}
 
   publish:
-    name: Publish ${{ inputs.stage }} ${{ inputs.version }}
+    name: Publish ${{ inputs.stage }} ${{ inputs.version }}${{ inputs.direct_patch != '' && format(' (direct patch {0})', inputs.commit) || '' }}
     if: >-
       always() && !cancelled() && needs.validate-release-input.result == 'success' &&
       needs.verify-release-identity-available.result == 'success' &&
@@ -214,6 +272,9 @@ jobs:
           if [[ "$RELEASE_STAGE" == milestone ]]; then
             test "$SOURCE_BRANCH" = master
             test "$EXPECTED_COMMIT" = "$WORKFLOW_COMMIT"
+          elif [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+            echo 'Do not retry RC/final publication in Actions. Retain the run and follow RELEASING.md.' >&2
+            exit 1
           fi
           [[ "$RELEASE_VERSION" =~ ^([0-9]+)\.([0-9]+)\. ]] || exit 1
           maintenance_branch="release/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
@@ -313,6 +374,7 @@ jobs:
           [[ "$DOCUMENTATION_DEPLOYMENT_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           [[ "$DOCUMENTATION_DEPLOYMENT_ID" =~ ^[0-9]+\.[0-9]+$ ]]
           [[ "$DOCUMENTATION_PAGE_URL" =~ ^https:// ]]
+      - *direct-patch-history
       - name: Recheck exact-SHA CI and SonarCloud immediately before publication
         if: inputs.stage != 'milestone'
         env:
@@ -350,6 +412,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
 
     steps:
       - name: Record the stage-specific publication outcome
@@ -368,7 +432,7 @@ jobs:
             guidance='Publication acknowledged. Consumers own availability and acceptance. The maintainer may now create the exact annotated tag and non-draft experimental, unqualified prerelease under explicit authority.'
           else
             outcome='published; public availability proof pending'
-            guidance='Run the credential-free local proof from RELEASING.md before creating the annotated tag or GitHub release. REL-2 and independent consumer qualification still follow.'
+            guidance='Wait for the retained public availability proof before creating the annotated tag or GitHub release. If observation fails or is interrupted, follow the read-only recovery in RELEASING.md. REL-2 and independent consumer qualification still follow.'
           fi
           jq -n --arg stage "$RELEASE_STAGE" --arg version "$RELEASE_VERSION" \
             --arg sha "$EXPECTED_COMMIT" --arg sourceBranch "$SOURCE_BRANCH" \
@@ -380,8 +444,90 @@ jobs:
           cat publication-receipt/publication.json >> "$GITHUB_STEP_SUMMARY"
           echo "$guidance" >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the publication receipt
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: publication-receipt-${{ github.run_id }}.${{ github.run_attempt }}
           path: publication-receipt/publication.json
           if-no-files-found: error
+
+  prove-public-availability:
+    name: Prove public availability for ${{ inputs.version }}
+    if: inputs.stage != 'milestone'
+    needs: publication-receipt
+    runs-on: ubuntu-latest
+    # Allow setup and evidence upload outside the verifier's two-hour bound.
+    timeout-minutes: 135
+    permissions:
+      contents: read
+
+    steps:
+      - name: Require the original observation attempt
+        env:
+          RECEIPT_ID: ${{ needs.publication-receipt.outputs.artifact_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_RUN_ATTEMPT" != 1 || ! "$RECEIPT_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo 'No new hosted observation window. Use the original receipt and controlled local recovery.' >&2
+            exit 1
+          fi
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.publication-receipt.outputs.artifact_id }}
+          path: ${{ runner.temp }}/publication-receipt
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Retain the verifier from the workflow revision
+        run: cp .github/scripts/prove-public-availability.cjs "$RUNNER_TEMP/prove-public-availability.cjs"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.commit }}
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - id: proof
+        name: Resolve the complete product from the public registries
+        env:
+          RELEASE_STAGE: ${{ inputs.stage }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          EXPECTED_COMMIT: ${{ inputs.commit }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          WORKFLOW_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/publication-receipt/publication.json"
+          jq -e --arg run "$GITHUB_RUN_ID.1" --arg branch "$SOURCE_BRANCH" --arg workflow "$WORKFLOW_COMMIT" '
+            .receiptRun == $run and .sourceBranch == $branch and .workflowSha == $workflow' "$receipt" >/dev/null
+          output="$RUNNER_TEMP/public-availability"
+          node "$RUNNER_TEMP/prove-public-availability.cjs" \
+            --stage "$RELEASE_STAGE" --version "$RELEASE_VERSION" --commit "$EXPECTED_COMMIT" \
+            --receipt "$receipt" --output "$output" --timeout-seconds 7200 --poll-seconds 600
+          jq -e '.outcome == "public-availability-proved" and
+            (.finishedAt | type) == "string" and (.deadlineAt | type) == "string" and .finishedAt <= .deadlineAt' \
+            "$output/public-availability.json" >/dev/null
+      - id: evidence
+        name: Retain public availability evidence and logs
+        if: always() && steps.proof.outcome != 'skipped'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: public-availability-${{ github.run_id }}.${{ github.run_attempt }}
+          path: ${{ runner.temp }}/public-availability
+          if-no-files-found: error
+      - name: Summarize public availability outcome
+        if: always()
+        env:
+          PROOF: ${{ steps.proof.outcome }}
+          EVIDENCE: ${{ steps.evidence.outcome }}
+        shell: bash
+        run: |
+          if [[ "$PROOF" == success && "$EVIDENCE" == success ]]; then
+            echo 'Published; public availability proved. Retain the proof before manually recording the release. REL-2 and independent consumer qualification still follow.'
+          else
+            echo 'Published; observation failed, was interrupted, or lacks retained proof. Do not tag or create a release. Retain the receipt and follow the read-only recovery in RELEASING.md.'
+          fi >> "$GITHUB_STEP_SUMMARY"

@@ -8,6 +8,8 @@ Amended: 2026-11-29 (local public availability proof; no runner wait after prote
 
 Amended: 2026-11-30 (KlumAST-local immutable, explicitly unqualified experimental milestones)
 
+Amended: 2026-12-11 (KlumAST-local direct patch finals and hosted initial availability proof)
+
 Status: Accepted
 
 Related work: [#488 — Audit, document, and improve the release and publishing process](https://github.com/klum-dsl/klum-ast/issues/488),
@@ -78,8 +80,8 @@ no mandatory cross-repository release-policy change follows. Workflow/task detai
 ### Version, promotion, and recovery
 
 For RC/final, Nebula Release's monotonic candidate identity is the shared model: `X.Y.Z-rc.N` uses an immutable tag and a strictly
-increasing `N`. RCs are never relabelled, replaced, or promoted. A final `X.Y.Z` is a distinct publication from the exact
-commit accepted for the last RC. A substantive source or release-configuration change requires the next RC; a
+increasing `N`. RCs are never relabelled, replaced, or promoted. An RC-backed final `X.Y.Z` is a distinct publication from
+the exact commit accepted for the last RC. A substantive source or release-configuration change requires the next RC; a
 documentation-only change may proceed without another RC. Any other exception requires an explicit recorded decision
 stating the changed validation claim and compensating evidence.
 
@@ -91,7 +93,7 @@ attempt uses `rc.N+1`. A final's remote tag may exceptionally be deleted only by
 artifact was ever published. Local runbooks must state the registry-specific staging, abort, and retry mechanics
 without weakening these rules.
 
-For RC/final, publication immutability and local observation failures are distinct. Local prerequisite/toolchain failure, process
+For RC/final, publication immutability and observation failures are distinct. Local prerequisite/toolchain failure, process
 interruption, host failure or temporary connectivity failure alone does not invalidate a published version. An
 authorized agent or maintainer may restart a credential-free read-only availability proof using the identical successful
 publication receipt, stage, version and full source SHA. Retain every earlier record/log and use a new output directory,
@@ -105,6 +107,17 @@ additional time for any release. No observation recovery authorizes publication,
 release-identity changes. An unexplained proof failure remains blocked pending diagnosis; no tag/release is permitted
 without complete successful proof inside its authorized window. REL-2 and independent external-consumer qualification
 remain separate requirements. Local runbooks implement this as a controlled manual restart, not an automatic engine.
+
+### KlumAST direct patch finals
+
+A genuine bugfix-only `X.Y.Z` patch with positive `Z` on its matching maintenance line may publish directly
+when the maintainer explicitly records and approves that exact final version and full source SHA. The default
+final path remains an accepted RC. This exception is unavailable for major/minor releases and for a patch with
+a published or rejected RC, including partial publication. The maintainer verifies the prior stable release,
+bugfix-only scope and release history. REL-1 rejects matching RC tags and immutable public, pending or rejected
+Pages entries. Exact-source ordinary CI and trusted SonarCloud, protected final publication, all documentation and
+branding gates, immutable versions, complete public proof, REL-2 and independent final consumer qualification
+remain mandatory. The exception only waives publishing and accepting the RC. See the [KlumAST runbook](../../RELEASING.md#direct-patch-finals).
 
 ### Authorization and validation
 
@@ -128,15 +141,15 @@ after independent external-consumer qualification. RC and milestone records are 
 also explicitly state that the artifacts are experimental and unqualified.
 
 For RC/final the required order is: protected artifact publication ending with a published-pending receipt; a credential-free
-local agent or maintainer Plugin Portal marker check; bounded local Maven Central resolve-back polling; maintainer
+Plugin Portal marker check; bounded Maven Central resolve-back polling; maintainer
 creation of the exact annotated tag and matching GitHub release; a manually dispatched verification workflow that
 validates that record before its credential-free proof and protected documentation promotion; then independent external-consumer validation against that normal public surface.
-REL-1 ends after publication without public polling or an idle runner. Its truthful state is
-`published; public availability proof pending`, not a completed release. The local command binds the exact version,
+When REL-1 ends after publication, its state is `published; public availability proof pending`, and the local
+agent or maintainer performs the first observation. The availability verifier binds the exact version,
 stage and source SHA to that publication receipt, uses fresh dependency-resolution state and public-only consumer
 fixtures, and retains both channels' evidence. Only the exact committed wrapper distribution is prepared once
-inside the disposable workspace and shared across attempts; no user cache or dependency state is reused. Local
-prerequisite checks, source export and wrapper preparation count toward the same bounded execution deadline. The Portal check is isolated from Maven Central; the Maven polling has an explicit finite
+inside the disposable workspace and shared across attempts; no user cache or dependency state is reused.
+Prerequisite checks, source export and wrapper preparation count toward the same bounded execution deadline. The Portal check is isolated from Maven Central; the Maven polling has an explicit finite
 wall-clock timeout and interval, including consumer execution. Failure or timeout blocks record creation; disposition
 follows the publication-versus-observation rules above. This monitor has no credentials, GitHub write, tag/release or
 publication authority. REL-2 remains
@@ -145,6 +158,13 @@ supplies only stage, version, and source SHA to verification; it does not copy a
 The record is deliberately a visible human action, not a hidden obligation inside an environment approval. A failed
 availability proof creates neither a tag, a release record, nor public documentation/aliases; it never promotes a
 candidate to stable.
+
+For KlumAST workflow revisions with the [hosted job](../../RELEASING.md#hosted-public-availability-proof), the same
+credential-free verifier performs the first RC/final observation on an unprivileged REL-1 runner, after the
+publication receipt is retained. The successful retained proof still precedes manual record creation. Failed or
+interrupted observation uses the same controlled local recovery, original absolute deadline and immutable receipt
+identity. A legacy workflow that ends at the receipt still uses the local first check. This execution placement
+applies only to KlumAST.
 
 This amends the earlier automated-finalizer design. It does not weaken immutable versions, burns, rejection records,
 or final-versus-RC authorization. Verification rejects a lightweight tag, a tag targeting another commit, or a wrong

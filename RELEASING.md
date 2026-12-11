@@ -109,7 +109,8 @@ The bounded Nebula rehearsal and its documented, non-blocking normal-tag lookup 
 4. Confirm `CHANGES.md` remains under the projected final `(unreleased)` heading while RCs
    are evaluated. After accepting the last RC, only the ADR 0012 documentation-only exception
    may date the exact final heading; any substantive source, dependency, signing, publication,
-   or workflow change requires the next RC.
+   or workflow change requires the next RC. For an eligible [direct patch final](#direct-patch-finals),
+   prepare the final heading for the approved source SHA.
 5. Ensure all release blockers and documentation/Javadocs are ready. REL-1 must find completed
    successful ordinary CI for the exact source SHA and dispatch line, including its complete Java 17
    Groovy 3/4/5 verification and trusted SonarCloud check. It does not dispatch or repeat that matrix.
@@ -165,6 +166,31 @@ Rationale: <why every listed change applies, conflicts, or does not apply>
 Validation: <merge-PR checks and any maintenance-line release evidence>
 Maintenance-only release note: <path/heading, or n/a>
 ```
+
+### Direct patch finals
+
+On a matching maintenance line that carries this reviewed workflow revision, a maintainer may explicitly approve
+a bugfix-only patch final under the [KlumAST exception in ADR 0012](docs/adr/0012-shared-prerelease-channel-policy.md#klumast-direct-patch-finals).
+Default to the normal accepted-RC path. Major, minor and any patch with an existing RC publication or rejection
+follow that path, including the next-RC rule after a rejection.
+
+1. Review the diff from the preceding stable release on that line for bugfix-only scope. Check tags, GitHub
+   releases, publication/incident records and outstanding release runs for the exact version family, including
+   untagged, partial, burned and rejected RCs. If the evidence is incomplete, use the normal RC path.
+   Coordinate one release plan for that version family. Do not start a matching RC while a direct final is in progress.
+2. Record the version, full source SHA, maintenance line, bugfix scope, RC history reviewed and decision in
+   the release audit. The validation claim is exact-source ordinary CI and trusted SonarCloud plus the regular
+   final gates, without an RC publication or external RC acceptance.
+3. Dispatch stage `final` from the matching maintenance line with the exact version and SHA and enter
+   `<version>@<full source SHA>` in `direct_patch`. The protected `final-release` reviewer must confirm the
+   recorded decision and job identity before approving. Use a new explicit decision if the version or SHA changes.
+
+REL-1 checks for matching RC tags and immutable public, pending or rejected Pages entries before staging
+documentation and again after protected final approval. Release and incident review covers evidence outside those
+ledgers, including historical or off-workflow publications. A blank input is the ordinary RC-backed final path and
+requires the maintainer to verify accepted RC evidence. The final's exact-source CI/Sonar, pending Pages and branding,
+protected signing/publication, public proof, manual release record, REL-2 and independent final consumer acceptance
+all remain required.
 
 ## Protected pending documentation stage
 
@@ -383,25 +409,43 @@ remote immutable-version checks, public resolve-back, REL-2 and independent cons
 retain their existing ordering and ownership. See the [REL-B evidence](docs/implementation/issue-903-rel-b-evidence.md)
 for harmless execution fixtures and the separate production graph probe; never rehearse a real release.
 
-After protected RC/final publication succeeds, REL-1 ends with **published; public availability proof pending**.
+After protected RC/final publication succeeds, REL-1 records **published; public availability proof pending**.
 It retains `publication-receipt-<run>.<attempt>/publication.json` and a job summary binding stage, version,
 full source SHA, dispatch line, workflow SHA and receipt run/attempt. The latter identifies this handoff, not the original publish-job
-attempt if only the receipt job is retried. A green REL-1 means publication
-succeeded; it does **not** mean a completed release. The receipt supplies no CI/Sonar or protected-operation
-authorization. REL-1 runs no public resolver, poll or idle wait.
+attempt if the receipt job alone is retried. The receipt supplies no CI/Sonar or protected-operation authorization.
 If receipt upload fails after successful publication, the version is still used: retain the successful
 publish-job evidence and recover the same receipt fields from that run with maintainer review. Never
 rerun publication to recreate a receipt.
 
+### Hosted public availability proof
+
+A workflow revision with the hosted proof job uses the original run attempt's receipt artifact to begin the first
+RC/final observation on a separate standard GitHub-hosted runner. The job has no protected environment, signing
+or registry credentials. It runs the verifier from the workflow revision with the committed wrapper and fixtures
+from the exact published source. It checks Plugin Portal once, then polls Maven Central at ten-minute intervals
+after unsuccessful attempts. The verifier's common deadline is two hours, including its preflight, toolchain
+preparation and resolver execution. The job allows additional time for runner setup and evidence upload.
+
+Require a successful proof job and its `public-availability-<run>.<attempt>` artifact, including the exact receipt
+identity, a timely `public-availability-proved` record and both channels' evidence, before creating the tag/release.
+The receipt alone is published/pending. A failed, cancelled or timed-out observation, or missing retained proof,
+blocks the record step. Keep the receipt and available logs or partial artifact. If interruption prevents upload,
+use the job conclusion and available run logs to establish the incident and the recovery window if possible.
+
+Do not use Actions reruns to restart the observation clock or attempt publication again. The hosted verifier admits
+only the first run attempt. If the hosted proof fails or is interrupted, use [controlled read-only proof recovery](#controlled-read-only-proof-recovery).
+A successful hosted check permits the manual record step. REL-2 and independent consumer qualification follow.
+
 ### Local public availability proof
 
-For RC/final, an agent or maintainer performs the first public availability proof locally. Use a trusted POSIX
+Use the local command for approved read-only recovery, or for the first proof on a workflow revision that ends
+with the receipt. Use a trusted POSIX
 host (macOS or Linux), Node.js 20+, JDK 17, Git, tar and public network access. No GitHub, signing,
 Sonatype or Portal credentials are required. Download and inspect the receipt from the successful
 REL-1 run; confirm its stage/version/SHA/line against that authorized run. The file is an identity
 handoff, not a signature or independent attestation of publication.
 
-From a **clean checkout of the exact published source SHA**, run the repository command with explicit
+From the root of a **clean checkout of the exact published source SHA**, run the repository command with explicit
 inputs (the receipt and new output directory must be outside the checkout; their parent must exist):
 
 ```shell
@@ -476,7 +520,7 @@ this **read-only proof** under these conditions; the command does not resume a p
    retain the blocked state while investigating rather than inferring a local-only cause.
 2. Bind the restart to the **same successful REL-1 publication receipt**, including its receipt identity, stage,
    exact version and full source SHA. Use the same exact committed wrapper/fixtures and clean checkout. Correct
-   local prerequisites where needed; do not rerun REL-1, republish, repair a registry, overwrite artifacts or change
+   local prerequisites where needed; do not rerun the hosted proof or publisher, republish, repair a registry, overwrite artifacts or change
    any release identity.
 3. Retain the **original `deadlineAt`** from the first identity-bound proof record, including time spent in local
    preflight/preparation. Argument or receipt rejection before that record creates no new observation window and
@@ -544,19 +588,18 @@ that source commit; do not relabel, replace, or promote it.
 
 ## Public resolve-back evidence
 
-The local command above separates the first public proof into two isolated fixtures:
+REL-1's verifier and the local command use two isolated fixtures:
 [release/plugin-consumer](release/plugin-consumer) checks the Plugin Portal without Maven Central
 fallback, then [release/maven-consumer](release/maven-consumer) polls the complete Maven product
-from Maven Central. The local output retains both channels' logs and consumer evidence. Keep it
+from Maven Central. The proof output retains both channels' logs and consumer evidence. Keep it
 with the release audit record, together with REL-1's published-pending receipt.
 
 The manually dispatched REL-2 `resolve` job independently performs the combined
 [release/consumer](release/consumer) recheck with an empty `GRADLE_USER_HOME` before documentation
-promotion. Its immutable workflow proof, not the local record, is the only proof passed to Pages.
+promotion. Only its immutable workflow proof is passed to Pages.
 All fixtures forbid composite builds, `mavenLocal`, and local repositories. A release is incomplete
 until REL-2 and an authorized maintainer's equivalent clean external-consumer evidence from a
-different machine or network pass as required by ADR 0012. The local availability command does not
-replace that independent consumer qualification.
+different machine or network pass as required by ADR 0012.
 
 `com.blackbuild.convention.groovy` is an intentional third public marker. The fixture proves
 it alongside the Schema and Model plugin IDs; this is one complete product validation, not a
@@ -581,12 +624,12 @@ not change the general next-version recovery rule below.
 | Signing or Sonatype staging fails before release | Abort/drop the staging repository using the registry's protected operation; retain the incident evidence. | A failed milestone publication burns its version; use the next `m.N`. For an RC, use the next RC number if a tag or any artifact was created. |
 | Maven Central succeeds but Plugin Portal fails | Stop. Do not delete, overwrite, or republish Maven coordinates. Record the partial milestone or RC/final publication as failed/superseded. | Correct the cause and issue the next `m.N` or `rc.N`; do not repair a different registry under the old version. |
 | RC/final partial, inconsistent or invalid publication; confirmed published-product identity mismatch or incompatibility | Record the RC or final as failed/superseded; no tag, release, exact public documentation or alias. | The version is burned. For an RC use `rc.N+1`; never repair or republish the old identity. |
-| Local prerequisite/toolchain failure, process/host interruption or temporary connectivity failure | Retain all records/logs; no tag or release without complete successful proof. Correct the local environment or observation cause. | Authorized read-only restart under [controlled proof recovery](#controlled-read-only-proof-recovery), same receipt/stage/version/SHA, new output and fresh state, within the original deadline. Local failure alone does not burn the version. |
+| Observation prerequisite/toolchain failure, process/host interruption or temporary connectivity failure | Retain all records/logs; no tag or release without complete successful proof. Correct the observation cause. | Authorized local read-only restart under [controlled proof recovery](#controlled-read-only-proof-recovery), same receipt/stage/version/SHA, new output and fresh state, within the original deadline. Observation failure alone does not burn the version. |
 | Availability deadline exhausted, expired or unprovable | Stop; retain the blocked state and all evidence. | Explicit maintainer/Hive disposition: reject the version or authorize a specified additional bounded read-only window. No silent clock reset or publication retry. |
 | Manual tag or GitHub release validation fails | Stop before dispatching, correct it only if no public artifact identity has been misrepresented, and revalidate the exact annotated tag, SHA, and stage flag. | Never substitute a lightweight tag, a branch name, or a mismatched release record. |
 | Documentation promotion is interrupted | For a transient failure, use GitHub's retry for the same **REL-2: Verify public release** run only when it retains the same successful proof identity and exact stage/version/SHA. For a merged workflow correction before any public exact tree or promotion record exists, dispatch a fresh REL-2 run with the same stage/version/source even when its required tag/release record already exists. | Never replace or repair a mismatched promotion record. A fresh proof is a different immutable identity and may start only an unrecorded promotion. |
 | Versioned documentation/Javadoc destination is unavailable or its pending stage rejects a valid identity | Do not authorize artifact publication. Retain the sanitized `pending-rejected` evidence when the protected stage reached an accepted identity. | Correct the cause and follow the immutable next-version rule; never overwrite a pending or rejected Pages path. |
-| Independent RC external-consumer qualification fails (after the local availability proof and REL-2) | Mark that RC rejected/superseded and preserve the evidence. | Any substantive change requires `rc.N+1`. |
+| Independent RC external-consumer qualification fails (after availability proof and REL-2) | Mark that RC rejected/superseded and preserve the evidence. | Any substantive change requires `rc.N+1`. |
 | Final remote verification fails | Treat the final as an incident; it is not an RC retry. | Do not remove published artifacts. A tag may be deleted only by explicit human decision when no artifact was ever published. |
 
 Never print, copy, or diagnose secret values. Do not run publication tasks locally, use

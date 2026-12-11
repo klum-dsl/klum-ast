@@ -116,10 +116,12 @@
 
 ## Release tooling
 
-- End protected REL-1 publication with a published-pending receipt. Move bounded Portal/Maven Central availability
-  proof to an explicit credential-free local command, so propagation no longer holds an Actions runner. Manual
-  tag/release creation still follows proof; independent REL-2 and consumer qualification remain required. See
-  [release procedure](RELEASING.md#local-public-availability-proof) ([#488](https://github.com/klum-dsl/klum-ast/issues/488)).
+- After RC/final publication, REL-1 runs the first bounded, credential-free Portal and Maven Central
+  [availability proof](RELEASING.md#hosted-public-availability-proof). The publication receipt and local command
+  support controlled read-only recovery. Manual tag/release creation follows successful proof, then independent
+  REL-2 and consumer qualification.
+- Allow an explicitly approved [direct patch final](RELEASING.md#direct-patch-finals) for an exact version
+  and source SHA on its matching maintenance line when no RC has already been published or rejected.
 
 ## Documentation
 

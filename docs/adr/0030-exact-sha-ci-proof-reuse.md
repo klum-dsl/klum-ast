@@ -112,7 +112,9 @@ master proof does not admit a maintenance SHA. Do not create maintenance branche
 [ADR 0012](0012-shared-prerelease-channel-policy.md) RC/final authorization, immutable versions, burns, public
 resolve-back and REL-2 remain intact. [ADR 0013](0013-versioned-documentation-and-javadocs.md) pending documentation
 precedes publication and promotion follows public proof. [ADR 0019](0019-published-showcase-consumer-verification.md)
-independent consumer qualification retains separate ownership. Exact-SHA CI cannot replace candidate/public proof.
+independent consumer qualification retains separate ownership. Exact-SHA CI cannot replace public proof or
+qualification of a published candidate. The KlumAST [direct patch exception](0012-shared-prerelease-channel-policy.md#klumast-direct-patch-finals)
+requires all of ADR 0030's checks and the regular final proof and qualification.
 
 ## Mandatory overengineering review
 

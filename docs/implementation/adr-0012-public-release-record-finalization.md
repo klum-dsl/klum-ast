@@ -4,15 +4,33 @@ Status: implemented plan for the 2026-08-07 amendment to [ADR 0012](../adr/0012-
 
 Amended: 2026-11-29 (local availability proof, published-pending REL-1 handoff and approved read-only recovery)
 
+KlumAST adapter revision: hosted initial availability proof and explicitly approved direct patch finals
+
 Issues: [#488](https://github.com/klum-dsl/klum-ast/issues/488) and [#456](https://github.com/klum-dsl/klum-ast/issues/456)
 
 ## Decision and trust boundary
 
+On a workflow revision carrying this adapter change, REL-1 starts the first RC/final observation after retaining the
+publication receipt. One unprivileged job takes the receipt by artifact ID from its successful producer in the same
+run. It uses the approved workflow revision's existing verifier and the exact published source's committed wrapper
+and consumer fixtures. The existing two-hour observer bound includes preparation and polling. The job summary and
+attempt-scoped artifact record success or available failure evidence, with job conclusion as the fallback when the
+runner cannot upload. Only complete retained proof permits manual record creation. The first-attempt guards prevent
+Actions reruns from re-publishing or allocating a new observation window. The existing local verifier and bounded
+recovery below remain available. Legacy workflows ending at the receipt still start observation locally.
+
+The direct-patch input binds the exact final version and source SHA to the existing protected final approval on its
+maintenance line. The reviewer owns bugfix scope and the history audit. Before pending Pages and again after approval,
+REL-1 checks for RC tags and public/pending/rejected Pages entries for the same final version. These checks cover
+current workflow publication prerequisites even when a failed or rejected RC leaves no tag. The release audit covers
+historical or external operations and conflicting in-flight release plans. The workflow retains the ordinary
+version/SHA checks and all protected and public final gates. See [direct patch finals](../../RELEASING.md#direct-patch-finals).
+
 `release.yml` publishes an exact candidate/final only after the #456 pending documentation handoff and the
-[ADR 0030](../adr/0030-exact-sha-ci-proof-reuse.md) exact-SHA CI/Sonar preflight/recheck. Under the 2026-11-29
-amendment, protected publication ends with a `published; public availability proof pending` receipt and no runner
-polling. The original 2026-08-07 implementation ran two unprivileged post-publish jobs; that execution placement is
-superseded, while their complete product boundary and release-record ordering are preserved.
+[ADR 0030](../adr/0030-exact-sha-ci-proof-reuse.md) exact-SHA CI/Sonar preflight/recheck. Protected publication
+always hands off a `published; public availability proof pending` receipt for these two stages. The original
+2026-08-07 implementation ran two post-publish jobs. The 2026-11-29 revision moved both checks to the local
+verifier described below, which the new hosted job reuses.
 
 A credential-free foreground local command, documented in [RELEASING.md](../../RELEASING.md#local-public-availability-proof),
 uses the exact committed wrapper/fixtures: `release/plugin-consumer` resolves the three Portal markers once, then
