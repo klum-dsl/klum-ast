@@ -1,5 +1,8 @@
 # Unreleased (4.2.x)
 
+- Update AnnoDocimal to 1.0.2 to preserve literal dollar signs and exact parameter names in projected Javadoc
+  ([AnnoDocimal #103](https://github.com/blackbuild/anno-docimal/issues/103)).
+
 - Update the optional `klum-ast-jackson` adapter default to Jackson Databind 2.21.9 (Jackson 2.21 LTS).
   See [Jackson version setup](docs/user/Jackson-Integration.md#jackson-version).
 
