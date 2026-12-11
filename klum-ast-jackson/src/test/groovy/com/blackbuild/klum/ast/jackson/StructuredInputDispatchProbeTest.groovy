@@ -38,7 +38,7 @@ class StructuredInputDispatchProbeTest extends AbstractDSLSpec {
     def setup() { createNonDslClass(StructuredInputProbeFixture.SOURCE) }
 
     @Issue('1195')
-    def 'managed Jackson binds the same scalar input with or without a generated String strategy'() {
+    def 'managed Jackson binds a scalar directly with a Schema-wide assignment default'() {
         given:
         createNonDslClass('''
             package assignmentbinding
@@ -46,9 +46,10 @@ class StructuredInputDispatchProbeTest extends AbstractDSLSpec {
             import com.fasterxml.jackson.annotation.JsonProperty
 
             @DSL class OrdinaryService { @JsonProperty('display-text') String description = 'seeded' }
-            @DSL class OptedInService {
+            @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            class OptedInService {
                 @JsonProperty('display-text')
-                @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                @Builder.Assignment
                 String description = 'seeded'
             }
         ''')
