@@ -146,7 +146,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
 
     def 'an ordinary defaulted String setter checks mutability before skipping'() {
         given:
-        def service = createClass(DEFAULTED_SERVICE)
+        def service = createClass(SCHEMA_DEFAULTED_SERVICE)
         def captured
         def model = service.Create.With { captured = delegate }
 
@@ -376,7 +376,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
 
     def 'binary Java and Groovy callers can select a strategy or use a compatible same-name operation'() {
         given:
-        createClass(DEFAULTED_SERVICE.replace("String description = 'seeded'", '''
+        createClass(SCHEMA_DEFAULTED_SERVICE.replace("String description = 'seeded'", '''
             String description = 'seeded'
             @Builder.Method
             void description(int source, String value) { setDescription(value) }
@@ -488,6 +488,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
         given:
         String childSource = '''
             @DSL
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL)
             class ChildService extends Service {
                 int calls
 
@@ -507,12 +508,12 @@ class StringAssignmentTest extends AbstractDSLSpec {
         GroovyClassLoader compiler
         def child
         if (boundary == 'binary') {
-            createClass(DEFAULTED_SERVICE)
+            createClass(SCHEMA_DEFAULTED_SERVICE)
             binaries = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
             compiler = new GroovyClassLoader(binaries, compilerConfiguration)
             child = compiler.parseClass(childSource)
         } else {
-            createClass(DEFAULTED_SERVICE + childSource)
+            createClass(SCHEMA_DEFAULTED_SERVICE + childSource)
             child = getClass('ChildService')
         }
 
@@ -551,7 +552,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
 
     def 'compiled Struct and YAML use the ordinary String operation and exclude the selector'() {
         given:
-        createClass(DEFAULTED_SERVICE)
+        createClass(SCHEMA_DEFAULTED_SERVICE)
         def binaries = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
         def service = binaries.loadClass('Service')
         def api = binaries.loadClass('Service_DSL$Builder')
@@ -596,4 +597,8 @@ class StringAssignmentTest extends AbstractDSLSpec {
 
     private static final String DEFAULTED_SERVICE = SERVICE.replace('@Builder.Assignment String description',
             "@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY) String description = 'seeded'")
+
+    private static final String SCHEMA_DEFAULTED_SERVICE = SERVICE
+            .replace('@DSL', '@DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)')
+            .replace('String description', "String description = 'seeded'")
 }

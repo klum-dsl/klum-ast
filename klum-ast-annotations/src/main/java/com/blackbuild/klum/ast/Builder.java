@@ -79,17 +79,22 @@ public final class Builder {
     }
 
     /**
-     * Adds an experimental strategy-first overload to an eligible Builder setter.
+     * Adds an experimental strategy-first overload to an eligible Builder setter, or declares a Schema-wide default.
      *
      * <p>Use a direct or domain annotation on a public void Builder method with one typed Map argument or
      * on a Schema field with an ordinary generated String setter. The String setter returns the supplied String
-     * when it skips assignment.</p>
+     * when it skips assignment. A direct or domain annotation on the declaring Schema supplies the default only
+     * to eligible fields and methods that have their own assignment annotation.</p>
      */
-    @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.FIELD})
+    @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.FIELD, ElementType.TYPE})
     @Retention(RetentionPolicy.RUNTIME)
     @Documented
     public @interface Assignment {
-        /** Strategy for the ordinary one-argument call. An explicit strategy on the call takes precedence. */
+        /**
+         * Strategy for the ordinary one-argument call. An explicit call strategy takes precedence over a member
+         * strategy. A bare member declaration uses the declaring Schema's strategy, or {@link AssignmentStrategy#SET}
+         * when the Schema also omits a strategy.
+         */
         AssignmentStrategy value() default AssignmentStrategy.SET;
     }
 

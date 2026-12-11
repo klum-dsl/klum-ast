@@ -198,16 +198,16 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
     def 'an inherited strategy reaches the overriding ordinary setter once'() {
         given:
-        createClass(SCHEMA.replace(
-                '@Builder.Assignment', '@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)'))
+        createClass(SCHEMA_WITH_CLASS_DEFAULT)
         def child = createClass('''
             @DSL
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL)
             class ChildMetadata extends Metadata {
                 @Builder.Method
                 void annotations(Map<String, String> value) {
-                    if (value.isEmpty()) {
+                    if (value == null || value.isEmpty()) {
                         setCalls(calls + 10)
-                        setStored(value)
+                        setStored([:])
                     } else {
                         super.annotations(value)
                     }
@@ -218,11 +218,13 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         when:
         def model = child.Create.With {
             annotations(AssignmentStrategy.SET, [seed: 'value'])
+            annotations(null)
+            assert calls == 11
             annotations(AssignmentStrategy.SET, [:])
         }
 
         then:
-        model.calls == 11
+        model.calls == 21
         model.stored.isEmpty()
     }
 
@@ -383,9 +385,9 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         error.message.contains('Conflicting assignment strategies')
     }
 
-    def 'a sealed Builder rejects skip before evaluating Map emptiness'() {
+    def 'a sealed Builder rejects an #invocation policy before evaluating Map emptiness'() {
         given:
-        def type = createClass(SCHEMA)
+        def type = createClass(SCHEMA_WITH_CLASS_DEFAULT)
         def captured = []
         def model = type.Create.With {
             annotations([seed: 'value'])
@@ -399,24 +401,28 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         }
 
         when:
-        captured.first().annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, incoming)
+        if (invocation == 'explicit') {
+            captured.first().annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, incoming)
+        } else {
+            captured.first().annotations(incoming)
+        }
 
         then:
         def error = thrown(KlumModelException)
         error.message.contains('Construction session has completed')
         model.stored == [seed: 'value']
         model.calls == 1
+
+        where:
+        invocation << ['explicit', 'ordinary']
     }
 
     def 'strategy overload is callable from separately compiled Java and Groovy against a Schema JAR'() {
         given:
-        createClass(SCHEMA.replace('@Builder.Assignment', '''
-            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
-            @CompileStatic
-        ''').replace('import com.blackbuild.klum.ast.DSL', '''
-            import com.blackbuild.klum.ast.DSL
-            import groovy.transform.CompileStatic
-        '''))
+        createClass(SCHEMA_WITH_CLASS_DEFAULT
+                .replace('import com.blackbuild.klum.ast.DSL',
+                        'import com.blackbuild.klum.ast.DSL\n        import groovy.transform.CompileStatic')
+                .replace('void annotations(Map<String, String> value)', '@CompileStatic void annotations(Map<String, String> value)'))
         File schemaJar = schemaArchive()
         File source = new File(tempFolder.root, 'MapWriter.java')
         source.text = '''
@@ -527,8 +533,8 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
     def 'an admitted whole-value Struct operation uses the declaration default'() {
         given:
-        createClass(SCHEMA.replace('Map<String, String>', 'Map<String, Object>').replace(
-                '@Builder.Assignment', '@Struct.RawData @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)'))
+        createClass(SCHEMA_WITH_CLASS_DEFAULT.replace('Map<String, String>', 'Map<String, Object>').replace(
+                'void annotations(Map<String, Object> value)', '@Struct.RawData void annotations(Map<String, Object> value)'))
         def binaryLoader = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
         def type = binaryLoader.loadClass('Metadata')
 
@@ -644,9 +650,10 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
     private static final String DEFAULTED_CHILD = '''
         @DSL
+        @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
         class DefaultMetadata extends Metadata {
             @Builder.Method
-            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @Builder.Assignment
             void annotations(Map<String, String> value) {
                 setCalls(calls + 10)
                 setStored(value)
@@ -655,6 +662,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
     '''
 
     private static final String SCHEMA = '''
+        import com.blackbuild.klum.ast.AssignmentStrategy
         import com.blackbuild.klum.ast.Builder
         import com.blackbuild.klum.ast.DSL
         import com.blackbuild.klum.ast.runtime.KlumModelException
@@ -683,4 +691,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
             Metadata metadata
         }
     '''
+
+    private static final String SCHEMA_WITH_CLASS_DEFAULT = SCHEMA.replace('class Metadata {',
+            '@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)\n        class Metadata {')
 }

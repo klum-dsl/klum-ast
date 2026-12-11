@@ -102,6 +102,11 @@ final class BuilderAssignment {
     }
 
     static void generate(ClassNode model, ClassNode builder, List<FieldNode> assignmentFields, SourceUnit source) {
+        List<AnnotationNode> classDeclarations = assignmentDeclarations(model);
+        if (reportConflictingDeclarations(source, model, model.getNameWithoutPackage(), classDeclarations)) return;
+        AssignmentStrategy classStrategy = classDeclarations.isEmpty() ? AssignmentStrategy.SET
+                : declarationStrategy(classDeclarations.get(0), AssignmentStrategy.SET);
+
         model.getMethods().stream()
                 .filter(method -> method.getDeclaringClass().equals(model))
                 .filter(method -> !assignmentDeclarations(method).isEmpty())
@@ -111,9 +116,9 @@ final class BuilderAssignment {
                 .filter(method -> method.getDeclaringClass().equals(builder))
                 .toList();
         declared.forEach(method -> checkInheritedOverloads(builder, source, method));
-        declared.forEach(method -> generateMapOverload(builder, source, method));
+        declared.forEach(method -> generateMapOverload(builder, source, method, classStrategy));
         declared.forEach(method -> inheritStringDispatch(builder, method));
-        assignmentFields.forEach(field -> generateStringAssignment(builder, source, field));
+        assignmentFields.forEach(field -> generateStringAssignment(builder, source, field, classStrategy));
     }
 
     private static void checkInheritedOverloads(ClassNode builder, SourceUnit source, MethodNode method) {
@@ -126,7 +131,8 @@ final class BuilderAssignment {
         if (!conflict.isEmpty()) reportConflict(source, method, conflict, payloadType(overload, 1), method);
     }
 
-    private static void generateStringAssignment(ClassNode builder, SourceUnit source, FieldNode field) {
+    private static void generateStringAssignment(ClassNode builder, SourceUnit source, FieldNode field,
+                                                 AssignmentStrategy classStrategy) {
         MethodNode setter = field.getNodeMetaData(STRING_SETTER);
         if (setter == null || builder.getDeclaredMethod(setter.getName(), setter.getParameters()) != setter) {
             addCompileError(source, "@Builder.Assignment on a field requires a public generated String setter.", field);
@@ -136,7 +142,7 @@ final class BuilderAssignment {
         if (reportConflictingDeclarations(source, field, field.getName(), declarations)
                 || hasConflictingCall(builder, source, setter)) return;
 
-        AssignmentStrategy strategy = declarationStrategy(declarations.get(0));
+        AssignmentStrategy strategy = declarationStrategy(declarations.get(0), classStrategy);
         MethodNode target = strategy == AssignmentStrategy.SET ? setter
                 : addDispatchMethod(builder, setter, wrapSetter(builder, setter, strategy));
         addStrategyOverload(builder, setter, target);
@@ -169,7 +175,8 @@ final class BuilderAssignment {
         return declarations;
     }
 
-    private static void generateMapOverload(ClassNode builder, SourceUnit source, MethodNode setter) {
+    private static void generateMapOverload(ClassNode builder, SourceUnit source, MethodNode setter,
+                                            AssignmentStrategy classStrategy) {
         List<AnnotationNode> declarations = assignmentDeclarations(setter);
         if (reportConflictingDeclarations(source, setter, setter.getName(), declarations)) return;
 
@@ -184,7 +191,8 @@ final class BuilderAssignment {
         if (!optedIn && inheritedDispatch == null) return;
         if (inheritedDispatch == null && hasConflictingCall(builder, source, setter)) return;
 
-        AssignmentStrategy strategy = optedIn ? declarationStrategy(declarations.get(0)) : AssignmentStrategy.SET;
+        AssignmentStrategy strategy = optedIn ? declarationStrategy(declarations.get(0), classStrategy)
+                : AssignmentStrategy.SET;
         if (strategy != AssignmentStrategy.SET) {
             validateBodyTransforms(source, setter);
         }
@@ -204,8 +212,11 @@ final class BuilderAssignment {
         return true;
     }
 
-    private static AssignmentStrategy declarationStrategy(AnnotationNode declaration) {
-        if (declaration.getMember(VALUE) instanceof PropertyExpression strategy) {
+    private static AssignmentStrategy declarationStrategy(AnnotationNode declaration, AssignmentStrategy fallback) {
+        // Compiler annotation members distinguish omission from an explicitly encoded SET, including in binaries.
+        Expression value = declaration.getMember(VALUE);
+        if (value == null) return fallback;
+        if (value instanceof PropertyExpression strategy) {
             for (AssignmentStrategy candidate : AssignmentStrategy.values()) {
                 if (candidate.name().equals(strategy.getPropertyAsString())) return candidate;
             }
