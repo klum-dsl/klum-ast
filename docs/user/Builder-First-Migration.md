@@ -301,10 +301,11 @@ still dispatches to the child's setter. Explicit strategies apply to the selecte
 ordinary setter call, that call uses its own policy. An admitted Struct operation validates input before dispatching
 the ordinary call.
 
-A Groovy lock transform such as `@Synchronized` still applies to an accepted call on a setter whose declaration
-resolves to `SET`. Groovy interruption transforms and method-level `@NullCheck` also run on accepted calls to such
-setters. Declare `SET` on that member if the Schema uses a skip default. Groovy's type-checking annotations can
-also be used with declaration skip defaults.
+Opted-in Map setters support Groovy's `@CompileStatic`, `@CompileDynamic`, and `@TypeChecked` with any declaration
+default. Setters whose declaration resolves to `SET` also support `@Synchronized`, `@WithReadLock`, `@WithWriteLock`,
+`@ThreadInterrupt`, `@ConditionalInterrupt`, `@NullCheck`, and `@Newify`. Those transforms apply to the accepted
+setter body. For other local method transforms, put the transformed behavior in a separate helper and call it from
+the setter.
 
 #### Generated String setters
 

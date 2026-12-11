@@ -8,7 +8,7 @@
   defaults for ordinary calls. An opted-in setter with a bare declaration inherits its declaring Schema's convention
   when present. A `withAssignmentPolicy` block overrides these defaults for the receiving Builder until the block
   exits. An explicit call strategy takes precedence over the block policy. The compiler diagnoses conflicting
-  overloads.
+  overloads and unsupported local method transforms on opted-in Map setters.
   See [explicit assignment strategies](docs/user/Builder-First-Migration.md#explicit-assignment-strategies),
   [receiver-local assignment policy](docs/user/Builder-First-Migration.md#receiver-local-assignment-policy),
   and [#1195](https://github.com/klum-dsl/klum-ast/issues/1195).

@@ -26,10 +26,16 @@ package com.blackbuild.klum.ast.compiler.internal.ast;
 import com.blackbuild.klum.ast.AssignmentStrategy;
 import com.blackbuild.klum.ast.Builder;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedKlumBuilder;
+import groovy.lang.Newify;
 import groovy.transform.CompileDynamic;
 import groovy.transform.CompileStatic;
+import groovy.transform.ConditionalInterrupt;
 import groovy.transform.NullCheck;
+import groovy.transform.Synchronized;
+import groovy.transform.ThreadInterrupt;
 import groovy.transform.TypeChecked;
+import groovy.transform.WithReadLock;
+import groovy.transform.WithWriteLock;
 import org.codehaus.groovy.ast.ASTNode;
 import org.codehaus.groovy.ast.AnnotatedNode;
 import org.codehaus.groovy.ast.AnnotationNode;
@@ -52,7 +58,6 @@ import org.codehaus.groovy.transform.NullCheckASTTransformation;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -65,8 +70,6 @@ import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.createG
 import static com.blackbuild.klum.ast.compiler.internal.ast.GeneratedDslSupport.hasGeneratedTag;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
 import static org.codehaus.groovy.control.CompilePhase.CANONICALIZATION;
-import static org.codehaus.groovy.control.CompilePhase.FINALIZATION;
-import static org.codehaus.groovy.control.CompilePhase.INSTRUCTION_SELECTION;
 import static org.codehaus.groovy.ast.ClassHelper.CLOSURE_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.STRING_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.VOID_TYPE;
@@ -93,7 +96,10 @@ final class BuilderAssignment {
     private static final String DISPATCH_PREFIX = "$klum$assignmentDispatch$";
     private static final Set<String> TYPE_CHECKING_ANNOTATIONS = Set.of(
             CompileStatic.class.getName(), CompileDynamic.class.getName(), TypeChecked.class.getName());
-    private static final Set<CompilePhase> LATE_TRANSFORM_PHASES = EnumSet.range(INSTRUCTION_SELECTION, FINALIZATION);
+    private static final Set<String> SET_METHOD_TRANSFORMS = Set.of(
+            Synchronized.class.getName(), WithReadLock.class.getName(), WithWriteLock.class.getName(),
+            ThreadInterrupt.class.getName(), ConditionalInterrupt.class.getName(),
+            NullCheck.class.getName(), Newify.class.getName());
     private static final ClassNode NULL_CHECK = make(NullCheck.class);
     private static final ClassNode LOCAL_TRANSFORM = make(GroovyASTTransformationClass.class);
     private static final ClassNode GENERATED_BUILDER = make(GeneratedKlumBuilder.class);
@@ -237,7 +243,7 @@ final class BuilderAssignment {
 
         AssignmentStrategy strategy = optedIn ? declarationStrategy(declarations.get(0), classStrategy)
                 : AssignmentStrategy.SET;
-        if (optedIn && !validateBodyTransforms(model, source, setter, strategy)) return;
+        if (optedIn && !validateBodyTransforms(source, setter, strategy)) return;
 
         // Groovy's local transform registrations follow the source annotation even after the method moves.
         Consumer<Runnable> installPolicy = setter.getAnnotations().stream()
@@ -282,30 +288,21 @@ final class BuilderAssignment {
         return null;
     }
 
-    private static boolean validateBodyTransforms(ClassNode model, SourceUnit source, MethodNode setter,
-                                                  AssignmentStrategy strategy) {
+    private static boolean validateBodyTransforms(SourceUnit source, MethodNode setter, AssignmentStrategy strategy) {
         for (AnnotationNode annotation : setter.getAnnotations()) {
             ClassNode type = annotation.getClassNode();
             String name = type.getName();
             if (!type.getAnnotations(LOCAL_TRANSFORM).isEmpty()
                     && !TYPE_CHECKING_ANNOTATIONS.contains(name)
-                    && !(strategy == AssignmentStrategy.SET && supportsNeutralBodyTransform(model, annotation))) {
+                    && !(strategy == AssignmentStrategy.SET && SET_METHOD_TRANSFORMS.contains(name))) {
                 String policy = strategy == AssignmentStrategy.SET ? "assignment scope" : "assignment default";
-                String guidance = strategy == AssignmentStrategy.SET
-                        ? ". Move the transformed behavior to a separate helper."
-                        : ". Use an explicit assignment strategy on the call instead.";
                 addCompileError(source, "Cannot apply an " + policy + " to " + setter.getName()
                         + " with method transform @" + type.getNameWithoutPackage()
-                        + guidance, setter);
+                        + ". Move the transformed behavior to a separate helper and call it from the setter.", setter);
                 return false;
             }
         }
         return true;
-    }
-
-    private static boolean supportsNeutralBodyTransform(ClassNode model, AnnotationNode annotation) {
-        return annotation.getClassNode().equals(NULL_CHECK) || LATE_TRANSFORM_PHASES.stream()
-                .noneMatch(phase -> registeredTransformAt(model, annotation, phase));
     }
 
     private static boolean registeredTransformAt(ClassNode model, AnnotationNode annotation, CompilePhase phase) {

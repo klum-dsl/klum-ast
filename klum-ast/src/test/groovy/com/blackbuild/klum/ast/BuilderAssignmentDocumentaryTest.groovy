@@ -343,6 +343,22 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         model.calls == 1
     }
 
+    def 'a neutral opt-in rejects a canonicalization transform without supported body handling'() {
+        when:
+        createClass(SCHEMA.replace('import com.blackbuild.klum.ast.DSL', '''
+            import com.blackbuild.klum.ast.DSL
+            import groovy.transform.TimedInterrupt
+        ''').replace('@Builder.Assignment', '''
+            @Builder.Assignment
+            @TimedInterrupt(value = 3600L, applyToAllClasses = false, applyToAllMembers = false)
+        '''))
+
+        then:
+        def error = thrown(MultipleCompilationErrorsException)
+        error.message.contains('Cannot apply an assignment scope to annotations with method transform @TimedInterrupt')
+        error.message.contains('Move the transformed behavior to a separate helper')
+    }
+
     def 'a declaration default rejects @#transform instead of bypassing the transform'() {
         when:
         createClass(SCHEMA.replace('import com.blackbuild.klum.ast.DSL', """
@@ -356,6 +372,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         then:
         def error = thrown(MultipleCompilationErrorsException)
         error.message.contains("Cannot apply an assignment default to annotations with method transform @$transform")
+        error.message.contains('Move the transformed behavior to a separate helper')
 
         where:
         transform       | declaration
