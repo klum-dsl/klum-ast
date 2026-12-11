@@ -71,6 +71,8 @@
   ([#1137](https://github.com/klum-dsl/klum-ast/issues/1137)).
 - Include the project’s MIT license at `META-INF/LICENSE` in published main, sources, Javadoc, and test-fixtures JARs
   ([#1170](https://github.com/klum-dsl/klum-ast/issues/1170)).
+- Emit projected custom Factory methods in a deterministic order so repeated compilations of the same Schema with the
+  same toolchain produce identical Factory class files ([#1124](https://github.com/klum-dsl/klum-ast/issues/1124)).
 
 ## Release tooling
 
