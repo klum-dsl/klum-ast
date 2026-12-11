@@ -242,10 +242,9 @@ Metadata.Create.With {
 }
 ```
 
-The two-argument overload checks that the Builder is active and mutable. `SKIP_NULL_OR_EMPTY` skips the original
-setter for a null or empty Map. `SET` forwards the input, including null, to the original setter. The original setter
-determines how it validates and stores the value. The strategy is selected per call and the ordinary one-argument
-setter remains available.
+The two-argument overload checks that the Builder is active and mutable, then requires a non-null strategy.
+`SKIP_NULL` skips a null argument and forwards an empty Map. `SKIP_NULL_OR_EMPTY` skips a null or empty Map.
+`SET` forwards every input, including null. The existing setter determines how accepted input is validated and stored.
 
 The compiler rejects an opt-in if another Builder operation with the same name can accept two null arguments.
 For example, an existing `annotations(Integer, Map)` makes `annotations(null, map)` ambiguous with the strategy
@@ -291,8 +290,9 @@ Metadata.Create.With {
 ```
 
 With a `SKIP_NULL_OR_EMPTY` default, `annotations(null)` skips the setter, just as a source expression that evaluates to
-null does. To run the original setter's null handling, call `annotations(AssignmentStrategy.SET, null)`. If the setter
-rejects null, that call still reports its original error.
+null does. A `SKIP_NULL` default also skips null, and `annotations([:])` forwards the empty Map.
+To run the original setter's null handling, call `annotations(AssignmentStrategy.SET, null)`. If the setter rejects
+null, that call still reports its original error.
 
 Use one direct or domain assignment declaration on a setter. A bare `@Builder.Assignment` retains ordinary assignment as
 the default. A child can declare a default on its override of an opted-in setter. The inherited explicit overload
@@ -303,6 +303,37 @@ input validation.
 With a Groovy method transform that changes setter execution, such as `@Synchronized`, use an explicit strategy.
 Declaring a skip default alongside such a transform is a compile-time error. Groovy's type-checking annotations can still
 be used with a declaration default.
+
+#### Generated String setters
+
+Put a bare `@Builder.Assignment` on a Schema field with an ordinary public generated `String` setter.
+The strategy overload returns the supplied String when it skips assignment. The one-argument setter still performs
+ordinary assignment. A skip strategy in the field declaration is a compilation error.
+
+(See: `StringAssignmentTest#'a generated String setter returns a skipped input and preserves a seeded description'`.)
+
+```groovy
+import com.blackbuild.klum.ast.AssignmentStrategy
+import com.blackbuild.klum.ast.Builder
+import com.blackbuild.klum.ast.DSL
+
+@DSL
+class Service {
+    @Builder.Assignment String description
+}
+
+def service = Service.Create.With {
+    description 'seeded'
+    assert description(AssignmentStrategy.SKIP_NULL, null) == null
+    assert description(AssignmentStrategy.SKIP_NULL_OR_EMPTY, '') == ''
+}
+assert service.description == 'seeded'
+```
+
+`SKIP_NULL` forwards an empty String. `SKIP_NULL_OR_EMPTY` skips a zero-length String and forwards whitespace-only
+Strings. `SET` forwards every input. An accepted input returns the result of the ordinary setter. The same
+overload collision checks apply to Strings. Struct, YAML and JSON Schema continue to expose the ordinary scalar
+input, and managed Jackson binds it as before.
 
 ### 2. Compile and Run a Representative Model
 

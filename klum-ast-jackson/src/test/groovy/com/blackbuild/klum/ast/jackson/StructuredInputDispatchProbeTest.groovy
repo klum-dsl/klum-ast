@@ -37,6 +37,39 @@ class StructuredInputDispatchProbeTest extends AbstractDSLSpec {
 
     def setup() { createNonDslClass(StructuredInputProbeFixture.SOURCE) }
 
+    @Issue('1195')
+    def 'managed Jackson binds the same scalar input with or without a generated String strategy'() {
+        given:
+        createNonDslClass('''
+            package assignmentbinding
+            import com.blackbuild.klum.ast.*
+            import com.fasterxml.jackson.annotation.JsonProperty
+
+            @DSL class OrdinaryService { @JsonProperty('display-text') String description = 'seeded' }
+            @DSL class OptedInService {
+                @JsonProperty('display-text') @Builder.Assignment String description = 'seeded'
+            }
+        ''')
+        def binaries = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
+        def ordinary = binaries.loadClass('assignmentbinding.OrdinaryService')
+        def optedIn = binaries.loadClass('assignmentbinding.OptedInService')
+
+        when:
+        def input = KlumJacksonInput.map(['display-text': value])
+        def ordinaryResult = importer.readRoot(ordinary, input)
+        def optedInResult = importer.readRoot(optedIn, input)
+
+        then:
+        ordinaryResult.description == value
+        optedInResult.description == ordinaryResult.description
+
+        cleanup:
+        binaries?.close()
+
+        where:
+        value << [null, '', '  ', 'configured']
+    }
+
     def "ordinary DSL, named maps, Jackson and restricted calls share owned lifecycle"() {
         given:
         def root = getClass('inputprobe.ProbeRoot')

@@ -31,6 +31,7 @@ import groovy.transform.CompileStatic;
 import groovy.transform.TypeChecked;
 import org.codehaus.groovy.ast.AnnotationNode;
 import org.codehaus.groovy.ast.ClassNode;
+import org.codehaus.groovy.ast.FieldNode;
 import org.codehaus.groovy.ast.GenericsType;
 import org.codehaus.groovy.ast.MethodNode;
 import org.codehaus.groovy.ast.Parameter;
@@ -52,6 +53,7 @@ import java.util.stream.Collectors;
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.createGeneratedAnnotation;
 import static com.blackbuild.klum.ast.compiler.internal.ast.GeneratedDslSupport.hasGeneratedTag;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
+import static org.codehaus.groovy.ast.ClassHelper.STRING_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.VOID_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.isPrimitiveType;
 import static org.codehaus.groovy.ast.ClassHelper.make;
@@ -63,10 +65,11 @@ import static groovyjarjarasm.asm.Opcodes.ACC_PROTECTED;
 import static groovyjarjarasm.asm.Opcodes.ACC_SYNCHRONIZED;
 import static groovyjarjarasm.asm.Opcodes.ACC_SYNTHETIC;
 
-/** Generates the strategy-first overload and the optional declaration policy for authored Map setters. */
+/** Generates strategy-first overloads and applies declaration policies to authored Map setters. */
 final class BuilderAssignment {
 
     private static final String VALUE = "value";
+    private static final String STRING_SETTER = BuilderAssignment.class.getName() + ".stringSetter";
     private static final String DISPATCH_TAG = "assignment-dispatch";
     private static final String OVERLOAD_TAG = "assignment-overload";
     private static final String BODY_PREFIX = "$klum$assignmentBody$";
@@ -81,7 +84,21 @@ final class BuilderAssignment {
 
     private BuilderAssignment() { }
 
-    static void generate(ClassNode model, ClassNode builder, SourceUnit source) {
+    static List<FieldNode> optedInFields(ClassNode model) {
+        return model.getFields().stream()
+                .filter(field -> field.getOwner().equals(model) && !field.getAnnotations(OPT_IN).isEmpty())
+                .toList();
+    }
+
+    static void recordStringSetter(FieldNode field, MethodNode setter) {
+        if (setter == null || !setter.isPublic() || field.isStatic()
+                || !STRING_TYPE.equals(field.getOriginType()) || field.getAnnotations(OPT_IN).isEmpty()) return;
+
+        // An exact String is a scalar regardless of Schema-level relationship options.
+        field.setNodeMetaData(STRING_SETTER, setter);
+    }
+
+    static void generate(ClassNode model, ClassNode builder, List<FieldNode> assignmentFields, SourceUnit source) {
         model.getMethods().stream()
                 .filter(method -> method.getDeclaringClass().equals(model))
                 .filter(method -> !assignmentDeclarations(method).isEmpty())
@@ -90,14 +107,35 @@ final class BuilderAssignment {
         List<MethodNode> declared = builder.getMethods().stream()
                 .filter(method -> method.getDeclaringClass().equals(builder))
                 .toList();
-        ClassNode parent = builder.getSuperClass();
-        for (MethodNode method : declared) {
-            if (parent.getMethods(method.getName()).stream().anyMatch(BuilderAssignment::isOverload)) {
-                List<Parameter> conflict = conflictingCall(method);
-                if (!conflict.isEmpty()) reportConflict(source, method, conflict, method);
-            }
+        declared.forEach(method -> checkInheritedOverloads(builder, source, method));
+        declared.forEach(method -> generateMapOverload(builder, source, method));
+        assignmentFields.forEach(field -> generateStringOverload(builder, source, field));
+    }
+
+    private static void checkInheritedOverloads(ClassNode builder, SourceUnit source, MethodNode method) {
+        MethodNode overload = builder.getSuperClass().getMethods(method.getName()).stream()
+                .filter(BuilderAssignment::isOverload)
+                .findFirst().orElse(null);
+        if (overload == null) return;
+
+        List<Parameter> conflict = conflictingCall(method);
+        if (!conflict.isEmpty()) reportConflict(source, method, conflict, payloadType(overload, 1), method);
+    }
+
+    private static void generateStringOverload(ClassNode builder, SourceUnit source, FieldNode field) {
+        MethodNode setter = field.getNodeMetaData(STRING_SETTER);
+        if (setter == null || builder.getDeclaredMethod(setter.getName(), setter.getParameters()) != setter) {
+            addCompileError(source, "@Builder.Assignment on a field requires a public generated String setter.", field);
+            return;
         }
-        declared.forEach(method -> generate(builder, source, method));
+        if (declarationStrategy(field.getAnnotations(OPT_IN).get(0)) != AssignmentStrategy.SET) {
+            addCompileError(source, "@Builder.Assignment on a String field does not support a declaration default. "
+                    + "Use an explicit strategy on the call.", field);
+            return;
+        }
+        if (!hasConflictingCall(builder, source, setter)) {
+            addStrategyOverload(builder, setter, setter);
+        }
     }
 
     private static List<AnnotationNode> assignmentDeclarations(MethodNode method) {
@@ -113,7 +151,7 @@ final class BuilderAssignment {
         return declarations;
     }
 
-    private static void generate(ClassNode builder, SourceUnit source, MethodNode setter) {
+    private static void generateMapOverload(ClassNode builder, SourceUnit source, MethodNode setter) {
         List<AnnotationNode> declarations = assignmentDeclarations(setter);
         if (declarations.size() > 1) {
             addCompileError(source, "Conflicting assignment strategies on " + setter.getName()
@@ -122,7 +160,7 @@ final class BuilderAssignment {
         }
 
         boolean optedIn = !declarations.isEmpty();
-        if (optedIn && !isEligible(setter)) {
+        if (optedIn && !isEligibleMapSetter(setter)) {
             reportIneligible(source, setter);
             return;
         }
@@ -132,11 +170,11 @@ final class BuilderAssignment {
         if (!optedIn && inheritedDispatch == null) return;
         if (inheritedDispatch == null && hasConflictingCall(builder, source, setter)) return;
 
-        boolean hasDefault = optedIn && skipsEmpty(declarations.get(0));
-        if (hasDefault) {
+        AssignmentStrategy strategy = optedIn ? declarationStrategy(declarations.get(0)) : AssignmentStrategy.SET;
+        if (strategy != AssignmentStrategy.SET) {
             validateBodyTransforms(source, setter);
         }
-        MethodNode target = hasDefault ? wrapSetter(builder, setter) : setter;
+        MethodNode target = strategy == AssignmentStrategy.SET ? setter : wrapSetter(builder, setter, strategy);
         // An explicitly opted-in parent must let a descendant replace the policy-free behavior.
         MethodNode dispatch = addDispatchMethod(builder, setter, target);
         if (inheritedDispatch == null) {
@@ -144,9 +182,13 @@ final class BuilderAssignment {
         }
     }
 
-    private static boolean skipsEmpty(AnnotationNode declaration) {
-        return declaration.getMember(VALUE) instanceof PropertyExpression strategy
-                && AssignmentStrategy.SKIP_NULL_OR_EMPTY.name().equals(strategy.getPropertyAsString());
+    private static AssignmentStrategy declarationStrategy(AnnotationNode declaration) {
+        if (declaration.getMember(VALUE) instanceof PropertyExpression strategy) {
+            for (AssignmentStrategy candidate : AssignmentStrategy.values()) {
+                if (candidate.name().equals(strategy.getPropertyAsString())) return candidate;
+            }
+        }
+        return AssignmentStrategy.SET;
     }
 
     private static MethodNode inheritedDispatch(ClassNode builder, MethodNode setter) {
@@ -173,7 +215,7 @@ final class BuilderAssignment {
         }
     }
 
-    private static MethodNode wrapSetter(ClassNode builder, MethodNode setter) {
+    private static MethodNode wrapSetter(ClassNode builder, MethodNode setter, AssignmentStrategy strategy) {
         Parameter original = setter.getParameters()[0];
         Parameter publicParameter = param(original.getOriginType(), original.getName());
         publicParameter.addAnnotations(original.getAnnotations());
@@ -191,7 +233,9 @@ final class BuilderAssignment {
         VariableExpression value = varX(publicParameter);
         setter.setParameters(new Parameter[]{publicParameter});
         // A super call applies this declaration's policy and body, even if a child overrides the virtual bridge.
-        setter.setCode(block(stmt(mutationGuard()), ifS(nonempty(value), stmt(callSetter(body, value)))));
+        Expression accepted = strategy == AssignmentStrategy.SKIP_NULL
+                ? notNullX(value) : andX(notNullX(value), notEmpty(value));
+        setter.setCode(block(stmt(mutationGuard()), ifS(accepted, stmt(callSetter(body, value)))));
         return body;
     }
 
@@ -212,19 +256,30 @@ final class BuilderAssignment {
         VariableExpression value = varX(payload);
         VariableExpression mode = varX(strategy);
 
-        MethodBuilder.createPublicMethod(setter.getName())
+        MethodBuilder overload = MethodBuilder.createPublicMethod(setter.getName())
                 .mod(ACC_PUBLIC | ACC_FINAL)
-                .returning(VOID_TYPE)
+                .returning(setter.getReturnType())
                 .params(strategy, payload)
                 .setGenericsTypes(setter.getGenericsTypes())
                 .sourceLinkTo(setter)
                 .documentationTitle("Applies an explicit assignment strategy before calling the ordinary setter.")
                 .statement(mutationGuard())
-                .statement(callX(classX(Objects.class), "requireNonNull", args(mode, constX("strategy"))))
-                .statement(ifS(orX(eqX(mode, propX(classX(STRATEGY), "SET")), nonempty(value)),
-                        stmt(callSetter(target, value))))
-                .addTo(builder)
+                .statement(callX(classX(Objects.class), "requireNonNull", args(mode, constX("strategy"))));
+        Expression acceptsNonNullValue = orX(strategyIs(mode, AssignmentStrategy.SKIP_NULL), notEmpty(value));
+        Expression accepted = orX(strategyIs(mode, AssignmentStrategy.SET),
+                andX(notNullX(value), acceptsNonNullValue));
+        MethodCallExpression assign = callSetter(target, value);
+        if (setter.getReturnType().equals(VOID_TYPE)) {
+            overload.statement(ifS(accepted, stmt(assign)));
+        } else {
+            overload.doReturn(ternaryX(accepted, assign, value));
+        }
+        overload.addTo(builder)
                 .addAnnotation(createGeneratedAnnotation(BuilderAssignment.class, List.of(OVERLOAD_TAG)));
+    }
+
+    private static Expression strategyIs(VariableExpression mode, AssignmentStrategy strategy) {
+        return eqX(mode, propX(classX(STRATEGY), strategy.name()));
     }
 
     private static MethodCallExpression mutationGuard() {
@@ -233,8 +288,8 @@ final class BuilderAssignment {
         return guard;
     }
 
-    private static Expression nonempty(VariableExpression value) {
-        return andX(notNullX(value), notX(callX(value, "isEmpty")));
+    private static Expression notEmpty(VariableExpression value) {
+        return notX(callX(value, "isEmpty"));
     }
 
     private static MethodCallExpression callSetter(MethodNode target, VariableExpression payload) {
@@ -247,7 +302,7 @@ final class BuilderAssignment {
         return hasGeneratedTag(method, OVERLOAD_TAG);
     }
 
-    private static boolean isEligible(MethodNode method) {
+    private static boolean isEligibleMapSetter(MethodNode method) {
         return isMapOperation(method)
                 && !method.getAnnotations(BUILDER_METHOD).isEmpty()
                 && !method.getParameters()[0].hasInitialExpression()
@@ -274,7 +329,7 @@ final class BuilderAssignment {
             if (!isVisibleIn(builder, method)) continue;
             List<Parameter> conflict = conflictingCall(method);
             if (!conflict.isEmpty()) {
-                reportConflict(source, method, conflict, setter);
+                reportConflict(source, method, conflict, payloadType(setter, 0), setter);
                 return true;
             }
         }
@@ -314,14 +369,19 @@ final class BuilderAssignment {
                 && !isPrimitiveType(parameters.get(1).getOriginType());
     }
 
-    private static void reportConflict(SourceUnit source, MethodNode existing, List<Parameter> parameters, MethodNode site) {
+    private static ClassNode payloadType(MethodNode method, int index) {
+        return method.getParameters()[index].getOriginType();
+    }
+
+    private static void reportConflict(SourceUnit source, MethodNode existing, List<Parameter> parameters,
+                                       ClassNode payloadType, MethodNode site) {
         String argumentTypes = parameters.stream()
                 .map(parameter -> simpleTypeName(parameter.getOriginType()))
                 .collect(Collectors.joining(", "));
         String name = existing.getName();
         addCompileError(source, "The existing " + name + "(" + argumentTypes
                 + ") on " + existing.getDeclaringClass().getName() + " conflicts with generated "
-                + name + "(AssignmentStrategy, Map).", site);
+                + name + "(AssignmentStrategy, " + simpleTypeName(payloadType) + ").", site);
     }
 
     private static String simpleTypeName(ClassNode type) {
