@@ -94,7 +94,7 @@ final class BuilderAssignment {
         for (MethodNode method : declared) {
             if (parent.getMethods(method.getName()).stream().anyMatch(BuilderAssignment::isOverload)) {
                 List<Parameter> conflict = conflictingCall(method);
-                if (conflict != null) reportConflict(source, method, conflict, method);
+                if (!conflict.isEmpty()) reportConflict(source, method, conflict, method);
             }
         }
         declared.forEach(method -> generate(builder, source, method));
@@ -273,7 +273,7 @@ final class BuilderAssignment {
         for (MethodNode method : builder.getMethods(setter.getName())) {
             if (!isVisibleIn(builder, method)) continue;
             List<Parameter> conflict = conflictingCall(method);
-            if (conflict != null) {
+            if (!conflict.isEmpty()) {
                 reportConflict(source, method, conflict, setter);
                 return true;
             }
@@ -298,7 +298,7 @@ final class BuilderAssignment {
                 if (acceptsTwoNulls(parameters)) return parameters;
             }
         }
-        return null;
+        return List.of();
     }
 
     private static boolean acceptsTwoNulls(List<Parameter> parameters) {
