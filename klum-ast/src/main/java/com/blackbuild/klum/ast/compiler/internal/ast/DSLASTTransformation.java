@@ -47,6 +47,7 @@ import com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper;
 import com.blackbuild.klum.ast.compiler.internal.validation.RelationshipConstraintFieldCheck;
 import com.blackbuild.klum.ast.compiler.internal.validation.LifecycleParticipantFieldCheck;
 import groovy.lang.Closure;
+import groovy.transform.CompilationUnitAware;
 import groovy.transform.EqualsAndHashCode;
 import groovy.transform.ToString;
 import org.codehaus.groovy.ast.*;
@@ -60,6 +61,7 @@ import org.codehaus.groovy.ast.tools.GenericsUtils;
 import org.codehaus.groovy.classgen.Verifier;
 import org.codehaus.groovy.classgen.VariableScopeVisitor;
 import org.codehaus.groovy.control.CompilePhase;
+import org.codehaus.groovy.control.CompilationUnit;
 import org.codehaus.groovy.control.SourceUnit;
 import org.codehaus.groovy.runtime.InvokerHelper;
 import org.codehaus.groovy.transform.AbstractASTTransformation;
@@ -89,7 +91,14 @@ import static org.codehaus.groovy.transform.EqualsAndHashCodeASTTransformation.c
  */
 @SuppressWarnings({"WeakerAccess"})
 @GroovyASTTransformation(phase = CompilePhase.CANONICALIZATION)
-public class DSLASTTransformation extends AbstractASTTransformation {
+public class DSLASTTransformation extends AbstractASTTransformation implements CompilationUnitAware {
+
+    private CompilationUnit compilationUnit;
+
+    @Override
+    public void setCompilationUnit(CompilationUnit compilationUnit) {
+        this.compilationUnit = compilationUnit;
+    }
 
     private static final String MODEL_TYPE_PARAMETER = "modelType";
     private static final String BUILDER_PARAMETER = "builder";
@@ -224,7 +233,9 @@ public class DSLASTTransformation extends AbstractASTTransformation {
         diagnoseCopyFromOverrides();
         diagnoseStructuredApplicationOverrides();
         OmittedProjectionCatalog.complete(builderClass);
-        BuilderAssignment.generate(annotatedClass, builderClass, assignmentFields, sourceUnit);
+        List<Runnable> assignmentBodyMoves = new ArrayList<>();
+        BuilderAssignment.generate(annotatedClass, builderClass, assignmentFields, sourceUnit, assignmentBodyMoves::add);
+        completeAssignmentBodies(assignmentBodyMoves, sourceUnit, builderClass);
         GeneratedDslSupport.complete(annotatedClass);
         StructuredInputAdmissionPlan.classify(this);
         // Realize only schema operations after all framework hooks and interfaces exist.
@@ -232,6 +243,15 @@ public class DSLASTTransformation extends AbstractASTTransformation {
 
         new VariableScopeVisitor(sourceUnit, true).visitClass(annotatedClass);
         new VariableScopeVisitor(sourceUnit, true).visitClass(builderClass);
+    }
+
+    private void completeAssignmentBodies(List<Runnable> moves, SourceUnit source, ClassNode builder) {
+        if (moves.isEmpty()) return;
+        compilationUnit.addNewPhaseOperation(unit -> {
+            if (unit != source) return;
+            moves.forEach(Runnable::run);
+            new VariableScopeVisitor(source, true).visitClass(builder);
+        }, CompilePhase.CANONICALIZATION.getPhaseNumber());
     }
 
     private boolean addCompilerProvenance() {
