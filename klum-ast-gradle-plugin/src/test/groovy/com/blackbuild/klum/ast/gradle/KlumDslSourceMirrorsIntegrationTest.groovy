@@ -191,7 +191,7 @@ class KlumDslSourceMirrorsIntegrationTest extends Specification {
         javadoc.text.contains('4.0.1')
     }
 
-    @Issue(['703', '737', '1195'])
+    @Issue(['703', '737'])
     def "refreshed source mirrors retain the public static support contracts for client test sources"() {
         when: 'the schema compiles its public contract and refreshes its IDEA-only source mirror'
         BuildResult generated = run(':schema:createKlumDslSourceMirrors', ':consumer:test')
@@ -206,12 +206,44 @@ class KlumDslSourceMirrorsIntegrationTest extends Specification {
         mirror.text.contains('interface TemplateScope {')
         mirror.text.contains('Template Template = null')
         mirror.text.contains('Recipient With(Recipient template, Closure<?> body)')
-        mirror.text.readLines().any { it.contains('withAssignmentPolicy(AssignmentStrategy strategy')
-                && it.contains('@DelegatesTo') && it.contains('Builder.class') }
 
         and: 'the mirror remains IDEA metadata, not a test compilation input'
         generated.task(':schema:compileGroovy').outcome == TaskOutcome.SUCCESS
         !generated.output.readLines().any { it.startsWith('downstream.') && it.endsWith('=true') }
+    }
+
+    @Issue('1195')
+    def "source mirrors retain the typed policy block on a compiled Schema Builder"() {
+        given:
+        File schema = new File(testProject, 'schema')
+        File buildFile = new File(schema, 'build.gradle')
+        // Restore the plugin's current compiler and runtime for this real Schema alongside the synthetic fixture.
+        buildFile.text = buildFile.text
+                .replace("configurations.api.dependencies.removeAll { it.name == 'klum-ast-runtime' }", '')
+                .replace("configurations.compileOnly.dependencies.clear()", '')
+                .replace("    compileOnly 'com.blackbuild.klum.ast:klum-ast-runtime:4.0.0-rc.14'", '')
+        new File(schema, 'compiler-input/example/ScopedMetadata.groovy').text = '''
+            package example
+
+            import com.blackbuild.klum.ast.Builder
+            import com.blackbuild.klum.ast.DSL
+
+            @DSL class ScopedMetadata {
+                @Builder.Assignment String description
+            }
+        '''.stripIndent()
+
+        when:
+        BuildResult generated = run(':schema:createKlumDslSourceMirrors')
+        File mirror = new File(schema, 'build/generated/sources/klum-dsl-ide/main/example/ScopedMetadata_DSL.java')
+
+        then:
+        generated.task(':schema:createKlumDslSourceMirrors').outcome == TaskOutcome.SUCCESS
+        String scope = mirror.text.find(/(?s)void withAssignmentPolicy\([^;]+/)
+        scope != null
+        scope.contains('AssignmentStrategy strategy')
+        scope.contains('@DelegatesTo')
+        scope.contains('Builder.class')
     }
 
     @Issue('700')
