@@ -28,11 +28,9 @@ import com.blackbuild.klum.ast.Builder;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedKlumBuilder;
 import groovy.transform.CompileDynamic;
 import groovy.transform.CompileStatic;
-import groovy.transform.Synchronized;
-import groovy.transform.TimedInterrupt;
+import groovy.transform.NullCheck;
 import groovy.transform.TypeChecked;
-import groovy.transform.WithReadLock;
-import groovy.transform.WithWriteLock;
+import org.codehaus.groovy.ast.ASTNode;
 import org.codehaus.groovy.ast.AnnotatedNode;
 import org.codehaus.groovy.ast.AnnotationNode;
 import org.codehaus.groovy.ast.ClassNode;
@@ -47,11 +45,14 @@ import org.codehaus.groovy.ast.expr.PropertyExpression;
 import org.codehaus.groovy.ast.expr.VariableExpression;
 import org.codehaus.groovy.ast.stmt.EmptyStatement;
 import org.codehaus.groovy.ast.stmt.Statement;
+import org.codehaus.groovy.control.CompilePhase;
 import org.codehaus.groovy.control.SourceUnit;
 import org.codehaus.groovy.transform.GroovyASTTransformationClass;
+import org.codehaus.groovy.transform.NullCheckASTTransformation;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -63,6 +64,9 @@ import java.util.stream.Collectors;
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.createGeneratedAnnotation;
 import static com.blackbuild.klum.ast.compiler.internal.ast.GeneratedDslSupport.hasGeneratedTag;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
+import static org.codehaus.groovy.control.CompilePhase.CANONICALIZATION;
+import static org.codehaus.groovy.control.CompilePhase.FINALIZATION;
+import static org.codehaus.groovy.control.CompilePhase.INSTRUCTION_SELECTION;
 import static org.codehaus.groovy.ast.ClassHelper.CLOSURE_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.STRING_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.VOID_TYPE;
@@ -89,9 +93,8 @@ final class BuilderAssignment {
     private static final String DISPATCH_PREFIX = "$klum$assignmentDispatch$";
     private static final Set<String> TYPE_CHECKING_ANNOTATIONS = Set.of(
             CompileStatic.class.getName(), CompileDynamic.class.getName(), TypeChecked.class.getName());
-    private static final Set<String> MANAGED_BODY_TRANSFORMS = Set.of(
-            Synchronized.class.getName(), WithReadLock.class.getName(), WithWriteLock.class.getName(),
-            TimedInterrupt.class.getName());
+    private static final Set<CompilePhase> LATE_TRANSFORM_PHASES = EnumSet.range(INSTRUCTION_SELECTION, FINALIZATION);
+    private static final ClassNode NULL_CHECK = make(NullCheck.class);
     private static final ClassNode LOCAL_TRANSFORM = make(GroovyASTTransformationClass.class);
     private static final ClassNode GENERATED_BUILDER = make(GeneratedKlumBuilder.class);
     private static final ClassNode STRATEGY = make(AssignmentStrategy.class);
@@ -130,20 +133,20 @@ final class BuilderAssignment {
                 .filter(method -> method.getDeclaringClass().equals(builder))
                 .toList();
         declared.forEach(method -> checkInheritedOverloads(builder, source, method));
-        declared.forEach(method -> generateMapOverload(builder, source, method, classStrategy, afterCanonicalization));
+        declared.forEach(method -> generateMapOverload(model, builder, source, method, classStrategy, afterCanonicalization));
         declared.forEach(method -> inheritStringDispatch(builder, method));
         assignmentFields.forEach(field -> generateStringAssignment(builder, source, field, classStrategy));
         generateScope(model, builder, source);
     }
 
     private static void generateScope(ClassNode model, ClassNode builder, SourceUnit source) {
+        // Groovy can dispatch to Builder operations and static Schema fallbacks across Java access boundaries.
         List<MethodNode> candidates = new ArrayList<>(builder.getMethods(SCOPE_METHOD));
         model.getMethods(SCOPE_METHOD).stream()
                 .filter(MethodNode::isStatic)
-                .filter(MethodNode::isPublic)
                 .forEach(candidates::add);
         for (MethodNode method : candidates) {
-            if (isScope(method) || !isVisibleIn(builder, method)) continue;
+            if (isScope(method)) continue;
             List<Parameter> conflict = findCall(method, parameters -> acceptsTwoNulls(parameters)
                     && (parameters.size() != 1 || !isPrimitiveType(parameters.get(0).getOriginType().getComponentType())));
             if (conflict.isEmpty()) continue;
@@ -185,7 +188,7 @@ final class BuilderAssignment {
                 || hasConflictingCall(builder, source, setter)) return;
 
         AssignmentStrategy strategy = declarationStrategy(declarations.get(0), classStrategy);
-        MethodNode target = addDispatchMethod(builder, setter, wrapSetter(builder, setter, strategy, Runnable::run));
+        MethodNode target = addDispatchMethod(builder, setter, wrapSetter(builder, source, setter, strategy, Runnable::run));
         addStrategyOverload(builder, setter, target);
     }
 
@@ -216,7 +219,7 @@ final class BuilderAssignment {
         return declarations;
     }
 
-    private static void generateMapOverload(ClassNode builder, SourceUnit source, MethodNode setter,
+    private static void generateMapOverload(ClassNode model, ClassNode builder, SourceUnit source, MethodNode setter,
                                             AssignmentStrategy classStrategy, Consumer<Runnable> afterCanonicalization) {
         List<AnnotationNode> declarations = assignmentDeclarations(setter);
         if (reportConflictingDeclarations(source, setter, setter.getName(), declarations)) return;
@@ -234,8 +237,13 @@ final class BuilderAssignment {
 
         AssignmentStrategy strategy = optedIn ? declarationStrategy(declarations.get(0), classStrategy)
                 : AssignmentStrategy.SET;
-        if (optedIn && !validateBodyTransforms(source, setter, strategy)) return;
-        MethodNode target = optedIn ? wrapSetter(builder, setter, strategy, afterCanonicalization) : setter;
+        if (optedIn && !validateBodyTransforms(model, source, setter, strategy)) return;
+
+        // Groovy's local transform registrations follow the source annotation even after the method moves.
+        Consumer<Runnable> installPolicy = setter.getAnnotations().stream()
+                .anyMatch(annotation -> registeredTransformAt(model, annotation, CANONICALIZATION))
+                ? afterCanonicalization : Runnable::run;
+        MethodNode target = optedIn ? wrapSetter(builder, source, setter, strategy, installPolicy) : setter;
         // An explicitly opted-in parent must let a descendant replace the policy-free behavior.
         MethodNode dispatch = addDispatchMethod(builder, setter, target);
         if (inheritedDispatch == null) {
@@ -274,13 +282,14 @@ final class BuilderAssignment {
         return null;
     }
 
-    private static boolean validateBodyTransforms(SourceUnit source, MethodNode setter, AssignmentStrategy strategy) {
+    private static boolean validateBodyTransforms(ClassNode model, SourceUnit source, MethodNode setter,
+                                                  AssignmentStrategy strategy) {
         for (AnnotationNode annotation : setter.getAnnotations()) {
             ClassNode type = annotation.getClassNode();
             String name = type.getName();
             if (!type.getAnnotations(LOCAL_TRANSFORM).isEmpty()
                     && !TYPE_CHECKING_ANNOTATIONS.contains(name)
-                    && !(strategy == AssignmentStrategy.SET && MANAGED_BODY_TRANSFORMS.contains(name))) {
+                    && !(strategy == AssignmentStrategy.SET && supportsNeutralBodyTransform(model, annotation))) {
                 String policy = strategy == AssignmentStrategy.SET ? "assignment scope" : "assignment default";
                 String guidance = strategy == AssignmentStrategy.SET
                         ? ". Move the transformed behavior to a separate helper."
@@ -294,8 +303,17 @@ final class BuilderAssignment {
         return true;
     }
 
-    private static MethodNode wrapSetter(ClassNode builder, MethodNode setter, AssignmentStrategy strategy,
-                                         Consumer<Runnable> afterCanonicalization) {
+    private static boolean supportsNeutralBodyTransform(ClassNode model, AnnotationNode annotation) {
+        return annotation.getClassNode().equals(NULL_CHECK) || LATE_TRANSFORM_PHASES.stream()
+                .noneMatch(phase -> registeredTransformAt(model, annotation, phase));
+    }
+
+    private static boolean registeredTransformAt(ClassNode model, AnnotationNode annotation, CompilePhase phase) {
+        return model.getTransforms(phase).values().stream().anyMatch(nodes -> nodes.contains(annotation));
+    }
+
+    private static MethodNode wrapSetter(ClassNode builder, SourceUnit source, MethodNode setter, AssignmentStrategy strategy,
+                                         Consumer<Runnable> installPolicy) {
         Parameter original = setter.getParameters()[0];
         Parameter publicParameter = param(original.getOriginType(), original.getName());
         publicParameter.addAnnotations(original.getAnnotations());
@@ -314,21 +332,22 @@ final class BuilderAssignment {
         Statement ordinary = block(declS(mode, builderHook("$klum$assignmentPolicyOr",
                         args(propX(classX(STRATEGY), strategy.name())), param(STRATEGY, "fallback"))),
                 assignWhenAccepted(body, value, accepts(mode, value)));
-        Runnable installBodyAndPolicy = () -> {
+        installPolicy.accept(() -> {
             body.setCode(setter.getCode());
+            preserveNullChecks(source, setter, body);
             setter.setParameters(new Parameter[]{publicParameter});
             // An ordinary super call evaluates the policy and body of this declaration.
             setter.setCode(ordinary);
-        };
-        // Groovy registers these transforms on the source method before DSL canonicalization.
-        // Transfer their resulting code so explicit calls execute the same transformed body.
-        if (setter.getAnnotations().stream()
-                .anyMatch(annotation -> MANAGED_BODY_TRANSFORMS.contains(annotation.getClassNode().getName()))) {
-            afterCanonicalization.accept(installBodyAndPolicy);
-        } else {
-            installBodyAndPolicy.run();
-        }
+        });
         return body;
+    }
+
+    private static void preserveNullChecks(SourceUnit source, MethodNode setter, MethodNode body) {
+        for (AnnotationNode annotation : setter.getAnnotations(NULL_CHECK)) {
+            // Groovy's later transform targets the source method; apply the check to its accepted body instead.
+            new NullCheckASTTransformation().visit(new ASTNode[]{annotation, body}, source);
+            NullCheckASTTransformation.markAsProcessed(setter);
+        }
     }
 
     private static MethodNode addDispatchMethod(ClassNode builder, MethodNode setter, MethodNode target) {

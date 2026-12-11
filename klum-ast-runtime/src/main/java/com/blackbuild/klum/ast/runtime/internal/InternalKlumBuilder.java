@@ -674,7 +674,7 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
         assertMutable();
     }
 
-    protected final void assertAssignmentMutable() {
+    protected void $klum$assertAssignmentMutable() {
         assertMutable();
         if (constructionSession != null)
             PhaseDriver.requireCurrentConstructionSession(this);
@@ -682,8 +682,8 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
             throw new KlumModelException("An assignment policy block can only be used on its owning thread.");
     }
 
-    protected final void withLocalAssignmentPolicy(AssignmentStrategy strategy, Closure<?> closure) {
-        assertAssignmentMutable();
+    protected void $klum$withAssignmentPolicy(AssignmentStrategy strategy, Closure<?> closure) {
+        $klum$assertAssignmentMutable();
         if (constructionSession == null && !(template && TemplateManager.isDefiningTemplate()))
             PhaseDriver.requireCurrentConstructionSession(this);
         Objects.requireNonNull(strategy, "strategy");
@@ -698,8 +698,8 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
         }
     }
 
-    protected final AssignmentStrategy assignmentPolicyOr(AssignmentStrategy fallback) {
-        assertAssignmentMutable();
+    protected AssignmentStrategy $klum$assignmentPolicyOr(AssignmentStrategy fallback) {
+        $klum$assertAssignmentMutable();
         return assignmentPolicyScope == null ? fallback : assignmentPolicyScope.strategy();
     }
 

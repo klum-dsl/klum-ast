@@ -256,6 +256,27 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
         model.description == 'seeded'
     }
 
+    def 'a Template scope affects definition and does not carry into its recipe replay'() {
+        given:
+        def schema = createClass(METADATA)
+
+        when:
+        def template = schema.Create.Template.With {
+            withAssignmentPolicy(SKIP_NULL_OR_EMPTY) {
+                description('')
+                applyLater { description('') }
+            }
+        }
+        def materialized
+        schema.Template.With(template) {
+            materialized = schema.Create.One()
+        }
+
+        then:
+        template.description == 'seeded'
+        materialized.description == ''
+    }
+
     def 'scope entry checks sealed and expired Builders before the selector'() {
         given:
         createClass(METADATA + '''
@@ -383,6 +404,9 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
         createClass('''
             @DSL class Service {
                 String withAssignmentPolicy = 'seeded'
+                AssignmentStrategy assignmentPolicyOr
+
+                @Builder.Method void assertAssignmentMutable() { setWithAssignmentPolicy('authored') }
             }
         ''')
         def binaries = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
@@ -395,6 +419,12 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
         then:
         schema.Create.FromStruct([withAssignmentPolicy: 'structured']).withAssignmentPolicy == 'structured'
         schema.Create.With(withAssignmentPolicy: 'legacy').withAssignmentPolicy == 'legacy'
+        def authored = schema.Create.With {
+            assertAssignmentMutable()
+            assignmentPolicyOr(SKIP_NULL)
+        }
+        authored.withAssignmentPolicy == 'authored'
+        authored.assignmentPolicyOr == SKIP_NULL
         scope.returnType == Void.TYPE
         scope.parameterAnnotations[1].find { it instanceof DelegatesTo }.value() == api
 
@@ -419,8 +449,47 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
                 '@Builder.Method void withAssignmentPolicy(AssignmentStrategy policy, Closure block) {}',
                 '@Builder.Method void withAssignmentPolicy(Object policy, Closure block, int repeat = 1) {}',
                 '@Builder.Method void withAssignmentPolicy(Object... values) {}',
-                'static void withAssignmentPolicy(Object policy, Closure block) {}'
+                'static void withAssignmentPolicy(Object policy, Closure block) {}',
+                'protected static void withAssignmentPolicy(Object policy, Closure block) {}',
+                'private static void withAssignmentPolicy(Object policy, Closure block) {}'
         ]
+    }
+
+    def 'a #visibility static fallback from a binary superclass keeps its collision diagnostic'() {
+        given:
+        createNonDslClass("""
+            package legacy
+            import groovy.transform.PackageScope
+
+            class LegacySchemaBase {
+                $declaration void withAssignmentPolicy(Object strategy, Closure body) {}
+            }
+        """)
+        def binaries = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
+        def compiler = new GroovyClassLoader(binaries, compilerConfiguration)
+
+        when:
+        compiler.parseClass('''
+            package services
+            import legacy.LegacySchemaBase
+
+            @DSL class Service extends LegacySchemaBase {
+                String description
+            }
+        ''')
+
+        then:
+        def error = thrown(MultipleCompilationErrorsException)
+        error.message.contains('legacy.LegacySchemaBase conflicts with generated withAssignmentPolicy(AssignmentStrategy, Closure)')
+
+        cleanup:
+        compiler?.close()
+        binaries?.close()
+
+        where:
+        visibility      | declaration
+        'private'       | 'private static'
+        'package-scope' | '@PackageScope static'
     }
 
     private static final String METADATA = '''

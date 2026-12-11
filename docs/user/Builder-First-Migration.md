@@ -302,8 +302,9 @@ ordinary setter call, that call uses its own policy. An admitted Struct operatio
 the ordinary call.
 
 A Groovy lock transform such as `@Synchronized` still applies to an accepted call on a setter whose declaration
-resolves to `SET`. Declare `SET` on that member if the Schema uses a skip default. Groovy's type-checking annotations
-can also be used with declaration skip defaults.
+resolves to `SET`. Groovy interruption transforms and method-level `@NullCheck` also run on accepted calls to such
+setters. Declare `SET` on that member if the Schema uses a skip default. Groovy's type-checking annotations can
+also be used with declaration skip defaults.
 
 #### Generated String setters
 
@@ -418,6 +419,7 @@ policy resolved on its declaring Schema. A separate ordinary `super` call uses t
 
 Use `withAssignmentPolicy(strategy) { ... }` when several assignments on the same Builder share a policy for a
 particular source. The closure uses that Builder as its typed delegate.
+If the compiler reports a competing Schema operation named `withAssignmentPolicy`, rename the reported operation.
 
 (See: `AssignmentPolicyScopeTest#'a source-specific policy block skips absent metadata and permits deliberate clearing'`.)
 

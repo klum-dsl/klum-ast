@@ -244,7 +244,6 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
                 assert $holdsLock
                 setCalls(calls + 1)
         """))
-
         when:
         def model = type.Create.With {
             annotations([seed: 'value'])
@@ -260,6 +259,88 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         'Synchronized'  | '$lock'          | 'Thread.holdsLock(lock)'
         'WithReadLock'  | '$reentrantlock' | '((ReentrantReadWriteLock) lock).readHoldCount > 0'
         'WithWriteLock' | '$reentrantlock' | '((ReentrantReadWriteLock) lock).isWriteLockedByCurrentThread()'
+    }
+
+    def 'a skip avoids the #transform check and an explicit SET still executes it'() {
+        given:
+        def schema = createClass(SCHEMA.replace('import com.blackbuild.klum.ast.DSL', """
+            import com.blackbuild.klum.ast.DSL
+            import groovy.transform.$transform
+        """).replace('@Builder.Assignment', """
+            @Builder.Assignment
+            @$transform(applyToAllClasses = false, applyToAllMembers = false$condition)
+        """))
+        boolean skipped = false
+
+        when:
+        schema.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                Thread.currentThread().interrupt()
+                try {
+                    annotations([:])
+                    skipped = true
+                    annotations(AssignmentStrategy.SET, [:])
+                } finally {
+                    Thread.interrupted()
+                }
+            }
+        }
+
+        then:
+        thrown(InterruptedException)
+        skipped
+
+        where:
+        transform              | condition
+        'ThreadInterrupt'      | ''
+        'ConditionalInterrupt' | ', value = { Thread.currentThread().isInterrupted() }'
+    }
+
+    def 'a skip avoids an authored NullCheck while explicit SET keeps its diagnostic'() {
+        given:
+        def schema = createClass(SCHEMA.replace('import com.blackbuild.klum.ast.DSL', '''
+            import com.blackbuild.klum.ast.DSL
+            import groovy.transform.NullCheck
+        ''').replace('@Builder.Assignment', '@Builder.Assignment @NullCheck'))
+
+        when:
+        def model = schema.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL) {
+                annotations(null)
+            }
+        }
+
+        then:
+        model.calls == 0
+
+        when:
+        schema.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL) {
+                annotations(AssignmentStrategy.SET, null)
+            }
+        }
+
+        then:
+        def invalid = thrown(IllegalArgumentException)
+        invalid.message.contains('value cannot be null')
+    }
+
+    def 'an explicit SET reaches the canonicalized authored Map body'() {
+        given:
+        def schema = createClass(SCHEMA.replace('@Builder.Assignment', '@Builder.Assignment @Newify([String])')
+                .replace('setStored(value)', 'setStored([source: String(value.source)])'))
+
+        when:
+        def model = schema.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                annotations([:])
+                annotations(AssignmentStrategy.SET, [source: 'value'])
+            }
+        }
+
+        then:
+        model.stored == [source: 'value']
+        model.calls == 1
     }
 
     def 'a declaration default rejects @#transform instead of bypassing the transform'() {

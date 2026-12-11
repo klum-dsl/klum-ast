@@ -58,16 +58,19 @@ public abstract class GeneratedKlumBuilder<M> extends InternalKlumBuilder<M> {
         super.$klum$assertMutable();
     }
 
+    @Override
     protected final void $klum$withAssignmentPolicy(AssignmentStrategy strategy, Closure<?> closure) {
-        withLocalAssignmentPolicy(strategy, closure);
+        super.$klum$withAssignmentPolicy(strategy, closure);
     }
 
+    @Override
     protected final AssignmentStrategy $klum$assignmentPolicyOr(AssignmentStrategy fallback) {
-        return assignmentPolicyOr(fallback);
+        return super.$klum$assignmentPolicyOr(fallback);
     }
 
+    @Override
     protected final void $klum$assertAssignmentMutable() {
-        assertAssignmentMutable();
+        super.$klum$assertAssignmentMutable();
     }
 
     @Override
