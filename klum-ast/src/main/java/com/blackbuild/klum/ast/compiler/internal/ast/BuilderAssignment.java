@@ -48,6 +48,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.createGeneratedAnnotation;
+import static com.blackbuild.klum.ast.compiler.internal.ast.GeneratedDslSupport.hasGeneratedTag;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
 import static org.codehaus.groovy.ast.ClassHelper.VOID_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.make;
@@ -62,6 +64,9 @@ import static groovyjarjarasm.asm.Opcodes.ACC_SYNTHETIC;
 /** Generates the strategy-first overload and the optional declaration policy for authored Map setters. */
 final class BuilderAssignment {
 
+    private static final String VALUE = "value";
+    private static final String DISPATCH_TAG = "assignment-dispatch";
+    private static final String OVERLOAD_TAG = "assignment-overload";
     private static final String BODY_PREFIX = "$klum$assignmentBody$";
     private static final String DISPATCH_PREFIX = "$klum$assignmentDispatch$";
     private static final Set<String> TYPE_CHECKING_ANNOTATIONS = Set.of(
@@ -129,24 +134,25 @@ final class BuilderAssignment {
             validateBodyTransforms(source, setter);
         }
         MethodNode target = hasDefault ? wrapSetter(builder, setter) : setter;
-        if (hasDefault || inheritedDispatch != null) {
-            // Explicit calls remain virtual even when the ordinary method applies a declaration policy.
-            target = addDispatchMethod(builder, setter, target);
-        }
-        if (optedIn && inheritedDispatch == null) {
-            addStrategyOverload(builder, setter, target);
+        // An explicitly opted-in parent must let a descendant replace the policy-free behavior.
+        MethodNode dispatch = addDispatchMethod(builder, setter, target);
+        if (inheritedDispatch == null) {
+            addStrategyOverload(builder, setter, dispatch);
         }
     }
 
     private static boolean skipsEmpty(AnnotationNode declaration) {
-        return declaration.getMember("value") instanceof PropertyExpression strategy
+        return declaration.getMember(VALUE) instanceof PropertyExpression strategy
                 && AssignmentStrategy.SKIP_NULL_OR_EMPTY.name().equals(strategy.getPropertyAsString());
     }
 
     private static MethodNode inheritedDispatch(ClassNode builder, MethodNode setter) {
         for (ClassNode parent = builder.getSuperClass(); parent != null; parent = parent.getSuperClass()) {
             MethodNode dispatch = parent.getDeclaredMethod(DISPATCH_PREFIX + setter.getName(), setter.getParameters());
-            if (dispatch != null) return dispatch;
+            if (dispatch != null && dispatch.isProtected() && (dispatch.getModifiers() & ACC_SYNTHETIC) != 0
+                    && hasGeneratedTag(dispatch, DISPATCH_TAG)) {
+                return dispatch;
+            }
         }
         return null;
     }
@@ -187,18 +193,19 @@ final class BuilderAssignment {
     }
 
     private static MethodNode addDispatchMethod(ClassNode builder, MethodNode setter, MethodNode target) {
-        Parameter parameter = param(setter.getParameters()[0].getOriginType(), "value");
+        Parameter parameter = param(setter.getParameters()[0].getOriginType(), VALUE);
         MethodNode method = builder.addMethod(DISPATCH_PREFIX + setter.getName(),
                 ACC_PROTECTED | ACC_SYNTHETIC, VOID_TYPE, new Parameter[]{parameter}, ClassNode.EMPTY_ARRAY,
                 stmt(callSetter(target, varX(parameter))));
         method.setSynthetic(true);
+        method.addAnnotation(createGeneratedAnnotation(BuilderAssignment.class, List.of(DISPATCH_TAG)));
         method.setGenericsTypes(setter.getGenericsTypes());
         return method;
     }
 
     private static void addStrategyOverload(ClassNode builder, MethodNode setter, MethodNode target) {
         Parameter strategy = param(STRATEGY, "strategy");
-        Parameter payload = param(setter.getParameters()[0].getOriginType(), "value");
+        Parameter payload = param(setter.getParameters()[0].getOriginType(), VALUE);
         VariableExpression value = varX(payload);
         VariableExpression mode = varX(strategy);
 
@@ -214,7 +221,7 @@ final class BuilderAssignment {
                 .statement(ifS(orX(eqX(mode, propX(classX(STRATEGY), "SET")), nonempty(value)),
                         stmt(callSetter(target, value))))
                 .addTo(builder)
-                .putNodeMetaData(BuilderAssignment.class, Boolean.TRUE);
+                .addAnnotation(createGeneratedAnnotation(BuilderAssignment.class, List.of(OVERLOAD_TAG)));
     }
 
     private static MethodCallExpression mutationGuard() {
@@ -234,7 +241,7 @@ final class BuilderAssignment {
     }
 
     static boolean isOverload(MethodNode method) {
-        return Boolean.TRUE.equals(method.getNodeMetaData(BuilderAssignment.class));
+        return hasGeneratedTag(method, OVERLOAD_TAG);
     }
 
     private static boolean isEligible(MethodNode method) {

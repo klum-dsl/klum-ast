@@ -24,6 +24,7 @@
 package com.blackbuild.klum.ast
 
 import com.blackbuild.klum.ast.runtime.KlumModelException
+import groovy.io.FileType
 import org.codehaus.groovy.control.MultipleCompilationErrorsException
 import spock.lang.Issue
 import spock.lang.See
@@ -231,6 +232,59 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         'TimedInterrupt' | 'TimedInterrupt(value = 10L, applyToAllClasses = false)'
     }
 
+    def 'a child can set a default on an explicit-only parent operation with a #boundary parent'() {
+        given:
+        Class<?> child
+        URLClassLoader binaryParent
+        GroovyClassLoader childCompiler
+        if (boundary == 'same-source') {
+            createClass(SCHEMA + DEFAULTED_CHILD)
+            child = getClass('DefaultMetadata')
+        } else {
+            createClass(SCHEMA)
+            binaryParent = new URLClassLoader([schemaArchive().toURI().toURL()] as URL[], oldLoader)
+            childCompiler = new GroovyClassLoader(binaryParent)
+            child = childCompiler.parseClass('''
+                import com.blackbuild.klum.ast.AssignmentStrategy
+                import com.blackbuild.klum.ast.Builder
+                import com.blackbuild.klum.ast.DSL
+            ''' + DEFAULTED_CHILD)
+        }
+
+        when:
+        def model = child.Create.With {
+            annotations([:])
+            annotations(null)
+            assert calls == 0
+            annotations([seed: 'value'])
+            assert calls == 10
+            annotations(AssignmentStrategy.SET, [:])
+        }
+
+        then:
+        model.stored.isEmpty()
+        model.calls == 20
+
+        cleanup:
+        childCompiler?.close()
+        binaryParent?.close()
+
+        where:
+        boundary << ['same-source', 'binary']
+    }
+
+    def 'a Schema cannot author the reserved assignment #member method'() {
+        when:
+        createClass(SCHEMA.replace('int calls', "int calls\n @Builder.Method void " + member + "(Map value) {}"))
+
+        then:
+        def error = thrown(MultipleCompilationErrorsException)
+        error.message.contains("namespace is reserved for generated KlumAST members: $member")
+
+        where:
+        member << ['$klum$assignmentBody$annotations', '$klum$assignmentDispatch$annotations']
+    }
+
     def 'a descendant cannot replace an inherited assignment overload'() {
         given:
         createClass(SCHEMA.replace('@Builder.Assignment', declaration))
@@ -312,19 +366,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
             import com.blackbuild.klum.ast.DSL
             import groovy.transform.CompileStatic
         '''))
-        File schemaJar = new File(tempFolder.root, 'schema.jar')
-        File schemaClasses = compilerConfiguration.targetDirectory
-        schemaJar.withOutputStream { output ->
-            new JarOutputStream(output).withCloseable { jar ->
-                schemaClasses.eachFileRecurse { file ->
-                    if (file.isFile()) {
-                        jar.putNextEntry(new JarEntry(schemaClasses.toPath().relativize(file.toPath()).toString()))
-                        file.withInputStream { it.transferTo(jar) }
-                        jar.closeEntry()
-                    }
-                }
-            }
-        }
+        File schemaJar = schemaArchive()
         File source = new File(tempFolder.root, 'MapWriter.java')
         source.text = '''
             import com.blackbuild.klum.ast.AssignmentStrategy;
@@ -474,6 +516,31 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         def error = thrown(MultipleCompilationErrorsException)
         error.message.contains('Assignment overload conflicts with an existing annotations(AssignmentStrategy, Map)')
     }
+
+    private File schemaArchive() {
+        File archive = new File(tempFolder.root, 'schema.jar')
+        File classes = compilerConfiguration.targetDirectory
+        new JarOutputStream(archive.newOutputStream()).withCloseable { jar ->
+            classes.eachFileRecurse(FileType.FILES) { file ->
+                jar.putNextEntry(new JarEntry(classes.toPath().relativize(file.toPath()).toString()))
+                file.withInputStream { it.transferTo(jar) }
+                jar.closeEntry()
+            }
+        }
+        archive
+    }
+
+    private static final String DEFAULTED_CHILD = '''
+        @DSL
+        class DefaultMetadata extends Metadata {
+            @Builder.Method
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            void annotations(Map<String, String> value) {
+                setCalls(calls + 10)
+                setStored(value)
+            }
+        }
+    '''
 
     private static final String SCHEMA = '''
         import com.blackbuild.klum.ast.Builder

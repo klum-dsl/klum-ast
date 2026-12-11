@@ -290,8 +290,9 @@ null does. To run the original setter's null handling, call `annotations(Assignm
 rejects null, that call still reports its original error.
 
 Use one direct or domain assignment declaration on a setter. A bare `@Builder.Assignment` retains ordinary assignment as
-the default. Explicit strategies apply to the selected call. If its body makes a separate ordinary setter call, that
-call still uses its own policy. An admitted Struct operation that calls the setter uses the declaration policy after
+the default. A child can declare a default on its override of an opted-in setter. The inherited explicit overload
+still dispatches to the child's setter. Explicit strategies apply to the selected call. If its body makes a separate
+ordinary setter call, that call still uses its own policy. An admitted Struct operation that calls the setter uses the declaration policy after
 input validation.
 
 With a Groovy method transform that changes setter execution, such as `@Synchronized`, use an explicit strategy.

@@ -90,6 +90,48 @@ class RawDataTest extends AbstractDSLSpec {
         marker << ['@Struct.RawData', '@Configuration']
     }
 
+    @Issue('1195')
+    def 'binary inherited RawData admission retains the ordinary Map descriptor with assignment enabled'() {
+        given:
+        createSecondaryClass('''
+            package rawdata
+            import com.blackbuild.klum.ast.*
+            @DSL class PlainParent {
+                @Struct.Ignore Map<String, Object> received
+                @Builder.Method @Struct.RawData
+                void settings(Map<String, Object> value) { received = value }
+            }
+            @DSL class StrategyParent {
+                @Struct.Ignore Map<String, Object> received
+                @Builder.Method @Struct.RawData @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                void settings(Map<String, Object> value) { received = value }
+            }
+        ''')
+        createSecondaryClass('''
+            package rawdata
+            import com.blackbuild.klum.ast.DSL
+            @DSL class PlainChild extends PlainParent {}
+            @DSL class StrategyChild extends StrategyParent {}
+        ''')
+        artifacts = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], getClass().classLoader)
+        def plain = artifacts.loadClass('rawdata.PlainChild')
+        def optedIn = artifacts.loadClass('rawdata.StrategyChild')
+        def resolver = new InputContractResolver()
+
+        when:
+        def plainContract = resolver.read(plain).entries().settings
+        def strategyContract = resolver.read(optedIn).entries().settings
+        def payload = [settings: [team: 'platform']]
+
+        then:
+        plainContract.role() == strategyContract.role()
+        plainContract.payload() == strategyContract.payload()
+        plainContract.methods()*.parameterTypes*.toList() == [[Map]]
+        strategyContract.methods()*.parameterTypes*.toList() == [[Map]]
+        strategyContract.dispatch().declaringClass.name == 'rawdata.StrategyParent_DSL$Builder'
+        plain.Create.FromStruct(payload).received == optedIn.Create.FromStruct(payload).received
+    }
+
     def 'copies each acyclic container occurrence and preserves literal keys and order'() {
         given:
         def service = schema()

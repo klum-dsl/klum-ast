@@ -383,9 +383,6 @@ public final class GeneratedDslSupport {
         apiMethod.setGenericsTypes(projectGenericsTypes(implementationMethod.getGenericsTypes()));
         copyAnnotationsFromSourceToTarget(implementationMethod, apiMethod, Collections.emptyList());
         copyProjectedDocumentation(implementationMethod, apiMethod);
-        if (BuilderAssignment.isOverload(implementationMethod)) {
-            apiMethod.putNodeMetaData(BuilderAssignment.class, Boolean.TRUE);
-        }
         publicInterface.addMethod(apiMethod);
         implementationMethod.setNodeMetaData(API_METHOD_METADATA_KEY, apiMethod);
         addProjectedRelationshipClosureOmission(publicInterface, apiMethod, hasGeneratedRelationshipCreatorTag(implementationMethod));
@@ -587,7 +584,7 @@ public final class GeneratedDslSupport {
         return Boolean.TRUE.equals(method.getNodeMetaData(RELATIONSHIP_CREATOR_METADATA_KEY));
     }
 
-    private static boolean hasGeneratedTag(AnnotatedNode candidate, String tag) {
+    static boolean hasGeneratedTag(AnnotatedNode candidate, String tag) {
         AnnotationNode generated = getAnnotation(candidate, KLUM_GENERATED);
         if (generated == null) return false;
         Expression tags = generated.getMember("tags");
