@@ -199,8 +199,8 @@ final class StructuredInputAdmissionPlan {
     private static Set<String> completeInputOverrideSignatures(DSLASTTransformation transformation) {
         Set<String> signatures = new LinkedHashSet<>();
         for (MethodNode method : transformation.builderClass.getMethods()) {
-            if (!method.getDeclaringClass().redirect().equals(transformation.builderClass.redirect())) continue;
-            MethodNode api = GeneratedDslSupport.publicProjectionOf(method);
+            MethodNode api = method.getDeclaringClass().redirect().equals(transformation.builderClass.redirect())
+                    ? GeneratedDslSupport.publicProjectionOf(method) : null;
             if (api == null || !api.isPublic() || api.isStatic()) continue;
             signatures.add(signature(descriptor(api)));
             if (!method.getAnnotations(BUILDER_METHOD).isEmpty() && annotation(method, Ignore.class.getName()) != null) {
