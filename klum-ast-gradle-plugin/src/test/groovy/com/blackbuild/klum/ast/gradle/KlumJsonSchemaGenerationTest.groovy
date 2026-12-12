@@ -32,6 +32,7 @@ import groovyjarjarasm.asm.ClassVisitor
 import groovyjarjarasm.asm.ClassWriter
 import groovyjarjarasm.asm.Opcodes
 import groovyjarjarasm.asm.MethodVisitor
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.function.BiFunction
@@ -118,6 +119,87 @@ klumSchema.jsonSchema.bodyRootTypes.set(${JsonOutput.toJson(childTypes)})
 
         where:
         generation << ['3', '4', '5']
+    }
+
+    @Issue('1207')
+    def 'binary Groovy #generation produces identical root and body diagnostics after moving the Schema JAR'() {
+        given:
+        fixture(generation, false, false, false, false, false, false, false, false, false, false, null, false, false) {
+            writeSource('api/src/main/groovy/example/RelocationBase.groovy', '''
+                package example
+                import com.blackbuild.klum.ast.DSL
+
+                @DSL class RelocationBase {
+                    String text
+                    String label
+                }
+            ''')
+            writeSource('schema/src/main/groovy/example/RelocatedText.groovy', '''
+                package example
+                import com.blackbuild.klum.ast.Builder
+                import com.blackbuild.klum.ast.DSL
+                import com.blackbuild.klum.ast.Struct
+
+                @DSL class RelocatedText extends RelocationBase {
+                    @Struct.Ignore @Builder.Method
+                    String text(String value) { throw new AssertionError('ignored override executed') }
+                }
+                @DSL class SupportedText extends RelocationBase {}
+            ''')
+        }
+        ['api', 'schema'].each {
+            assert new File(producer, "$it/build/classes").deleteDir()
+            assert !new File(producer, "$it/src").exists()
+        }
+        File original = new File(repository, 'fixture/schema/1.0/schema-1.0.jar')
+        File relocated = new File(directory, 'relocated-dependency/schema-1.0.jar')
+        assert relocated.parentFile.mkdirs()
+        byte[] dependencyBytes = original.bytes
+
+        when:
+        Map<String, String> before = projectRelocatedText(original, generation)
+        Files.move(original.toPath(), relocated.toPath())
+        Map<String, String> after = projectRelocatedText(relocated, generation)
+
+        then:
+        !original.exists()
+        Arrays.equals(dependencyBytes, relocated.bytes)
+        verifyAll {
+            verifyRelocatedText(before, original)
+            verifyRelocatedText(after, relocated)
+            Arrays.equals(before['example.RelocatedText.schema.json'].getBytes(StandardCharsets.UTF_8),
+                    after['example.RelocatedText.schema.json'].getBytes(StandardCharsets.UTF_8))
+            Arrays.equals(before['example.RelocatedText.builder-body.schema.json'].getBytes(StandardCharsets.UTF_8),
+                    after['example.RelocatedText.builder-body.schema.json'].getBytes(StandardCharsets.UTF_8))
+        }
+
+        where:
+        generation << ['3', '4', '5']
+    }
+
+    private Map<String, String> projectRelocatedText(File schemaJar, String generation) {
+        new URLClassLoader(projectionClasspath(schemaJar, generation), ClassLoader.getPlatformClassLoader()).withCloseable { loader ->
+            Class<?> builder = Class.forName('example.RelocatedText_DSL$Builder', false, loader)
+            assert builder.protectionDomain.codeSource.location == schemaJar.toURI().toURL()
+            projectWithLoader(loader, ['example.RelocatedText', 'example.SupportedText'], ['example.RelocatedText'])
+        }
+    }
+
+    private static void verifyRelocatedText(Map<String, String> documents, File schemaJar) {
+        def supported = new JsonSlurper().parseText(documents['example.SupportedText.schema.json'])
+        assert supported.'$defs'.'example.SupportedText_DSL$Builder'.properties == [text: [type: 'string'], label: [type: 'string']]
+        ['example.RelocatedText.schema.json', 'example.RelocatedText.builder-body.schema.json'].each { name ->
+            String json = documents[name]
+            def schema = new JsonSlurper().parseText(json)
+            def definition = schema.'$defs'.'example.RelocatedText_DSL$Builder'
+            assert definition.properties == [label: [type: 'string']]
+            assert definition.additionalProperties == false
+            assert schema.'x-klum-unsupported'.'example.RelocatedText#text(java.lang.String):java.lang.String' == 'excluded by @Struct.Ignore'
+            assert schema.'x-klum-unsupported'.'example.RelocationBase#text' ==
+                    'inherited String field operation text(String) is overridden by example.RelocatedText_DSL$Builder; expose one supported non-overridden scalar route'
+            assert !json.contains(schemaJar.absolutePath)
+            assert !json.contains(schemaJar.toURI().toURL().toExternalForm())
+        }
     }
 
     @Issue('1195')
@@ -1365,19 +1447,27 @@ klumSchema.jsonSchema {
     }
 
     private Map<String, String> projectWithDocumentationResource(String failureMode) {
+        File schemaJar = new File(repository, 'fixture/schema/1.0/schema-1.0.jar')
+        new DocumentationResourceLoader(projectionClasspath(schemaJar, '3'), failureMode).withCloseable { loader ->
+            projectWithLoader(loader, ['example.Deployment'], ['example.Deployment'])
+        }
+    }
+
+    private URL[] projectionClasspath(File schemaJar, String generation) {
         List<File> classpath = [new File(System.getProperty('schemaPluginJar')),
                                new File(repository, 'fixture/api/1.0/api-1.0.jar'),
-                               new File(repository, 'fixture/schema/1.0/schema-1.0.jar'),
-                               new File(System.getProperty('gdslGroovy3'))]
+                               schemaJar,
+                               new File(System.getProperty("gdslGroovy$generation"))]
         classpath.addAll(System.getProperty('gdslRuntimeClasspath').split(File.pathSeparator).collect { new File(it) })
-        URL[] urls = classpath.collect { it.toURI().toURL() } as URL[]
-        new DocumentationResourceLoader(urls, failureMode).withCloseable { loader ->
-            Class<?> implementation = Class.forName('com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection', true, loader)
-            def constructor = implementation.getDeclaredConstructor()
-            constructor.setAccessible(true)
-            def projector = (BiFunction<List<String>, List<String>, Map<String, String>>) constructor.newInstance()
-            projector.apply(['example.Deployment'], ['example.Deployment'])
-        }
+        classpath.collect { it.toURI().toURL() } as URL[]
+    }
+
+    private static Map<String, String> projectWithLoader(URLClassLoader loader, List<String> roots, List<String> bodyRoots) {
+        Class<?> implementation = Class.forName('com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection', true, loader)
+        def constructor = implementation.getDeclaredConstructor()
+        constructor.setAccessible(true)
+        def projector = (BiFunction<List<String>, List<String>, Map<String, String>>) constructor.newInstance()
+        projector.apply(roots, bodyRoots)
     }
 
     /** Fault only the optional Schema prose resource; executable classes and Builder metadata stay intact. */

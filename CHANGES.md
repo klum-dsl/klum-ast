@@ -68,6 +68,10 @@
 
 ## Fixes
 
+- Keep inherited override diagnostics stable in generated [JSON Schemas](docs/user/Json-Schema.md#supported-input-and-limits)
+  when a byte-identical dependency JAR moves. Root and Builder-body schemas retain the declaration and rejection reason
+  ([#1207](https://github.com/klum-dsl/klum-ast/issues/1207)).
+
 - Honor `@Struct.Ignore` when a child Builder operation overrides an inherited String field through default
   arguments. Struct rejects the input and both JSON Schema projections omit it. Recompile affected child Schemas
   ([#1206](https://github.com/klum-dsl/klum-ast/issues/1206)).

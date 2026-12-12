@@ -707,7 +707,9 @@ relationships, including inherited fields and keyed Map values. No alternate nam
 
 Unclassified helpers and dynamic factory controls are absent. Unsupported declarations, including abstract relationships,
 multi-argument operations, LINK input and unresolved payloads, are omitted with source/reason diagnostics in the
-`x-klum-unsupported` annotation. Unknown properties are rejected, rather than represented by permissive placeholders.
+`x-klum-unsupported` annotation. In both root and Builder-body schemas, diagnostics for inherited overrides identify
+the declarations independently of the dependency JAR location. Unknown properties are rejected, rather than represented
+by permissive placeholders.
 An abstract root, an empty enum or malformed/missing required enrichment fails generation.
 An admitted relationship whose required key cannot be represented also fails, even when the relationship is optional;
 it is not silently omitted as unsupported. Native enum values use `type: string` and an `enum` assertion listing their
