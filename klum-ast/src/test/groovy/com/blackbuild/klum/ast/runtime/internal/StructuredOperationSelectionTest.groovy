@@ -59,6 +59,62 @@ class StructuredOperationSelectionTest extends AbstractDSLSpec {
 
     def cleanup() { artifacts?.close() }
 
+    @Issue('1206')
+    def 'ignored child String override (#parameters) rejects Struct before invoking the Builder'() {
+        given:
+        def type = schema("""
+            @DSL class Base {
+                String text
+                String label
+            }
+            @DSL class Service extends Base {
+                static List<String> calls = []
+
+                @Struct.Ignore @Builder.Method
+                String text(${parameters}) {
+                    calls.add(value)
+                    setText('child:' + value)
+                    value
+                }
+            }
+        """)
+
+        when:
+        def direct = type.Create.With { text 'groovy' }
+        def accepted = type.Create.FromStruct([label: 'visible'])
+
+        then:
+        direct.text == 'child:groovy'
+        accepted.label == 'visible'
+        type.calls == ['groovy']
+
+        when:
+        type.Create.FromStruct([text: 'struct'])
+
+        then:
+        def failure = thrown(KlumModelException)
+        failure.message.contains('text')
+        type.calls == ['groovy']
+
+        and:
+        if (generatedOverload) {
+            def publicBuilder = artifacts.loadClass('operationselection.Service_DSL$Builder')
+            def shortened = publicBuilder.getDeclaredMethod('text', String)
+            assert publicBuilder.methods.findAll { it.name == 'text' && it.parameterTypes.toList() == [String] } == [shortened]
+            assert !shortened.declaredAnnotations
+            assert !shortened.parameterAnnotations[0]
+            assert publicBuilder.getAnnotation(GeneratedInput.Schema).operationCount() == 1
+        }
+
+        where:
+        parameters                                          | generatedOverload
+        'String value'                                      | false
+        'String value, int n = 0'                           | true
+        'int n = 0, String value'                           | true
+        'int n = 0, String value, boolean alternate = false' | true
+        "String value = 'default', int n = 0"               | true
+    }
+
     @Tag('documentary')
     @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#select-a-string-operation')
     def 'select the public endpoint operation before interpreting its String payload'() {

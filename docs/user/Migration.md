@@ -1,5 +1,13 @@
 # Migration
 
+## Assignment strategy name after 4.3.0-m.3
+
+Replace `AssignmentStrategy.SKIP_NULL_OR_EMPTY` with `AssignmentStrategy.SKIP_NULL_OR_NEUTRAL` in Schema and
+consumer sources, including annotation arguments and policy blocks. This rename changes the source and compiled
+API. Align the KlumAST artifacts to the same version and recompile affected Schemas and consumers together,
+including separately compiled domain annotations and Schemas. The published `4.3.0-m.3` artifacts and tag retain
+the original name. See [explicit assignment strategies](Builder-First-Migration.md#explicit-assignment-strategies).
+
 ## Adopt the optional YAML codec
 
 Applications can explicitly select the [bounded YAML codec](Yaml-Parsing.md) for a single YAML 1.2 Core document.

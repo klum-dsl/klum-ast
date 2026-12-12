@@ -54,6 +54,7 @@ import groovy.lang.Closure;
 import org.codehaus.groovy.ast.expr.Expression;
 import org.codehaus.groovy.ast.expr.AnnotationConstantExpression;
 import org.codehaus.groovy.ast.expr.ListExpression;
+import org.codehaus.groovy.ast.stmt.EmptyStatement;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -70,12 +71,15 @@ import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.getFiel
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.getModelClassFor;
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.isDSLObject;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
+import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.findDefaultArgumentSignature;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.getElementTypeForCollection;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.getElementTypeForMap;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.getKeyTypeForMap;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.isCollection;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.isMap;
+import static groovyjarjarasm.asm.Opcodes.ACC_ABSTRACT;
 import static groovyjarjarasm.asm.Opcodes.ACC_ENUM;
+import static groovyjarjarasm.asm.Opcodes.ACC_PUBLIC;
 
 /**
  * Compiler-only classification and minimal public-contract enrichment for structured input.
@@ -122,10 +126,11 @@ final class StructuredInputAdmissionPlan {
         ClassNode model = transformation.annotatedClass.redirect();
         List<Entry> entries = new ArrayList<>();
         List<Rejection> rejections = new ArrayList<>();
+        Set<String> declaredSignatures = completeInputOverrideSignatures(transformation);
 
         StructuredInputAdmissionPlan inherited = planOf(model.getSuperClass());
         if (inherited != null) {
-            inherited.entries.stream().filter(entry -> !overriddenInputCandidate(transformation, entry)).forEach(entries::add);
+            inherited.entries.stream().filter(entry -> !overriddenInputCandidate(declaredSignatures, entry)).forEach(entries::add);
             rejections.addAll(inherited.rejections);
         }
 
@@ -191,16 +196,52 @@ final class StructuredInputAdmissionPlan {
         }
     }
 
-    private static boolean overriddenInputCandidate(DSLASTTransformation transformation, Entry entry) {
+    private static Set<String> completeInputOverrideSignatures(DSLASTTransformation transformation) {
+        Set<String> signatures = new LinkedHashSet<>();
+        for (MethodNode method : transformation.builderClass.getMethods()) {
+            MethodNode api = method.getDeclaringClass().redirect().equals(transformation.builderClass.redirect())
+                    ? GeneratedDslSupport.publicProjectionOf(method) : null;
+            if (api == null || !api.isPublic() || api.isStatic()) continue;
+            signatures.add(signature(descriptor(api)));
+            if (!method.getAnnotations(BUILDER_METHOD).isEmpty() && annotation(method, Ignore.class.getName()) != null) {
+                MethodNode override = projectIgnoredStringOverride(api);
+                if (override != null) signatures.add(signature(descriptor(override)));
+            }
+        }
+        return signatures;
+    }
+
+    private static MethodNode projectIgnoredStringOverride(MethodNode api) {
+        if (api.getParameters().length < 2) return null;
+        List<Parameter> signature = findDefaultArgumentSignature(api, parameters -> parameters.size() == 1
+                && ClassHelper.STRING_TYPE.equals(parameters.get(0).getOriginType()));
+        if (signature.isEmpty()) return null;
+
+        ClassNode builder = api.getDeclaringClass();
+        Parameter[] shortened = {new Parameter(ClassHelper.STRING_TYPE, signature.get(0).getName())};
+        if (builder.getDeclaredMethod(api.getName(), shortened) != null) return null;
+        MethodNode inherited = builder.getAllInterfaces().stream()
+                .map(parent -> parent.getDeclaredMethod(api.getName(), shortened))
+                .filter(Objects::nonNull)
+                .filter(method -> method.isPublic() && !method.isStatic())
+                .filter(method -> ClassHelper.STRING_TYPE.equals(method.getReturnType()))
+                .findFirst().orElse(null);
+        if (inherited == null) return null;
+
+        // Groovy supplies the implementation overload later. Redeclare the inherited signature so
+        // the compiled input reader can see the override without inspecting the hidden Builder.
+        // The full authored declaration retains the exclusion and the shortened declaration adds no input route.
+        return builder.addMethod(api.getName(), ACC_PUBLIC | ACC_ABSTRACT, inherited.getReturnType(),
+                shortened, inherited.getExceptions(), EmptyStatement.INSTANCE);
+    }
+
+    private static boolean overriddenInputCandidate(Set<String> declaredSignatures, Entry entry) {
         if (entry.role() != Role.COMMAND && !overridableInputCandidate(entry)) return false;
-        return transformation.builderClass.getMethods().stream()
-                .filter(method -> method.getDeclaringClass().redirect().equals(transformation.builderClass.redirect()))
-                .map(GeneratedDslSupport::publicProjectionOf)
-                .filter(method -> method != null && method.isPublic() && !method.isStatic())
-                .anyMatch(method -> entry.operation().descriptorGroup().stream()
-                        .filter(inherited -> entry.role() != Role.PROPERTY
-                                || signature(inherited).equals(entry.operation().name() + "(" + entry.payload().type() + ")"))
-                        .anyMatch(inherited -> signature(inherited).equals(signature(descriptor(method)))));
+        return entry.operation().descriptorGroup().stream()
+                .map(StructuredInputAdmissionPlan::signature)
+                .filter(inherited -> entry.role() != Role.PROPERTY
+                        || inherited.equals(entry.operation().name() + "(" + entry.payload().type() + ")"))
+                .anyMatch(declaredSignatures::contains);
     }
 
     private static boolean overridableInputCandidate(Entry entry) {

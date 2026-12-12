@@ -47,12 +47,12 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
         when:
         def model = type.Create.With {
-            annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, null)
+            annotations(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, null)
             assert calls == 0
             annotations([seed: 'value'])
-            annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, [:])
+            annotations(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, [:])
             assert stored == [seed: 'value']
-            annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, supplied)
+            annotations(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, supplied)
             assert stored.is(supplied)
             annotations(AssignmentStrategy.SET, [:])
             invocations.add(calls)
@@ -95,7 +95,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
             import java.lang.annotation.RetentionPolicy
             import java.lang.annotation.Target
 
-            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
             @Retention(RetentionPolicy.RUNTIME)
             @Target(ElementType.METHOD)
             @interface OptionalMetadata { }
@@ -184,7 +184,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
     def 'explicit SET reaches the ordinary setter error despite its null-skipping default'() {
         given:
         def type = createClass(SCHEMA.replace(
-                '@Builder.Assignment', '@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)'))
+                '@Builder.Assignment', '@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)'))
 
         when:
         type.Create.With {
@@ -196,36 +196,89 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         error.message.contains('annotations requires a Map')
     }
 
-    def 'an inherited strategy reaches the overriding ordinary setter once'() {
+    @Issue('1205')
+    def 'an inherited Map strategy dispatches to the #signature override of a binary parent'() {
         given:
         createClass(SCHEMA_WITH_CLASS_DEFAULT)
-        def child = createClass('''
+        def binaryParent = new URLClassLoader([schemaArchive().toURI().toURL()] as URL[], oldLoader)
+        def childCompiler = new GroovyClassLoader(binaryParent, compilerConfiguration)
+        def child = childCompiler.parseClass("""
+            import com.blackbuild.klum.ast.runtime.KlumModelException
+
             @DSL
             @Builder.Assignment(AssignmentStrategy.SKIP_NULL)
             class ChildMetadata extends Metadata {
+                int childCalls
+
                 @Builder.Method
-                void annotations(Map<String, String> value) {
-                    if (value == null || value.isEmpty()) {
-                        setCalls(calls + 10)
-                        setStored([:])
-                    } else {
-                        super.annotations(value)
-                    }
+                void annotations(Map<String, String> value$defaultParameter) {
+                    if (value == null) throw new KlumModelException('child annotations requires a Map')
+                    setChildCalls(childCalls + 1)
+                    setStored(value)
                 }
             }
-        ''')
+        """)
+
+        and:
+        def supplied = [fresh: 'value']
+        def named = child.Create.With(annotations: supplied)
+        def model = child.Create.With {
+            annotations([seed: 'value'])
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
+                annotations([:])
+                assert childCalls == 2
+                assert stored == [:]
+                annotations([seed: 'value'])
+                annotations(AssignmentStrategy.SKIP_NULL, null)
+                annotations(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, [:])
+                assert childCalls == 3
+                assert calls == 0
+                assert stored == [seed: 'value']
+            }
+        }
 
         when:
-        def model = child.Create.With {
-            annotations(AssignmentStrategy.SET, [seed: 'value'])
-            annotations(null)
-            assert calls == 11
-            annotations(AssignmentStrategy.SET, [:])
+        def explicit = child.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
+                annotations(AssignmentStrategy.SET, supplied)
+            }
         }
 
         then:
-        model.calls == 21
-        model.stored.isEmpty()
+        named.childCalls == 1
+        named.calls == 0
+        named.stored == supplied
+        model.childCalls == 3
+        explicit.childCalls == 1
+        explicit.calls == 0
+        explicit.stored == supplied
+
+        when:
+        child.Create.With { annotations(null) }
+
+        then:
+        def ordinaryError = thrown(KlumModelException)
+        ordinaryError.message.contains('child annotations requires a Map')
+
+        when:
+        child.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
+                annotations(AssignmentStrategy.SET, null)
+            }
+        }
+
+        then:
+        def error = thrown(KlumModelException)
+        error.message.contains('child annotations requires a Map')
+
+        cleanup:
+        childCompiler?.close()
+        binaryParent?.close()
+
+        where:
+        signature | defaultParameter
+        'exact'    | ''
+        'default'  | ', int ignored = 0'
     }
 
     def 'explicit strategies retain the #transform setter lock'() {
@@ -274,7 +327,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
         when:
         schema.Create.With {
-            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
                 Thread.currentThread().interrupt()
                 try {
                     annotations([:])
@@ -332,7 +385,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
         when:
         def model = schema.Create.With {
-            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
                 annotations([:])
                 annotations(AssignmentStrategy.SET, [source: 'value'])
             }
@@ -365,7 +418,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
             import com.blackbuild.klum.ast.DSL
             import groovy.transform.$transform
         """).replace('@Builder.Assignment', """
-            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
             @$declaration
         """))
 
@@ -461,7 +514,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         error.message.contains('generated annotations(AssignmentStrategy, Map)')
 
         where:
-        declaration << ['@Builder.Assignment', '@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)']
+        declaration << ['@Builder.Assignment', '@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)']
     }
 
     def 'rejects competing direct and domain assignment strategies on the same setter'() {
@@ -470,7 +523,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
             import java.lang.annotation.Retention
             import java.lang.annotation.RetentionPolicy
 
-            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
             @Retention(RetentionPolicy.RUNTIME)
             @interface OptionalMetadata { }
         ''')
@@ -500,7 +553,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
         when:
         if (invocation == 'explicit') {
-            captured.first().annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, incoming)
+            captured.first().annotations(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, incoming)
         } else {
             captured.first().annotations(incoming)
         }
@@ -532,7 +585,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
                 public static void configure(Metadata_DSL.Builder<Metadata> builder) {
                     builder.annotations(Map.of("seed", "value"));
                     builder.annotations(Map.of());
-                    builder.withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY, new Closure<Void>(builder) {
+                    builder.withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, new Closure<Void>(builder) {
                         public Void doCall() {
                             builder.annotations(Map.of());
                             builder.annotations(AssignmentStrategy.SET, Map.of("java", "value"));
@@ -568,7 +621,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
                         metadata {
                             annotations([seed: 'value'])
                             annotations([:])
-                            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
                                 annotations([:])
                                 annotations(AssignmentStrategy.SET, ['static': 'value'])
                             }
@@ -579,7 +632,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
                 static MetadataOwner dynamic() {
                     MetadataOwner.Create.With {
                         metadata {
-                            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
                                 annotations(null)
                                 annotations(AssignmentStrategy.SET, [dynamic: 'value'])
                             }
@@ -665,7 +718,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
         when:
         type.Create.With {
-            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
                 applyStruct([annotations: [AssignmentStrategy.SET, [:]]])
             }
         }
@@ -777,7 +830,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
     private static final String DEFAULTED_CHILD = '''
         @DSL
-        @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+        @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
         class DefaultMetadata extends Metadata {
             @Builder.Method
             @Builder.Assignment
@@ -820,5 +873,5 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
     '''
 
     private static final String SCHEMA_WITH_CLASS_DEFAULT = SCHEMA.replace('class Metadata {',
-            '@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)\n        class Metadata {')
+            '@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)\n        class Metadata {')
 }

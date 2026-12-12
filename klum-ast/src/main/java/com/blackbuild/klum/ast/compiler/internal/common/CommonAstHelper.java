@@ -39,6 +39,7 @@ import org.codehaus.groovy.syntax.Types;
 import org.codehaus.groovy.transform.AbstractASTTransformation;
 
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static groovyjarjarasm.asm.Opcodes.ACC_ABSTRACT;
@@ -186,6 +187,21 @@ public class CommonAstHelper {
     public static void assertMethodIsParameterless(MethodNode method, SourceUnit sourceUnit) {
         if (method.getParameters().length > 0)
             addCompileError(sourceUnit, "Lifecycle/Validate methods must be parameterless!", method);
+    }
+
+    /** Finds the declared signature or a matching nonempty signature generated for default arguments. */
+    public static List<Parameter> findDefaultArgumentSignature(MethodNode method, Predicate<List<Parameter>> matches) {
+        List<Parameter> parameters = new ArrayList<>(List.of(method.getParameters()));
+        if (matches.test(parameters)) return parameters;
+
+        // Groovy generates shortened signatures by omitting defaulted parameters from right to left.
+        for (int i = parameters.size() - 1; i >= 0 && parameters.size() > 1; i--) {
+            if (parameters.get(i).hasInitialExpression()) {
+                parameters.remove(i);
+                if (matches.test(parameters)) return parameters;
+            }
+        }
+        return List.of();
     }
 
     public static void replaceMethod(ClassNode target, MethodNode method) {

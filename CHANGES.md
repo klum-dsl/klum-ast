@@ -13,6 +13,12 @@
   [receiver-local assignment policy](docs/user/Builder-First-Migration.md#receiver-local-assignment-policy),
   and [#1195](https://github.com/klum-dsl/klum-ast/issues/1195).
 
+- Rename the experimental `AssignmentStrategy.SKIP_NULL_OR_EMPTY` constant from `4.3.0-m.3` to
+  `SKIP_NULL_OR_NEUTRAL`. It still skips null, empty typed Maps and zero-length Strings. The rename affects
+  source and compiled clients. Update references and recompile affected Schemas and consumers together with
+  matching KlumAST artifacts. See [migration guidance](docs/user/Migration.md#assignment-strategy-name-after-430-m3)
+  ([#1195](https://github.com/klum-dsl/klum-ast/issues/1195)).
+
 - Add an optional Java 17 artifact for a [bounded YAML 1.2 Core codec](docs/user/Yaml-Parsing.md). Parse strict UTF-8
   into an ordered Java tree and emit one document with exact numbers, protected String keys and values, and independent
   input and output limits. The application can compose the tree with a Schema Factory or active Builder, or emit a
@@ -61,6 +67,18 @@
   ([#1129](https://github.com/klum-dsl/klum-ast/issues/1129)).
 
 ## Fixes
+
+- Keep inherited override diagnostics stable in generated [JSON Schemas](docs/user/Json-Schema.md#supported-input-and-limits)
+  when a byte-identical dependency JAR moves. Root and Builder-body schemas retain the declaration and rejection reason
+  ([#1207](https://github.com/klum-dsl/klum-ast/issues/1207)).
+
+- Honor `@Struct.Ignore` when a child Builder operation overrides an inherited String field through default
+  arguments. Struct rejects the input and both JSON Schema projections omit it. Recompile affected child Schemas
+  ([#1206](https://github.com/klum-dsl/klum-ast/issues/1206)).
+
+- Route inherited explicit Map assignment strategies to the child's ordinary setter when Groovy supplies its
+  one-argument form from a trailing default argument. Recompile affected child Schemas
+  ([#1205](https://github.com/klum-dsl/klum-ast/issues/1205)).
 
 - Update AnnoDocimal to 1.0.2 to preserve literal dollar signs and exact parameter names in projected Javadoc
   ([AnnoDocimal #103](https://github.com/blackbuild/anno-docimal/issues/103)).

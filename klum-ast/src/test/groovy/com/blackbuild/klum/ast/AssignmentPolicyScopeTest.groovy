@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit
 
 import static com.blackbuild.klum.ast.AssignmentStrategy.SET
 import static com.blackbuild.klum.ast.AssignmentStrategy.SKIP_NULL
-import static com.blackbuild.klum.ast.AssignmentStrategy.SKIP_NULL_OR_EMPTY
+import static com.blackbuild.klum.ast.AssignmentStrategy.SKIP_NULL_OR_NEUTRAL
 
 @Issue('1195')
 class AssignmentPolicyScopeTest extends AbstractDSLSpec {
@@ -75,7 +75,7 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
                                           Map<String, String> sourceLabels) {
                     Service.Create.With {
                         metadata {
-                            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
                                 description summary
                                 annotations sourceAnnotations
                                 labels(AssignmentStrategy.SET, sourceLabels)
@@ -112,7 +112,7 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
 
         when:
         def model = schema.Create.With {
-            withAssignmentPolicy(SKIP_NULL_OR_EMPTY) {
+            withAssignmentPolicy(SKIP_NULL_OR_NEUTRAL) {
                 assert description(null) == null
                 assert description('') == ''
                 assert description == 'seeded'
@@ -187,7 +187,7 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
         def model = getClass('Container').Create.With {
             firstBuilder = first {}
             second {
-                withAssignmentPolicy(SKIP_NULL_OR_EMPTY) {
+                withAssignmentPolicy(SKIP_NULL_OR_NEUTRAL) {
                     description('')
                     firstBuilder.description('')
                     nested { description('') }
@@ -196,7 +196,7 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
                 deferred()
                 assert description == ''
                 description('before applyLater')
-                withAssignmentPolicy(SKIP_NULL_OR_EMPTY) {
+                withAssignmentPolicy(SKIP_NULL_OR_NEUTRAL) {
                     applyLater { description('') }
                 }
             }
@@ -223,14 +223,14 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
         when:
         def model = schema.Create.With {
             def receiver = delegate
-            withAssignmentPolicy(SKIP_NULL_OR_EMPTY) {
+            withAssignmentPolicy(SKIP_NULL_OR_NEUTRAL) {
                 def task = new FutureTask({
                     otherRoot = schema.Create.With {
                         description('')
                         def attempts = [
                                 { receiver.withAssignmentPolicy(null) { assert false } },
                                 { receiver.labels(unchecked) },
-                                { receiver.labels(SKIP_NULL_OR_EMPTY, unchecked) }
+                                { receiver.labels(SKIP_NULL_OR_NEUTRAL, unchecked) }
                         ]
                         attempts.each { attempt ->
                             try {
@@ -262,7 +262,7 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
 
         when:
         def template = schema.Create.Template.With {
-            withAssignmentPolicy(SKIP_NULL_OR_EMPTY) {
+            withAssignmentPolicy(SKIP_NULL_OR_NEUTRAL) {
                 description('')
                 applyLater { description('') }
             }
@@ -364,9 +364,9 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
 
         when:
         def model = childType.Create.With {
-            withAssignmentPolicy(SKIP_NULL_OR_EMPTY) {
+            withAssignmentPolicy(SKIP_NULL_OR_NEUTRAL) {
                 assert text('') == 'child: '
-                assert text(SKIP_NULL_OR_EMPTY, '') == ''
+                assert text(SKIP_NULL_OR_NEUTRAL, '') == ''
                 assert text(SET, '') == 'child: '
                 assert textCalls == 2
                 assert text == 'seeded'
@@ -374,7 +374,7 @@ class AssignmentPolicyScopeTest extends AbstractDSLSpec {
                 assert text == 'new'
                 entries([:])
                 entries(SET, [:])
-                entries(SKIP_NULL_OR_EMPTY, [:])
+                entries(SKIP_NULL_OR_NEUTRAL, [:])
                 assert mapCalls == 2
                 assert parentCalls == 0
                 assert stored == [seed: 'value']

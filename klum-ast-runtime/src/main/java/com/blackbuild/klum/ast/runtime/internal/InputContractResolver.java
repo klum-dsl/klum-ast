@@ -373,7 +373,7 @@ final class InputContractResolver {
             if ((converter || stringField) && overridden(selected, declared)) {
                 String originKind = converter ? "converter overload " : "String field operation ";
                 rejections.add(new Rejection(entry.source(), "inherited " + originKind + selected.getName()
-                        + "(" + selected.getParameterTypes()[0].getSimpleName() + ") is overridden by " + namingOrigin(context.builder())
+                        + "(" + selected.getParameterTypes()[0].getSimpleName() + ") is overridden by " + context.builder().getName()
                         + "; expose one supported non-overridden scalar route"));
             }
         }

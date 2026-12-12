@@ -237,14 +237,19 @@ class Metadata {
 
 Metadata.Create.With {
     annotations([existing: 'value'])
-    annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, [:]) // preserves the existing entries
+    annotations(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, [:]) // preserves the existing entries
     annotations(AssignmentStrategy.SET, [:])                // passes an empty Map to the setter
 }
 ```
 
 The two-argument overload checks that the Builder is active and mutable, then requires a non-null strategy.
-`SKIP_NULL` skips a null argument and forwards an empty Map. `SKIP_NULL_OR_EMPTY` skips a null or empty Map.
+`SKIP_NULL` skips a null argument and forwards an empty Map. `SKIP_NULL_OR_NEUTRAL` skips a null or empty Map.
 `SET` forwards every input, including null. The existing setter determines how accepted input is validated and stored.
+
+The neutral incoming values for this strategy are the empty Map and the zero-length String for their respective
+setters. Whitespace-only Strings still reach the setter. The strategy adds no automatic skipping for numeric zero
+or `false`. A bare `@Builder.Assignment` is an opt-in that uses the Schema default or falls back to `SET`.
+See [migration from 4.3.0-m.3](Migration.md#assignment-strategy-name-after-430-m3).
 
 The compiler rejects an opt-in if another Builder operation with the same name can accept two null arguments.
 For example, an existing `annotations(Integer, Map)` makes `annotations(null, map)` ambiguous with the strategy
@@ -266,7 +271,7 @@ import java.lang.annotation.Retention
 import java.lang.annotation.RetentionPolicy
 import java.lang.annotation.Target
 
-@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 @interface OptionalMetadata {}
@@ -289,17 +294,19 @@ Metadata.Create.With {
 }
 ```
 
-With a `SKIP_NULL_OR_EMPTY` default, `annotations(null)` skips the setter, just as a source expression that evaluates to
+With a `SKIP_NULL_OR_NEUTRAL` default, `annotations(null)` skips the setter, just as a source expression that evaluates to
 null does. A `SKIP_NULL` default also skips null, and `annotations([:])` forwards the empty Map.
 To run the original setter's null handling, call `annotations(AssignmentStrategy.SET, null)`. If the setter rejects
 null, that call still reports its original error.
 
 Use one direct or domain assignment declaration on a setter. A bare `@Builder.Assignment` uses the
 [Schema-wide default](#schema-wide-assignment-defaults) when declared and otherwise uses ordinary assignment.
-A child can declare a default on its override of an opted-in Map setter. The inherited explicit overload
-still dispatches to the child's setter. Explicit strategies apply to the selected call. If its body makes a separate
-ordinary setter call, that call uses its own policy. An admitted Struct operation validates input before dispatching
-the ordinary call.
+The inherited explicit overload dispatches to the child's ordinary setter, including an unannotated override whose
+one-argument form Groovy generates from a trailing default argument. A child can declare its own assignment default
+on an eligible override. Recompile affected child Schemas to update their generated dispatch.
+
+Explicit strategies apply to the selected call. If its body makes a separate ordinary setter call, that call uses
+its own policy. An admitted Struct operation validates input before dispatching the ordinary call.
 
 Opted-in Map setters support Groovy's `@CompileStatic`, `@CompileDynamic`, and `@TypeChecked` with any declaration
 default. Setters whose declaration resolves to `SET` also support `@Synchronized`, `@WithReadLock`, `@WithWriteLock`,
@@ -327,18 +334,18 @@ class Service {
 def service = Service.Create.With {
     description 'seeded'
     assert description(AssignmentStrategy.SKIP_NULL, null) == null
-    assert description(AssignmentStrategy.SKIP_NULL_OR_EMPTY, '') == ''
+    assert description(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, '') == ''
 }
 assert service.description == 'seeded'
 ```
 
-`SKIP_NULL` forwards an empty String. `SKIP_NULL_OR_EMPTY` skips a zero-length String and forwards whitespace-only
+`SKIP_NULL` forwards an empty String. `SKIP_NULL_OR_NEUTRAL` skips a zero-length String and forwards whitespace-only
 Strings. `SET` forwards every input. An accepted input returns the setter's assignment result. The same overload
 collision checks apply to Strings.
 
 ##### String field defaults
 
-Use `@Builder.Assignment(AssignmentStrategy.SKIP_NULL)` or `@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)`
+Use `@Builder.Assignment(AssignmentStrategy.SKIP_NULL)` or `@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)`
 to apply the selected strategy to ordinary calls. A field annotation can carry the strategy for several declarations.
 Choose one direct or domain assignment annotation per field. An explicit strategy on a call takes precedence, so
 `SET` reaches the existing assignment behavior even for null or an empty String.
@@ -348,7 +355,7 @@ Choose one direct or domain assignment annotation per field. An explicit strateg
 ```groovy
 @Target(ElementType.FIELD)
 @Retention(RetentionPolicy.RUNTIME)
-@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
 @interface KeepDescription {}
 
 @DSL
@@ -427,7 +434,7 @@ If the compiler reports a competing Schema operation named `withAssignmentPolicy
 ```groovy
 def service = Service.Create.With {
     metadata {
-        withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+        withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
             description summary
             annotations sourceAnnotations
             labels(AssignmentStrategy.SET, sourceLabels)

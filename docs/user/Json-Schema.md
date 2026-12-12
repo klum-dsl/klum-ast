@@ -316,6 +316,9 @@ from closed object properties. Equal Jackson literals coalesce, while contradict
 Neither annotation widens admission or changes runtime validation. Owned values resolve their own names; data Map keys
 and keyed-instance identities remain literal.
 
+When default arguments supply the one-argument override of an inherited String field, `@Struct.Ignore` on the
+child Builder method omits the field from both the self-contained and Builder-body schemas of the recompiled child.
+
 (See: `KlumJsonSchemaGenerationTest#'project literal names and exclusions from source-free artifacts with Groovy #generation'`.)
 
 ```groovy
@@ -704,7 +707,9 @@ relationships, including inherited fields and keyed Map values. No alternate nam
 
 Unclassified helpers and dynamic factory controls are absent. Unsupported declarations, including abstract relationships,
 multi-argument operations, LINK input and unresolved payloads, are omitted with source/reason diagnostics in the
-`x-klum-unsupported` annotation. Unknown properties are rejected, rather than represented by permissive placeholders.
+`x-klum-unsupported` annotation. In both root and Builder-body schemas, diagnostics for inherited overrides identify
+the declarations independently of the dependency JAR location. Unknown properties are rejected, rather than represented
+by permissive placeholders.
 An abstract root, an empty enum or malformed/missing required enrichment fails generation.
 An admitted relationship whose required key cannot be represented also fails, even when the relationship is optional;
 it is not silently omitted as unsupported. Native enum values use `type: string` and an `enum` assertion listing their

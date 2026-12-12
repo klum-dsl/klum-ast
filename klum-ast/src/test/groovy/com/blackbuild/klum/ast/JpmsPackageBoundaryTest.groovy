@@ -441,6 +441,50 @@ class JpmsPackageBoundaryTest extends Specification {
         }
     }
 
+    @Issue('1206')
+    def 'ignored default argument overrides reject Struct from a packaged Schema'() {
+        given:
+        String schema = '''
+            package fixture.schema
+            import com.blackbuild.klum.ast.*
+            import com.blackbuild.klum.ast.runtime.KlumModelException
+            import groovy.transform.CompileStatic
+
+            @DSL class Base { String text; String label }
+            @DSL class Child extends Base {
+                static List<String> calls = []
+
+                @Struct.Ignore @Builder.Method
+                String text(String value, int n = 0) {
+                    Child.getCalls().add(value)
+                    setText('child:' + n + ':' + value)
+                    value
+                }
+            }
+            @CompileStatic class HelperMain {
+                static void main(String[] args) {
+                    assert Child.Create.With { text('groovy') }.text == 'child:0:groovy'
+                    assert Child.Create.FromStruct([label: 'visible']).label == 'visible'
+                    try {
+                        Child.Create.FromStruct([text: 'struct'])
+                        throw new AssertionError('ignored input was accepted')
+                    } catch (KlumModelException expected) {
+                        assert expected.message.contains('text')
+                    }
+                    assert Child.getCalls() == ['groovy']
+                }
+            }
+        '''.stripIndent()
+
+        when:
+        def results = executeGeneratedHelperFixture(schema, ['ignore'], [] as Set)
+
+        then:
+        results.each { scenario, result ->
+            assert result.exitCode == 0 : "$scenario: $result.output"
+        }
+    }
+
     @Issue('1107')
     def 'fixed defaults work from packaged classpath and named-module Schemas'() {
         given:
@@ -646,7 +690,7 @@ class JpmsPackageBoundaryTest extends Specification {
             @Struct.RawData @Retention(RetentionPolicy.RUNTIME)
             @Target([ElementType.FIELD, ElementType.METHOD])
             @interface ExternalValue {}
-            @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
             class Parent {
                 int count
                 @Builder.Assignment String stationName = 'seeded'

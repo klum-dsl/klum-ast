@@ -103,7 +103,7 @@ class RawDataTest extends AbstractDSLSpec {
             }
             @DSL class StrategyParent {
                 @Struct.Ignore Map<String, Object> received
-                @Builder.Method @Struct.RawData @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                @Builder.Method @Struct.RawData @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
                 void settings(Map<String, Object> value) { received = value }
             }
         ''')

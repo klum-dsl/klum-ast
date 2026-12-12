@@ -85,7 +85,7 @@ class JacksonImporterDocumentaryTest extends AbstractDSLSpec {
                 Map<String, String> labels = [seed: 'value']
                 int calls
 
-                @Builder.Method @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                @Builder.Method @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
                 void labels(Map<String, String> value) {
                     setCalls(calls + 1)
                     setLabels(value)

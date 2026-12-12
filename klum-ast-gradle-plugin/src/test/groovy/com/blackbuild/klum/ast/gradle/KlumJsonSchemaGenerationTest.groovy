@@ -32,6 +32,7 @@ import groovyjarjarasm.asm.ClassVisitor
 import groovyjarjarasm.asm.ClassWriter
 import groovyjarjarasm.asm.Opcodes
 import groovyjarjarasm.asm.MethodVisitor
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.function.BiFunction
@@ -60,6 +61,147 @@ class KlumJsonSchemaGenerationTest extends Specification {
     File trap
     boolean packagedPlugin
 
+    @Issue('1206')
+    def 'binary Groovy #generation omits an ignored default argument override from root and body schemas'() {
+        given:
+        def declarations = [
+                IgnoredText: 'String value, int n = 0',
+                IgnoredLeadingText: 'int n = 0, String value',
+                IgnoredMixedText: 'int n = 0, String value, boolean alternate = false'
+        ]
+        fixture(generation, false, false, false, false, false, false, false, false, false, false, null, false, false) {
+            writeSource('api/src/main/groovy/example/TextBase.groovy', '''
+                package example
+                import com.blackbuild.klum.ast.DSL
+
+                @DSL class TextBase {
+                    String text
+                    String label
+                }
+            ''')
+            declarations.each { name, parameters ->
+                writeSource("schema/src/main/groovy/example/${name}.groovy", """
+                    package example
+                    import com.blackbuild.klum.ast.Builder
+                    import com.blackbuild.klum.ast.DSL
+                    import com.blackbuild.klum.ast.Struct
+
+                    @DSL class $name extends TextBase {
+                        @Struct.Ignore @Builder.Method
+                        String text($parameters) {
+                            setText('child:' + value)
+                            value
+                        }
+                    }
+                """)
+            }
+        }
+        ['api', 'schema'].each { assert new File(producer, "$it/build/classes").deleteDir() }
+        def childTypes = declarations.keySet().collect { "example.$it".toString() }
+        def acceptedProperties = [[label: [type: 'string']]] * childTypes.size()
+        new File(consumer, 'build.gradle').append("""
+klumSchema.jsonSchema.rootTypes.set(${JsonOutput.toJson(['example.TextBase'] + childTypes)})
+klumSchema.jsonSchema.bodyRootTypes.set(${JsonOutput.toJson(childTypes)})
+""")
+
+        when:
+        run('generateKlumJsonSchema')
+        def rootProperties = childTypes.collect { document(it).'$defs'["${it}_DSL\$Builder"].properties }
+        def bodyProperties = childTypes.collect { document("${it}.builder-body").'$defs'["${it}_DSL\$Builder"].properties }
+
+        then:
+        document('example.TextBase').'$defs'.'example.TextBase_DSL$Builder'.properties.keySet() == ['text', 'label'] as Set
+        verifyAll {
+            rootProperties == acceptedProperties
+            bodyProperties == acceptedProperties
+        }
+        ['api', 'schema'].every { !new File(producer, "$it/src").exists() && !new File(producer, "$it/build/classes").exists() }
+
+        where:
+        generation << ['3', '4', '5']
+    }
+
+    @Issue('1207')
+    def 'binary Groovy #generation produces identical root and body diagnostics after moving the Schema JAR'() {
+        given:
+        fixture(generation, false, false, false, false, false, false, false, false, false, false, null, false, false) {
+            writeSource('api/src/main/groovy/example/RelocationBase.groovy', '''
+                package example
+                import com.blackbuild.klum.ast.DSL
+
+                @DSL class RelocationBase {
+                    String text
+                    String label
+                }
+            ''')
+            writeSource('schema/src/main/groovy/example/RelocatedText.groovy', '''
+                package example
+                import com.blackbuild.klum.ast.Builder
+                import com.blackbuild.klum.ast.DSL
+                import com.blackbuild.klum.ast.Struct
+
+                @DSL class RelocatedText extends RelocationBase {
+                    @Struct.Ignore @Builder.Method
+                    String text(String value) { throw new AssertionError('ignored override executed') }
+                }
+                @DSL class SupportedText extends RelocationBase {}
+            ''')
+        }
+        ['api', 'schema'].each {
+            assert new File(producer, "$it/build/classes").deleteDir()
+            assert !new File(producer, "$it/src").exists()
+        }
+        File original = new File(repository, 'fixture/schema/1.0/schema-1.0.jar')
+        File relocated = new File(directory, 'relocated-dependency/schema-1.0.jar')
+        assert relocated.parentFile.mkdirs()
+        byte[] dependencyBytes = original.bytes
+
+        when:
+        Map<String, String> before = projectRelocatedText(original, generation)
+        Files.move(original.toPath(), relocated.toPath())
+        Map<String, String> after = projectRelocatedText(relocated, generation)
+
+        then:
+        !original.exists()
+        Arrays.equals(dependencyBytes, relocated.bytes)
+        verifyAll {
+            verifyRelocatedText(before, original)
+            verifyRelocatedText(after, relocated)
+            Arrays.equals(before['example.RelocatedText.schema.json'].getBytes(StandardCharsets.UTF_8),
+                    after['example.RelocatedText.schema.json'].getBytes(StandardCharsets.UTF_8))
+            Arrays.equals(before['example.RelocatedText.builder-body.schema.json'].getBytes(StandardCharsets.UTF_8),
+                    after['example.RelocatedText.builder-body.schema.json'].getBytes(StandardCharsets.UTF_8))
+        }
+
+        where:
+        generation << ['3', '4', '5']
+    }
+
+    private Map<String, String> projectRelocatedText(File schemaJar, String generation) {
+        new URLClassLoader(projectionClasspath(schemaJar, generation), ClassLoader.getPlatformClassLoader()).withCloseable { loader ->
+            Class<?> builder = Class.forName('example.RelocatedText_DSL$Builder', false, loader)
+            assert builder.protectionDomain.codeSource.location == schemaJar.toURI().toURL()
+            projectWithLoader(loader, ['example.RelocatedText', 'example.SupportedText'], ['example.RelocatedText'])
+        }
+    }
+
+    private static void verifyRelocatedText(Map<String, String> documents, File schemaJar) {
+        def supported = new JsonSlurper().parseText(documents['example.SupportedText.schema.json'])
+        assert supported.'$defs'.'example.SupportedText_DSL$Builder'.properties == [text: [type: 'string'], label: [type: 'string']]
+        ['example.RelocatedText.schema.json', 'example.RelocatedText.builder-body.schema.json'].each { name ->
+            String json = documents[name]
+            def schema = new JsonSlurper().parseText(json)
+            def definition = schema.'$defs'.'example.RelocatedText_DSL$Builder'
+            assert definition.properties == [label: [type: 'string']]
+            assert definition.additionalProperties == false
+            assert schema.'x-klum-unsupported'.'example.RelocatedText#text(java.lang.String):java.lang.String' == 'excluded by @Struct.Ignore'
+            assert schema.'x-klum-unsupported'.'example.RelocationBase#text' ==
+                    'inherited String field operation text(String) is overridden by example.RelocatedText_DSL$Builder; expose one supported non-overridden scalar route'
+            assert !json.contains(schemaJar.absolutePath)
+            assert !json.contains(schemaJar.toURI().toURL().toExternalForm())
+        }
+    }
+
     @Issue('1195')
     def 'binary Groovy #generation projects the same scalar JSON Schema with a Schema-wide assignment default'() {
         given:
@@ -72,7 +214,7 @@ class KlumJsonSchemaGenerationTest extends Specification {
                 import com.blackbuild.klum.ast.Struct
 
                 @DSL class OrdinaryService { @Struct.Name('display-text') String description }
-                @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
                 class OptedInService {
                     @Struct.Name('display-text')
                     @Builder.Assignment
@@ -276,7 +418,7 @@ import com.blackbuild.klum.ast.*
     @Builder.Method @Struct.RawData
     void settings(Map<String, Object> value) { received = value }
 }
-@DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+@DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
 class StrategyAssignmentParent {
     @Struct.Ignore Map<String, Object> received
     @Builder.Method @Struct.RawData @Builder.Assignment
@@ -657,14 +799,20 @@ klumSchema.jsonSchema {
         fixture('3')
         String cache = new File(directory, 'body-build-cache').absolutePath.replace('\\', '/')
         new File(consumer, 'settings.gradle').append("\nbuildCache { local { directory = '$cache' } }\n")
+        // Make the selection visible to Gradle even when the file watcher misses external edits.
+        new File(consumer, 'build.gradle').append('''
+
+klumSchema.jsonSchema.bodyRootTypes.addAll(providers.gradleProperty('fixtureBodyRoot').map { [it] }.orElse([]))
+''')
+        String selectBodyRoot = '-PfixtureBodyRoot=example.Service'
         run('generateKlumJsonSchema', '--configuration-cache', '--build-cache')
         byte[] selfContained = output('example.Service').bytes
-        new File(consumer, 'build.gradle').append("\nklumSchema.jsonSchema.bodyRootTypes.add('example.Service')\n")
+        assert !output('example.Service.builder-body').exists()
 
         when:
-        def selected = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache')
+        def selected = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache', selectBodyRoot)
         byte[] body = output('example.Service.builder-body').bytes
-        def reused = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache')
+        def reused = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache', selectBodyRoot)
 
         then:
         selected.task(':generateKlumJsonSchema').outcome == TaskOutcome.SUCCESS
@@ -674,10 +822,13 @@ klumSchema.jsonSchema {
         reused.task(':generateKlumJsonSchema').outcome == TaskOutcome.UP_TO_DATE
 
         when:
-        output('example.Service').parentFile.deleteDir()
-        def restored = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache')
+        // Let Gradle invalidate its snapshot of the removed output directory.
+        run('clean', '--configuration-cache', '--build-cache', selectBodyRoot)
+        assert !output('example.Service').parentFile.exists()
+        def restored = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache', selectBodyRoot)
 
         then:
+        restored.output.contains('Configuration cache entry reused')
         restored.task(':generateKlumJsonSchema').outcome == TaskOutcome.FROM_CACHE
         output('example.Service.builder-body').bytes == body
         output('example.Service').bytes == selfContained
@@ -687,7 +838,7 @@ klumSchema.jsonSchema {
         relocated.mkdirs()
         ['settings.gradle', 'build.gradle'].each { new File(relocated, it).bytes = new File(consumer, it).bytes }
         consumer = relocated
-        def moved = run('generateKlumJsonSchema', '--build-cache')
+        def moved = run('generateKlumJsonSchema', '--build-cache', selectBodyRoot)
 
         then:
         moved.task(':generateKlumJsonSchema').outcome == TaskOutcome.FROM_CACHE
@@ -1305,19 +1456,27 @@ klumSchema.jsonSchema {
     }
 
     private Map<String, String> projectWithDocumentationResource(String failureMode) {
+        File schemaJar = new File(repository, 'fixture/schema/1.0/schema-1.0.jar')
+        new DocumentationResourceLoader(projectionClasspath(schemaJar, '3'), failureMode).withCloseable { loader ->
+            projectWithLoader(loader, ['example.Deployment'], ['example.Deployment'])
+        }
+    }
+
+    private URL[] projectionClasspath(File schemaJar, String generation) {
         List<File> classpath = [new File(System.getProperty('schemaPluginJar')),
                                new File(repository, 'fixture/api/1.0/api-1.0.jar'),
-                               new File(repository, 'fixture/schema/1.0/schema-1.0.jar'),
-                               new File(System.getProperty('gdslGroovy3'))]
+                               schemaJar,
+                               new File(System.getProperty("gdslGroovy$generation"))]
         classpath.addAll(System.getProperty('gdslRuntimeClasspath').split(File.pathSeparator).collect { new File(it) })
-        URL[] urls = classpath.collect { it.toURI().toURL() } as URL[]
-        new DocumentationResourceLoader(urls, failureMode).withCloseable { loader ->
-            Class<?> implementation = Class.forName('com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection', true, loader)
-            def constructor = implementation.getDeclaredConstructor()
-            constructor.setAccessible(true)
-            def projector = (BiFunction<List<String>, List<String>, Map<String, String>>) constructor.newInstance()
-            projector.apply(['example.Deployment'], ['example.Deployment'])
-        }
+        classpath.collect { it.toURI().toURL() } as URL[]
+    }
+
+    private static Map<String, String> projectWithLoader(URLClassLoader loader, List<String> roots, List<String> bodyRoots) {
+        Class<?> implementation = Class.forName('com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection', true, loader)
+        def constructor = implementation.getDeclaredConstructor()
+        constructor.setAccessible(true)
+        def projector = (BiFunction<List<String>, List<String>, Map<String, String>>) constructor.newInstance()
+        projector.apply(roots, bodyRoots)
     }
 
     /** Fault only the optional Schema prose resource; executable classes and Builder metadata stay intact. */
