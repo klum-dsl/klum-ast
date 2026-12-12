@@ -71,6 +71,7 @@ import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.getFiel
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.getModelClassFor;
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.isDSLObject;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
+import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.findDefaultArgumentSignature;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.getElementTypeForCollection;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.getElementTypeForMap;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.getKeyTypeForMap;
@@ -211,12 +212,13 @@ final class StructuredInputAdmissionPlan {
     }
 
     private static MethodNode projectIgnoredStringOverride(MethodNode api) {
-        Parameter[] parameters = api.getParameters();
-        if (parameters.length < 2 || !ClassHelper.STRING_TYPE.equals(parameters[0].getOriginType())
-                || !Arrays.stream(parameters, 1, parameters.length).allMatch(Parameter::hasInitialExpression)) return null;
+        if (api.getParameters().length < 2) return null;
+        List<Parameter> signature = findDefaultArgumentSignature(api, parameters -> parameters.size() == 1
+                && ClassHelper.STRING_TYPE.equals(parameters.get(0).getOriginType()));
+        if (signature.isEmpty()) return null;
 
         ClassNode builder = api.getDeclaringClass();
-        Parameter[] shortened = {new Parameter(ClassHelper.STRING_TYPE, parameters[0].getName())};
+        Parameter[] shortened = {new Parameter(ClassHelper.STRING_TYPE, signature.get(0).getName())};
         if (builder.getDeclaredMethod(api.getName(), shortened) != null) return null;
         MethodNode inherited = builder.getAllInterfaces().stream()
                 .map(parent -> parent.getDeclaredMethod(api.getName(), shortened))

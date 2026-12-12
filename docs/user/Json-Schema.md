@@ -316,7 +316,7 @@ from closed object properties. Equal Jackson literals coalesce, while contradict
 Neither annotation widens admission or changes runtime validation. Owned values resolve their own names; data Map keys
 and keyed-instance identities remain literal.
 
-When trailing default arguments supply the one-argument override of an inherited String field, `@Struct.Ignore` on the
+When default arguments supply the one-argument override of an inherited String field, `@Struct.Ignore` on the
 child Builder method omits the field from both the self-contained and Builder-body schemas of the recompiled child.
 
 (See: `KlumJsonSchemaGenerationTest#'project literal names and exclusions from source-free artifacts with Groovy #generation'`.)

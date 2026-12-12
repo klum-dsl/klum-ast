@@ -63,12 +63,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.createGeneratedAnnotation;
 import static com.blackbuild.klum.ast.compiler.internal.ast.GeneratedDslSupport.hasGeneratedTag;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
+import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.findDefaultArgumentSignature;
 import static org.codehaus.groovy.control.CompilePhase.CANONICALIZATION;
 import static org.codehaus.groovy.ast.ClassHelper.CLOSURE_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.MAP_TYPE;
@@ -154,7 +154,7 @@ final class BuilderAssignment {
                 .forEach(candidates::add);
         for (MethodNode method : candidates) {
             if (isScope(method)) continue;
-            List<Parameter> conflict = findCall(method, parameters -> acceptsTwoNulls(parameters)
+            List<Parameter> conflict = findDefaultArgumentSignature(method, parameters -> acceptsTwoNulls(parameters)
                     && (parameters.size() != 1 || !isPrimitiveType(parameters.get(0).getOriginType().getComponentType())));
             if (conflict.isEmpty()) continue;
             reportConflict(source, method, conflict, "AssignmentStrategy, Closure",
@@ -207,7 +207,7 @@ final class BuilderAssignment {
 
     private static void inheritOrdinaryDispatch(ClassNode builder, MethodNode method, ClassNode payloadType) {
         if (!method.isPublic() || method.isStatic() || method.isAbstract()) return;
-        List<Parameter> signature = findCall(method, parameters -> parameters.size() == 1
+        List<Parameter> signature = findDefaultArgumentSignature(method, parameters -> parameters.size() == 1
                 && parameters.get(0).getOriginType().equals(payloadType));
         if (signature.isEmpty()) return;
 
@@ -470,21 +470,7 @@ final class BuilderAssignment {
     }
 
     private static List<Parameter> conflictingCall(MethodNode method) {
-        return findCall(method, BuilderAssignment::acceptsTwoNulls);
-    }
-
-    private static List<Parameter> findCall(MethodNode method, Predicate<List<Parameter>> matches) {
-        List<Parameter> parameters = new ArrayList<>(List.of(method.getParameters()));
-        if (matches.test(parameters)) return parameters;
-
-        // Groovy generates shortened signatures by omitting defaulted parameters from right to left.
-        for (int i = parameters.size() - 1; i >= 0 && parameters.size() > 1; i--) {
-            if (parameters.get(i).hasInitialExpression()) {
-                parameters.remove(i);
-                if (matches.test(parameters)) return parameters;
-            }
-        }
-        return List.of();
+        return findDefaultArgumentSignature(method, BuilderAssignment::acceptsTwoNulls);
     }
 
     private static boolean acceptsTwoNulls(List<Parameter> parameters) {

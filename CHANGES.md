@@ -68,7 +68,7 @@
 
 ## Fixes
 
-- Honor `@Struct.Ignore` when a child Builder operation overrides an inherited String field through trailing default
+- Honor `@Struct.Ignore` when a child Builder operation overrides an inherited String field through default
   arguments. Struct rejects the input and both JSON Schema projections omit it. Recompile affected child Schemas
   ([#1206](https://github.com/klum-dsl/klum-ast/issues/1206)).
 

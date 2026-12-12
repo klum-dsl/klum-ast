@@ -63,6 +63,11 @@ class KlumJsonSchemaGenerationTest extends Specification {
     @Issue('1206')
     def 'binary Groovy #generation omits an ignored default argument override from root and body schemas'() {
         given:
+        def declarations = [
+                IgnoredText: 'String value, int n = 0',
+                IgnoredLeadingText: 'int n = 0, String value',
+                IgnoredMixedText: 'int n = 0, String value, boolean alternate = false'
+        ]
         fixture(generation, false, false, false, false, false, false, false, false, false, false, null, false, false) {
             writeSource('api/src/main/groovy/example/TextBase.groovy', '''
                 package example
@@ -73,35 +78,41 @@ class KlumJsonSchemaGenerationTest extends Specification {
                     String label
                 }
             ''')
-            writeSource('schema/src/main/groovy/example/IgnoredText.groovy', '''
-                package example
-                import com.blackbuild.klum.ast.Builder
-                import com.blackbuild.klum.ast.DSL
-                import com.blackbuild.klum.ast.Struct
+            declarations.each { name, parameters ->
+                writeSource("schema/src/main/groovy/example/${name}.groovy", """
+                    package example
+                    import com.blackbuild.klum.ast.Builder
+                    import com.blackbuild.klum.ast.DSL
+                    import com.blackbuild.klum.ast.Struct
 
-                @DSL class IgnoredText extends TextBase {
-                    @Struct.Ignore @Builder.Method
-                    String text(String value, int n = 0) {
-                        setText('child:' + value)
-                        value
+                    @DSL class $name extends TextBase {
+                        @Struct.Ignore @Builder.Method
+                        String text($parameters) {
+                            setText('child:' + value)
+                            value
+                        }
                     }
-                }
-            ''')
+                """)
+            }
         }
         ['api', 'schema'].each { assert new File(producer, "$it/build/classes").deleteDir() }
-        new File(consumer, 'build.gradle').append('''
-klumSchema.jsonSchema.rootTypes.set(['example.TextBase', 'example.IgnoredText'])
-klumSchema.jsonSchema.bodyRootTypes.set(['example.IgnoredText'])
-''')
+        def childTypes = declarations.keySet().collect { "example.$it".toString() }
+        def acceptedProperties = [[label: [type: 'string']]] * childTypes.size()
+        new File(consumer, 'build.gradle').append("""
+klumSchema.jsonSchema.rootTypes.set(${JsonOutput.toJson(['example.TextBase'] + childTypes)})
+klumSchema.jsonSchema.bodyRootTypes.set(${JsonOutput.toJson(childTypes)})
+""")
 
         when:
         run('generateKlumJsonSchema')
+        def rootProperties = childTypes.collect { document(it).'$defs'["${it}_DSL\$Builder"].properties }
+        def bodyProperties = childTypes.collect { document("${it}.builder-body").'$defs'["${it}_DSL\$Builder"].properties }
 
         then:
         document('example.TextBase').'$defs'.'example.TextBase_DSL$Builder'.properties.keySet() == ['text', 'label'] as Set
         verifyAll {
-            document('example.IgnoredText').'$defs'.'example.IgnoredText_DSL$Builder'.properties == [label: [type: 'string']]
-            document('example.IgnoredText.builder-body').'$defs'.'example.IgnoredText_DSL$Builder'.properties == [label: [type: 'string']]
+            rootProperties == acceptedProperties
+            bodyProperties == acceptedProperties
         }
         ['api', 'schema'].every { !new File(producer, "$it/src").exists() && !new File(producer, "$it/build/classes").exists() }
 

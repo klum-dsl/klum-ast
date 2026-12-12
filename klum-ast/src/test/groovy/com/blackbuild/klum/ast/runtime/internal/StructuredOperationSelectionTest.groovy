@@ -60,7 +60,7 @@ class StructuredOperationSelectionTest extends AbstractDSLSpec {
     def cleanup() { artifacts?.close() }
 
     @Issue('1206')
-    def 'ignored child String override #defaultParameter rejects Struct before invoking the Builder'() {
+    def 'ignored child String override (#parameters) rejects Struct before invoking the Builder'() {
         given:
         def type = schema("""
             @DSL class Base {
@@ -71,7 +71,7 @@ class StructuredOperationSelectionTest extends AbstractDSLSpec {
                 static List<String> calls = []
 
                 @Struct.Ignore @Builder.Method
-                String text(String value${defaultParameter}) {
+                String text(${parameters}) {
                     calls.add(value)
                     setText('child:' + value)
                     value
@@ -96,8 +96,23 @@ class StructuredOperationSelectionTest extends AbstractDSLSpec {
         failure.message.contains('text')
         type.calls == ['groovy']
 
+        and:
+        if (generatedOverload) {
+            def publicBuilder = artifacts.loadClass('operationselection.Service_DSL$Builder')
+            def shortened = publicBuilder.getDeclaredMethod('text', String)
+            assert publicBuilder.methods.findAll { it.name == 'text' && it.parameterTypes.toList() == [String] } == [shortened]
+            assert !shortened.declaredAnnotations
+            assert !shortened.parameterAnnotations[0]
+            assert publicBuilder.getAnnotation(GeneratedInput.Schema).operationCount() == 1
+        }
+
         where:
-        defaultParameter << ['', ', int n = 0']
+        parameters                                          | generatedOverload
+        'String value'                                      | false
+        'String value, int n = 0'                           | true
+        'int n = 0, String value'                           | true
+        'int n = 0, String value, boolean alternate = false' | true
+        "String value = 'default', int n = 0"               | true
     }
 
     @Tag('documentary')
