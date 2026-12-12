@@ -47,7 +47,9 @@ class StructuredInputDispatchProbeTest extends AbstractDSLSpec {
 
             @DSL class OrdinaryService { @JsonProperty('display-text') String description = 'seeded' }
             @DSL class OptedInService {
-                @JsonProperty('display-text') @Builder.Assignment String description = 'seeded'
+                @JsonProperty('display-text')
+                @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                String description = 'seeded'
             }
         ''')
         def binaries = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)

@@ -81,15 +81,15 @@ public final class Builder {
     /**
      * Adds an experimental strategy-first overload to an eligible Builder setter.
      *
-     * <p>On a public void Builder method with one typed Map argument, use a direct or domain annotation.
-     * On a Schema field with an ordinary generated String setter, use the direct annotation with its neutral value.
-     * The String overload returns the supplied String when it skips the setter.</p>
+     * <p>Use a direct or domain annotation on a public void Builder method with one typed Map argument or
+     * on a Schema field with an ordinary generated String setter. The String setter returns the supplied String
+     * when it skips assignment.</p>
      */
     @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.FIELD})
     @Retention(RetentionPolicy.RUNTIME)
     @Documented
     public @interface Assignment {
-        /** Strategy for the ordinary Map call. A String field accepts only {@link AssignmentStrategy#SET}. */
+        /** Strategy for the ordinary one-argument call. An explicit strategy on the call takes precedence. */
         AssignmentStrategy value() default AssignmentStrategy.SET;
     }
 

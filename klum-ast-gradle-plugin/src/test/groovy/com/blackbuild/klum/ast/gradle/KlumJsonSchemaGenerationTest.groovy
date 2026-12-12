@@ -66,12 +66,17 @@ class KlumJsonSchemaGenerationTest extends Specification {
         fixture(generation, false, false, false, false, false, false, false, false, false, false, null, false, false) {
             writeSource('schema/src/main/groovy/example/AssignmentServices.groovy', '''
                 package example
+                import com.blackbuild.klum.ast.AssignmentStrategy
                 import com.blackbuild.klum.ast.Builder
                 import com.blackbuild.klum.ast.DSL
                 import com.blackbuild.klum.ast.Struct
 
                 @DSL class OrdinaryService { @Struct.Name('display-text') String description }
-                @DSL class OptedInService { @Struct.Name('display-text') @Builder.Assignment String description }
+                @DSL class OptedInService {
+                    @Struct.Name('display-text')
+                    @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                    String description
+                }
             ''')
         }
         new File(consumer, 'build.gradle').append('''

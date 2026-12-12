@@ -307,8 +307,8 @@ be used with a declaration default.
 #### Generated String setters
 
 Put a bare `@Builder.Assignment` on a Schema field with an ordinary public generated `String` setter.
-The strategy overload returns the supplied String when it skips assignment. The one-argument setter still performs
-ordinary assignment. A skip strategy in the field declaration is a compilation error.
+The strategy overload returns the supplied String when it skips assignment. A bare annotation leaves the one-argument
+setter on ordinary assignment.
 
 (See: `StringAssignmentTest#'a generated String setter returns a skipped input and preserves a seeded description'`.)
 
@@ -331,9 +331,48 @@ assert service.description == 'seeded'
 ```
 
 `SKIP_NULL` forwards an empty String. `SKIP_NULL_OR_EMPTY` skips a zero-length String and forwards whitespace-only
-Strings. `SET` forwards every input. An accepted input returns the result of the ordinary setter. The same
-overload collision checks apply to Strings. Struct, YAML and JSON Schema continue to expose the ordinary scalar
-input, and managed Jackson binds it as before.
+Strings. `SET` forwards every input. An accepted input returns the setter's assignment result. The same overload
+collision checks apply to Strings.
+
+##### String field defaults
+
+Use `@Builder.Assignment(AssignmentStrategy.SKIP_NULL)` or `@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)`
+to apply the selected strategy to ordinary calls. A field annotation can carry the strategy for several declarations.
+Choose one direct or domain assignment annotation per field. An explicit strategy on a call takes precedence, so
+`SET` reaches the existing assignment behavior even for null or an empty String.
+
+(See: `StringAssignmentTest#'a String field domain annotation supplies a default that explicit SET bypasses'`.)
+
+```groovy
+@Target(ElementType.FIELD)
+@Retention(RetentionPolicy.RUNTIME)
+@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+@interface KeepDescription {}
+
+@DSL
+class Service {
+    @KeepDescription String description = 'seeded'
+}
+
+def retained = Service.Create.With {
+    assert description(null) == null
+    assert description('') == ''
+}
+assert retained.description == 'seeded'
+
+def cleared = Service.Create.With {
+    description(AssignmentStrategy.SET, null)
+}
+assert cleared.description == null
+```
+
+An inherited generated setter keeps the policy on the field that declares it. An authored override can explicitly call
+`super.description(value)` to use the inherited ordinary setter and its policy. When a parent Schema adds a skip default,
+recompile descendant Schemas that override that setter so explicit strategy calls can reach their overrides.
+
+Named-map calls and admitted Struct or YAML values apply the policy when dispatched to the ordinary String setter.
+Struct and YAML still check the input before calling the setter, and JSON Schema still exposes the same scalar shape.
+Managed Jackson continues to bind the field directly.
 
 ### 2. Compile and Run a Representative Model
 

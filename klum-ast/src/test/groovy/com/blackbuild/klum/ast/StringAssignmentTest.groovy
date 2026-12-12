@@ -144,6 +144,21 @@ class StringAssignmentTest extends AbstractDSLSpec {
         strategy << [AssignmentStrategy.SKIP_NULL, null]
     }
 
+    def 'an ordinary defaulted String setter checks mutability before skipping'() {
+        given:
+        def service = createClass(DEFAULTED_SERVICE)
+        def captured
+        def model = service.Create.With { captured = delegate }
+
+        when:
+        captured.description(null)
+
+        then:
+        def error = thrown(KlumModelException)
+        error.message.contains('Construction session has completed')
+        model.description == 'seeded'
+    }
+
     def 'a mutable Builder rejects a null strategy'() {
         given:
         def service = createClass(SERVICE)
@@ -156,20 +171,111 @@ class StringAssignmentTest extends AbstractDSLSpec {
         error.message == 'strategy'
     }
 
-    def 'a String declaration diagnoses the #strategy skip default'() {
-        when:
-        createClass(SERVICE.replace('@Builder.Assignment', "@Builder.Assignment($strategy)")
+    def 'a direct String declaration with #strategy applies its default to #input'() {
+        given:
+        def service = createClass(SERVICE.replace('@Builder.Assignment', "@Builder.Assignment($strategy)")
                 .replace('import com.blackbuild.klum.ast.*', '''
                     import com.blackbuild.klum.ast.*
                     import static com.blackbuild.klum.ast.AssignmentStrategy.SKIP_NULL
                 '''))
 
+        when:
+        def result = service.Create.With {
+            description 'seeded'
+            assert description(input) == input
+        }
+
         then:
-        def error = thrown(MultipleCompilationErrorsException)
-        error.message.contains('does not support a declaration default')
+        result.description == expected
 
         where:
-        strategy << ['SKIP_NULL', 'AssignmentStrategy.SKIP_NULL_OR_EMPTY']
+        strategy                                | input  | expected
+        'SKIP_NULL'                             | null   | 'seeded'
+        'SKIP_NULL'                             | ''     | ''
+        'AssignmentStrategy.SKIP_NULL_OR_EMPTY' | null   | 'seeded'
+        'AssignmentStrategy.SKIP_NULL_OR_EMPTY' | ''     | 'seeded'
+        'AssignmentStrategy.SKIP_NULL_OR_EMPTY' | '  '   | '  '
+    }
+
+    @Tag('documentary')
+    @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Builder-First-Migration.md#string-field-defaults')
+    def 'a String field domain annotation supplies a default that explicit SET bypasses'() {
+        given:
+        createNonDslClass('''
+            import java.lang.annotation.ElementType
+            import java.lang.annotation.Retention
+            import java.lang.annotation.RetentionPolicy
+            import java.lang.annotation.Target
+
+            @Target(ElementType.FIELD)
+            @Retention(RetentionPolicy.RUNTIME)
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @interface KeepDescription {}
+        ''')
+        def service = createClass(SERVICE.replace('@Builder.Assignment String description',
+                "@KeepDescription String description = 'seeded'"))
+
+        when:
+        def retained = service.Create.With {
+            assert description(null) == null
+            assert description('') == ''
+        }
+        def cleared = service.Create.With {
+            assert description(AssignmentStrategy.SET, null) == null
+        }
+        def emptied = service.Create.With {
+            assert description(AssignmentStrategy.SKIP_NULL, '') == ''
+        }
+
+        then:
+        retained.description == 'seeded'
+        cleared.description == null
+        emptied.description == ''
+    }
+
+    def 'a String field rejects competing direct and domain assignment declarations'() {
+        when:
+        createClass('''
+            import com.blackbuild.klum.ast.*
+            import java.lang.annotation.ElementType
+            import java.lang.annotation.Target
+
+            @DSL
+            class Service {
+                @KeepDescription @Builder.Assignment String description
+            }
+
+            @Target(ElementType.FIELD)
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL)
+            @interface KeepDescription {}
+        ''')
+
+        then:
+        def error = thrown(MultipleCompilationErrorsException)
+        error.message.contains('Conflicting assignment strategies on description')
+    }
+
+    def 'a #boundary descendant cannot redeclare the inherited String field to change its assignment default'() {
+        given:
+        String child = '''
+            @DSL
+            class ChildService extends Service {
+                @Builder.Assignment(AssignmentStrategy.SKIP_NULL) String description
+            }
+        '''
+        if (boundary == 'binary') {
+            createClass(SERVICE)
+        }
+
+        when:
+        createClass(boundary == 'binary' ? child : SERVICE + child)
+
+        then:
+        def error = thrown(MultipleCompilationErrorsException)
+        error.message.contains("'ChildService.description' shadows 'Service.description'")
+
+        where:
+        boundary << ['same-source', 'binary']
     }
 
     def 'a field opt-in requires an ordinary generated String setter'() {
@@ -270,8 +376,8 @@ class StringAssignmentTest extends AbstractDSLSpec {
 
     def 'binary Java and Groovy callers can select a strategy or use a compatible same-name operation'() {
         given:
-        createClass(SERVICE.replace('String description', '''
-            String description
+        createClass(DEFAULTED_SERVICE.replace("String description = 'seeded'", '''
+            String description = 'seeded'
             @Builder.Method
             void description(int source, String value) { setDescription(value) }
         '''))
@@ -284,8 +390,11 @@ class StringAssignmentTest extends AbstractDSLSpec {
             public final class ServiceWriter {
                 public static String configure(Service_DSL.Builder<Service> builder) {
                     builder.description(1, "from Java");
-                    builder.description("seeded");
-                    return builder.description(AssignmentStrategy.SET, "java");
+                    builder.description(null);
+                    if (!"from Java".equals(builder.getDescription())) {
+                        throw new AssertionError("Expected the ordinary call to preserve the description");
+                    }
+                    return builder.description(AssignmentStrategy.SET, "");
                 }
             }
         '''
@@ -298,7 +407,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
         when:
         def service = binaries.loadClass('Service')
         def configure = binaries.loadClass('ServiceWriter').getMethod('configure', binaries.loadClass('Service_DSL$Builder'))
-        def javaModel = service.Create.With { assert configure.invoke(null, delegate) == 'java' }
+        def javaModel = service.Create.With { assert configure.invoke(null, delegate) == '' }
         def writer = consumers.parseClass('''
             import com.blackbuild.klum.ast.AssignmentStrategy
             import groovy.transform.CompileStatic
@@ -308,6 +417,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
                 static Service checked() {
                     Service.Create.With {
                         assert description('checked') == 'checked'
+                        assert description((String) null) == null
                         assert description(AssignmentStrategy.SKIP_NULL, null) == null
                     }
                 }
@@ -315,6 +425,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
                 static Service dynamic() {
                     Service.Create.With {
                         description(1, 'dynamic')
+                        assert description('') == ''
                         assert description(AssignmentStrategy.SKIP_NULL_OR_EMPTY, '') == ''
                     }
                 }
@@ -322,10 +433,11 @@ class StringAssignmentTest extends AbstractDSLSpec {
         ''')
 
         then:
-        javaModel.description == 'java'
+        javaModel.description == ''
         writer.checked().description == 'checked'
         writer.dynamic().description == 'dynamic'
         service.Create.With(description: 'named').description == 'named'
+        service.Create.With(description: '').description == 'seeded'
         service.Create.With(description: [1, 'primitive']).description == 'primitive'
 
         cleanup:
@@ -372,9 +484,74 @@ class StringAssignmentTest extends AbstractDSLSpec {
         parent?.close()
     }
 
+    def 'a #boundary descendant can override a defaulted String setter with #signature'() {
+        given:
+        String childSource = '''
+            @DSL
+            class ChildService extends Service {
+                int calls
+
+                @Builder.Method
+                String description(String value) {
+                    setCalls(calls + 1)
+                    if (value == 'use super') {
+                        assert super.description('') == ''
+                    } else {
+                        setDescription(value)
+                    }
+                    "assigned: $value"
+                }
+            }
+        '''.replace('String value)', signature + ')')
+        URLClassLoader binaries
+        GroovyClassLoader compiler
+        def child
+        if (boundary == 'binary') {
+            createClass(DEFAULTED_SERVICE)
+            binaries = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
+            compiler = new GroovyClassLoader(binaries, compilerConfiguration)
+            child = compiler.parseClass(childSource)
+        } else {
+            createClass(DEFAULTED_SERVICE + childSource)
+            child = getClass('ChildService')
+        }
+
+        when:
+        def result = child.Create.With {
+            assert description(AssignmentStrategy.SKIP_NULL, null) == null
+            assert description(AssignmentStrategy.SKIP_NULL_OR_EMPTY, '') == ''
+            assert calls == 0
+            assert description('use super') == 'assigned: use super'
+            assert calls == 1
+            assert description == 'seeded'
+            assert description(AssignmentStrategy.SET, 'use super') == 'assigned: use super'
+            assert calls == 2
+            assert description == 'seeded'
+            assert description(AssignmentStrategy.SET, '') == 'assigned: '
+            assert calls == 3
+            assert description == ''
+            assert description(null) == 'assigned: null'
+        }
+
+        then:
+        result.description == null
+        result.calls == 4
+
+        cleanup:
+        compiler?.close()
+        binaries?.close()
+
+        where:
+        boundary      | signature
+        'same-source' | 'String value'
+        'same-source' | 'String value, int ignored = 0'
+        'binary'      | 'String value'
+        'binary'      | 'String value, int ignored = 0'
+    }
+
     def 'compiled Struct and YAML use the ordinary String operation and exclude the selector'() {
         given:
-        createClass(SERVICE)
+        createClass(DEFAULTED_SERVICE)
         def binaries = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
         def service = binaries.loadClass('Service')
         def api = binaries.loadClass('Service_DSL$Builder')
@@ -385,7 +562,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
         def model = service.Create.FromStruct(parseYaml("description: ''"))
 
         then:
-        model.description == ''
+        model.description == 'seeded'
         ordinary.getAnnotation(GeneratedInput.Selection).field() == 'description'
         selector.getAnnotation(GeneratedInput.Selection) == null
         selector.getAnnotation(GeneratedInput.Operation) == null
@@ -396,6 +573,13 @@ class StringAssignmentTest extends AbstractDSLSpec {
         then:
         def error = thrown(KlumModelException)
         error.message.contains('/description')
+
+        when:
+        service.Create.FromStruct(parseYaml('description: null'))
+
+        then:
+        def nullError = thrown(KlumModelException)
+        nullError.message.contains('/description')
 
         cleanup:
         binaries?.close()
@@ -409,4 +593,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
             @Builder.Assignment String description
         }
     '''
+
+    private static final String DEFAULTED_SERVICE = SERVICE.replace('@Builder.Assignment String description',
+            "@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY) String description = 'seeded'")
 }
