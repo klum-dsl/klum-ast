@@ -242,9 +242,7 @@ final class BuilderAssignment {
             return;
         }
         if (!isMapOperation(setter)) {
-            if (setter.getParameters().length > 1 && setter.getReturnType().equals(VOID_TYPE)) {
-                inheritOrdinaryDispatch(builder, setter, MAP_TYPE);
-            }
+            inheritDefaultArgumentMapDispatch(builder, setter);
             return;
         }
 
@@ -265,6 +263,12 @@ final class BuilderAssignment {
         MethodNode dispatch = addDispatchMethod(builder, setter, target);
         if (inheritedDispatch == null) {
             addStrategyOverload(builder, setter, dispatch);
+        }
+    }
+
+    private static void inheritDefaultArgumentMapDispatch(ClassNode builder, MethodNode method) {
+        if (method.getParameters().length > 1 && method.getReturnType().equals(VOID_TYPE)) {
+            inheritOrdinaryDispatch(builder, method, MAP_TYPE);
         }
     }
 
