@@ -504,8 +504,12 @@ undo exclusion. Exclusion and a compatible rename can coexist.
 
 Both consumers use compiler-folded facts on the exact public Builder declarations. Exclusion removes members from
 structured input and generated JSON Schema; it changes no ordinary Groovy configuration, runtime validation, defaults or
-completed Model API. An ignored required construction key still needs an external root key, Schema derivation or keyed-Map
-identity; it cannot make an otherwise self-contained key position valid. Data/instance keys remain literal.
+completed Model API. An ignored child Builder operation also excludes an inherited String field input when Groovy
+supplies the overriding one-argument signature from trailing default arguments. Recompile affected child Schemas to
+apply the exclusion.
+
+An ignored required construction key still needs an external root key, Schema derivation or keyed-Map identity; it cannot
+make an otherwise self-contained key position valid. Data/instance keys remain literal.
 Managed Jackson import remains independently configured: use the Jackson literal too when both routes need one spelling.
 There is no automatic mapper adapter. Recompile Schemas and align compiler/runtime/plugin versions; see
 [migration](Migration.md#literal-names-and-exclusion).

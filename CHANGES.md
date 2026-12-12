@@ -68,6 +68,10 @@
 
 ## Fixes
 
+- Honor `@Struct.Ignore` when a child Builder operation overrides an inherited String field through trailing default
+  arguments. Struct rejects the input and both JSON Schema projections omit it. Recompile affected child Schemas
+  ([#1206](https://github.com/klum-dsl/klum-ast/issues/1206)).
+
 - Route inherited explicit Map assignment strategies to the child's ordinary setter when Groovy supplies its
   one-argument form from a trailing default argument. Recompile affected child Schemas
   ([#1205](https://github.com/klum-dsl/klum-ast/issues/1205)).

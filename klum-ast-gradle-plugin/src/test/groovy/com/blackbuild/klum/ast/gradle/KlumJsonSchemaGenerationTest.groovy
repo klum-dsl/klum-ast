@@ -60,6 +60,55 @@ class KlumJsonSchemaGenerationTest extends Specification {
     File trap
     boolean packagedPlugin
 
+    @Issue('1206')
+    def 'binary Groovy #generation omits an ignored default argument override from root and body schemas'() {
+        given:
+        fixture(generation, false, false, false, false, false, false, false, false, false, false, null, false, false) {
+            writeSource('api/src/main/groovy/example/TextBase.groovy', '''
+                package example
+                import com.blackbuild.klum.ast.DSL
+
+                @DSL class TextBase {
+                    String text
+                    String label
+                }
+            ''')
+            writeSource('schema/src/main/groovy/example/IgnoredText.groovy', '''
+                package example
+                import com.blackbuild.klum.ast.Builder
+                import com.blackbuild.klum.ast.DSL
+                import com.blackbuild.klum.ast.Struct
+
+                @DSL class IgnoredText extends TextBase {
+                    @Struct.Ignore @Builder.Method
+                    String text(String value, int n = 0) {
+                        setText('child:' + value)
+                        value
+                    }
+                }
+            ''')
+        }
+        ['api', 'schema'].each { assert new File(producer, "$it/build/classes").deleteDir() }
+        new File(consumer, 'build.gradle').append('''
+klumSchema.jsonSchema.rootTypes.set(['example.TextBase', 'example.IgnoredText'])
+klumSchema.jsonSchema.bodyRootTypes.set(['example.IgnoredText'])
+''')
+
+        when:
+        run('generateKlumJsonSchema')
+
+        then:
+        document('example.TextBase').'$defs'.'example.TextBase_DSL$Builder'.properties.keySet() == ['text', 'label'] as Set
+        verifyAll {
+            document('example.IgnoredText').'$defs'.'example.IgnoredText_DSL$Builder'.properties == [label: [type: 'string']]
+            document('example.IgnoredText.builder-body').'$defs'.'example.IgnoredText_DSL$Builder'.properties == [label: [type: 'string']]
+        }
+        ['api', 'schema'].every { !new File(producer, "$it/src").exists() && !new File(producer, "$it/build/classes").exists() }
+
+        where:
+        generation << ['3', '4', '5']
+    }
+
     @Issue('1195')
     def 'binary Groovy #generation projects the same scalar JSON Schema with a Schema-wide assignment default'() {
         given:
