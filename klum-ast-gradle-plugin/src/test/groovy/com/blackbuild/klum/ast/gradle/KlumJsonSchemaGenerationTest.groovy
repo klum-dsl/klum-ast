@@ -61,7 +61,7 @@ class KlumJsonSchemaGenerationTest extends Specification {
     boolean packagedPlugin
 
     @Issue('1195')
-    def 'binary Groovy #generation projects the same scalar JSON Schema with or without a String strategy'() {
+    def 'binary Groovy #generation projects the same scalar JSON Schema with a Schema-wide assignment default'() {
         given:
         fixture(generation, false, false, false, false, false, false, false, false, false, false, null, false, false) {
             writeSource('schema/src/main/groovy/example/AssignmentServices.groovy', '''
@@ -72,9 +72,10 @@ class KlumJsonSchemaGenerationTest extends Specification {
                 import com.blackbuild.klum.ast.Struct
 
                 @DSL class OrdinaryService { @Struct.Name('display-text') String description }
-                @DSL class OptedInService {
+                @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                class OptedInService {
                     @Struct.Name('display-text')
-                    @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                    @Builder.Assignment
                     String description
                 }
             ''')
@@ -275,9 +276,10 @@ import com.blackbuild.klum.ast.*
     @Builder.Method @Struct.RawData
     void settings(Map<String, Object> value) { received = value }
 }
-@DSL class StrategyAssignmentParent {
+@DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+class StrategyAssignmentParent {
     @Struct.Ignore Map<String, Object> received
-    @Builder.Method @Struct.RawData @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+    @Builder.Method @Struct.RawData @Builder.Assignment
     void settings(Map<String, Object> value) { received = value }
 }
 ''')

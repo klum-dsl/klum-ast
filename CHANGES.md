@@ -5,8 +5,9 @@
 - Add explicit assignment strategies for opted-in authored typed Map setters and generated String setters. Callers
   can forward every input, skip only null, or skip null and empty input. String overloads return the supplied String
   when they skip assignment. Authored Map setters and generated String setters support direct or domain annotation
-  defaults for ordinary calls. An explicit strategy takes precedence over that default. The compiler
-  rejects opt-ins that would conflict with existing overloads.
+  defaults for ordinary calls. An opted-in setter with a bare declaration inherits its declaring Schema's convention
+  when present. An explicit call strategy takes precedence over a member strategy, which takes precedence over the
+  Schema convention. The compiler rejects opt-ins that would conflict with existing overloads.
   See [explicit assignment strategies](docs/user/Builder-First-Migration.md#explicit-assignment-strategies)
   and [#1195](https://github.com/klum-dsl/klum-ast/issues/1195).
 

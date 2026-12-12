@@ -414,7 +414,7 @@ class JpmsPackageBoundaryTest extends Specification {
         }
     }
 
-    @Issue(["1137", "1132"])
+    @Issue(["1137", "1132", "1195"])
     def "generated property assignment works on the classpath and module path"() {
         when:
         Map<String, ProcessResult> results = executeGeneratedHelperFixture(propertyAssignmentSource(),
@@ -633,6 +633,7 @@ class JpmsPackageBoundaryTest extends Specification {
     private static String propertyAssignmentSource() {
         '''
             package fixture.schema
+            import com.blackbuild.klum.ast.AssignmentStrategy
             import com.blackbuild.klum.ast.Builder
             import com.blackbuild.klum.ast.DSL
             import com.blackbuild.klum.ast.Field
@@ -644,10 +645,17 @@ class JpmsPackageBoundaryTest extends Specification {
             @Struct.RawData @Retention(RetentionPolicy.RUNTIME)
             @Target([ElementType.FIELD, ElementType.METHOD])
             @interface ExternalValue {}
-            @DSL class Parent {
+            @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            class Parent {
                 int count
+                @Builder.Assignment String stationName = 'seeded'
                 @ExternalValue Map<String, Object> configuration = [initial: true]
-                @ExternalValue @Builder.Method void settings(Map<String, Object> value) { configuration = value }
+
+                @ExternalValue @Builder.Method
+                void settings(Map<String, Object> value) { configuration = value }
+
+                @Builder.Method @Builder.Assignment
+                void replaceSettings(Map<String, Object> value) { configuration = value }
             }
             @DSL class Container {
                 Parent owned
@@ -670,6 +678,16 @@ class JpmsPackageBoundaryTest extends Specification {
                     switch (args[0]) {
                         case 'assignment':
                             assert Parent.Create.With { count = 7 }.count == 7
+                            def assigned = Parent.Create.With {
+                                assert stationName('') == ''
+                                assert stationName == 'seeded'
+                                stationName(AssignmentStrategy.SET, '')
+                                replaceSettings([:])
+                                assert configuration == [initial: true]
+                                replaceSettings(AssignmentStrategy.SET, [:])
+                            }
+                            assert assigned.stationName == ''
+                            assert assigned.configuration == [:]
                             break
                         case 'inherited':
                             assert Child.Create.With { assign 7 }.count == 7

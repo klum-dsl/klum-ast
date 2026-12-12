@@ -294,8 +294,9 @@ null does. A `SKIP_NULL` default also skips null, and `annotations([:])` forward
 To run the original setter's null handling, call `annotations(AssignmentStrategy.SET, null)`. If the setter rejects
 null, that call still reports its original error.
 
-Use one direct or domain assignment declaration on a setter. A bare `@Builder.Assignment` retains ordinary assignment as
-the default. A child can declare a default on its override of an opted-in setter. The inherited explicit overload
+Use one direct or domain assignment declaration on a setter. A bare `@Builder.Assignment` uses the
+[Schema-wide default](#schema-wide-assignment-defaults) when declared and otherwise uses ordinary assignment.
+A child can declare a default on its override of an opted-in Map setter. The inherited explicit overload
 still dispatches to the child's setter. Explicit strategies apply to the selected call. If its body makes a separate
 ordinary setter call, that call still uses its own policy. An admitted Struct operation that calls the setter uses the declaration policy after
 input validation.
@@ -307,8 +308,7 @@ be used with a declaration default.
 #### Generated String setters
 
 Put a bare `@Builder.Assignment` on a Schema field with an ordinary public generated `String` setter.
-The strategy overload returns the supplied String when it skips assignment. A bare annotation leaves the one-argument
-setter on ordinary assignment.
+The strategy overload returns the supplied String when it skips assignment.
 
 (See: `StringAssignmentTest#'a generated String setter returns a skipped input and preserves a seeded description'`.)
 
@@ -366,13 +366,52 @@ def cleared = Service.Create.With {
 assert cleared.description == null
 ```
 
-An inherited generated setter keeps the policy on the field that declares it. An authored override can explicitly call
-`super.description(value)` to use the inherited ordinary setter and its policy. When a parent Schema adds a skip default,
-recompile descendant Schemas that override that setter so explicit strategy calls can reach their overrides.
+An inherited generated setter keeps the policy resolved for its field. An authored override can explicitly call
+`super.description(value)` to use the inherited ordinary setter and its policy. If a parent Schema's setter changes
+from ordinary assignment to a skip default, recompile descendant Schemas that override that setter so explicit
+strategy calls can reach their overrides.
 
 Named-map calls and admitted Struct or YAML values apply the policy when dispatched to the ordinary String setter.
 Struct and YAML still check the input before calling the setter, and JSON Schema still exposes the same scalar shape.
 Managed Jackson continues to bind the field directly.
+
+#### Schema-wide assignment defaults
+
+Put `@Builder.Assignment(strategy)` on a Schema class to give its opted-in String fields and authored typed Map setters
+a shared default for ordinary calls. A class-targeted domain annotation carrying `@Builder.Assignment` works the same
+way. Use one direct or domain declaration per class, field, or method. Declare participation on each eligible field or
+method. A class annotation by itself adds no overload and leaves ordinary calls to unannotated operations as they were.
+
+An explicit strategy on the call takes precedence, followed by an explicit strategy on the field or method and then
+the default on the Schema that declares it. A bare member declaration inherits the Schema default, including when a
+domain annotation's meta-annotation omits the strategy. An explicit member `SET` forwards every input, including null.
+With a bare class annotation or no class default, bare members use `SET`.
+
+(See: `SchemaAssignmentTest#'a Schema convention applies to opted-in setters unless a member selects SET'`.)
+
+```groovy
+import com.blackbuild.klum.ast.AssignmentStrategy
+import com.blackbuild.klum.ast.Builder
+import com.blackbuild.klum.ast.DSL
+
+@DSL
+@Builder.Assignment(AssignmentStrategy.SKIP_NULL)
+class Service {
+    @Builder.Assignment String description = 'seeded'
+    @Builder.Assignment(AssignmentStrategy.SET) String label = 'seeded'
+}
+
+String supplied = null
+def service = Service.Create.With {
+    description(supplied)
+    label(supplied)
+}
+assert service.description == 'seeded'
+assert service.label == null
+```
+
+A child Schema's default applies to the eligible, opted-in operations it declares. An inherited setter keeps the
+policy resolved on its declaring Schema. A separate ordinary `super` call uses that parent's policy.
 
 ### 2. Compile and Run a Representative Model
 
