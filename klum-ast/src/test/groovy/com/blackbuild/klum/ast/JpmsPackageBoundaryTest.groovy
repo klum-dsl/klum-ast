@@ -646,7 +646,7 @@ class JpmsPackageBoundaryTest extends Specification {
             @Struct.RawData @Retention(RetentionPolicy.RUNTIME)
             @Target([ElementType.FIELD, ElementType.METHOD])
             @interface ExternalValue {}
-            @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
             class Parent {
                 int count
                 @Builder.Assignment String stationName = 'seeded'

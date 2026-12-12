@@ -13,6 +13,12 @@
   [receiver-local assignment policy](docs/user/Builder-First-Migration.md#receiver-local-assignment-policy),
   and [#1195](https://github.com/klum-dsl/klum-ast/issues/1195).
 
+- Rename the experimental `AssignmentStrategy.SKIP_NULL_OR_EMPTY` constant from `4.3.0-m.3` to
+  `SKIP_NULL_OR_NEUTRAL`. It still skips null, empty typed Maps and zero-length Strings. The rename affects
+  source and compiled clients. Update references and recompile affected Schemas and consumers together with
+  matching KlumAST artifacts. See [migration guidance](docs/user/Migration.md#assignment-strategy-name-after-430-m3)
+  ([#1195](https://github.com/klum-dsl/klum-ast/issues/1195)).
+
 - Add an optional Java 17 artifact for a [bounded YAML 1.2 Core codec](docs/user/Yaml-Parsing.md). Parse strict UTF-8
   into an ordered Java tree and emit one document with exact numbers, protected String keys and values, and independent
   input and output limits. The application can compose the tree with a Schema Factory or active Builder, or emit a

@@ -96,7 +96,7 @@ class SchemaAssignmentTest extends AbstractDSLSpec {
         given:
         def type = createClass('''
             @DSL
-            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
             class Service {
                 @Builder.Assignment(AssignmentStrategy.SKIP_NULL) String description = 'seeded'
                 Map<String, String> stored = [seed: 'value']
@@ -121,7 +121,7 @@ class SchemaAssignmentTest extends AbstractDSLSpec {
             assert description('') == ''
             assert description == ''
             description('changed')
-            description(AssignmentStrategy.SKIP_NULL_OR_EMPTY, '')
+            description(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, '')
             assert description == 'changed'
             description(AssignmentStrategy.SET, null)
 
@@ -130,7 +130,7 @@ class SchemaAssignmentTest extends AbstractDSLSpec {
             assert metadata([:]) == null
             assert stored == [:]
             metadata([changed: 'value'])
-            metadata(AssignmentStrategy.SKIP_NULL_OR_EMPTY, [:])
+            metadata(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, [:])
             assert stored == [changed: 'value']
             metadata(AssignmentStrategy.SET, [:])
 
@@ -151,7 +151,7 @@ class SchemaAssignmentTest extends AbstractDSLSpec {
         List<File> sources = [
                 scriptFile('policy/Inherit.java', domainAnnotation('Inherit', '', 'FIELD', 'METHOD')),
                 scriptFile('policy/Replace.java', domainAnnotation('Replace', '(AssignmentStrategy.SET)', 'FIELD', 'METHOD')),
-                scriptFile('policy/Preserve.java', domainAnnotation('Preserve', '(AssignmentStrategy.SKIP_NULL_OR_EMPTY)', 'TYPE'))
+                scriptFile('policy/Preserve.java', domainAnnotation('Preserve', '(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)', 'TYPE'))
         ]
         assert ToolProvider.systemJavaCompiler.run(null, null, null,
                 '-classpath', System.getProperty('java.class.path'), '-d', annotationClasses.absolutePath,
@@ -203,7 +203,7 @@ class SchemaAssignmentTest extends AbstractDSLSpec {
         given:
         String parentSource = '''
             @DSL
-            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
             class Parent {
                 @Builder.Assignment String parentText = 'parent'
                 Map<String, String> parentEntries = [parent: 'value']

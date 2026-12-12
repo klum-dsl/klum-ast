@@ -72,7 +72,7 @@ class KlumJsonSchemaGenerationTest extends Specification {
                 import com.blackbuild.klum.ast.Struct
 
                 @DSL class OrdinaryService { @Struct.Name('display-text') String description }
-                @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
                 class OptedInService {
                     @Struct.Name('display-text')
                     @Builder.Assignment
@@ -276,7 +276,7 @@ import com.blackbuild.klum.ast.*
     @Builder.Method @Struct.RawData
     void settings(Map<String, Object> value) { received = value }
 }
-@DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+@DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
 class StrategyAssignmentParent {
     @Struct.Ignore Map<String, Object> received
     @Builder.Method @Struct.RawData @Builder.Assignment

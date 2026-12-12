@@ -45,12 +45,12 @@ class StringAssignmentTest extends AbstractDSLSpec {
         when:
         def fresh = service.Create.With {
             assert description(AssignmentStrategy.SKIP_NULL, null) == null
-            assert description(AssignmentStrategy.SKIP_NULL_OR_EMPTY, '') == ''
+            assert description(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, '') == ''
         }
         def seeded = service.Create.With {
             description 'seeded'
             assert description(AssignmentStrategy.SKIP_NULL, null) == null
-            assert description(AssignmentStrategy.SKIP_NULL_OR_EMPTY, '') == ''
+            assert description(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, '') == ''
         }
 
         then:
@@ -77,8 +77,8 @@ class StringAssignmentTest extends AbstractDSLSpec {
         AssignmentStrategy.SET                | ''    | ''
         AssignmentStrategy.SKIP_NULL          | ''    | ''
         AssignmentStrategy.SKIP_NULL          | 'now' | 'now'
-        AssignmentStrategy.SKIP_NULL_OR_EMPTY | null  | 'seeded'
-        AssignmentStrategy.SKIP_NULL_OR_EMPTY | '  '  | '  '
+        AssignmentStrategy.SKIP_NULL_OR_NEUTRAL | null  | 'seeded'
+        AssignmentStrategy.SKIP_NULL_OR_NEUTRAL | '  '  | '  '
     }
 
     def 'the ordinary String setter keeps its return and validation with #declaration'() {
@@ -192,9 +192,9 @@ class StringAssignmentTest extends AbstractDSLSpec {
         strategy                                | input  | expected
         'SKIP_NULL'                             | null   | 'seeded'
         'SKIP_NULL'                             | ''     | ''
-        'AssignmentStrategy.SKIP_NULL_OR_EMPTY' | null   | 'seeded'
-        'AssignmentStrategy.SKIP_NULL_OR_EMPTY' | ''     | 'seeded'
-        'AssignmentStrategy.SKIP_NULL_OR_EMPTY' | '  '   | '  '
+        'AssignmentStrategy.SKIP_NULL_OR_NEUTRAL' | null   | 'seeded'
+        'AssignmentStrategy.SKIP_NULL_OR_NEUTRAL' | ''     | 'seeded'
+        'AssignmentStrategy.SKIP_NULL_OR_NEUTRAL' | '  '   | '  '
     }
 
     @Tag('documentary')
@@ -209,7 +209,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
 
             @Target(ElementType.FIELD)
             @Retention(RetentionPolicy.RUNTIME)
-            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
             @interface KeepDescription {}
         ''')
         def service = createClass(SERVICE.replace('@Builder.Assignment String description',
@@ -426,7 +426,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
                     Service.Create.With {
                         description(1, 'dynamic')
                         assert description('') == ''
-                        assert description(AssignmentStrategy.SKIP_NULL_OR_EMPTY, '') == ''
+                        assert description(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, '') == ''
                     }
                 }
             }
@@ -470,7 +470,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
         when:
         def result = child.Create.With {
             assert description(AssignmentStrategy.SKIP_NULL, null) == null
-            assert description(AssignmentStrategy.SKIP_NULL_OR_EMPTY, '') == ''
+            assert description(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, '') == ''
             assert calls == 0
             assert description(AssignmentStrategy.SET, 'current') == 'assigned: current'
         }
@@ -520,7 +520,7 @@ class StringAssignmentTest extends AbstractDSLSpec {
         when:
         def result = child.Create.With {
             assert description(AssignmentStrategy.SKIP_NULL, null) == null
-            assert description(AssignmentStrategy.SKIP_NULL_OR_EMPTY, '') == ''
+            assert description(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, '') == ''
             assert calls == 0
             assert description('use super') == 'assigned: use super'
             assert calls == 1
@@ -596,9 +596,9 @@ class StringAssignmentTest extends AbstractDSLSpec {
     '''
 
     private static final String DEFAULTED_SERVICE = SERVICE.replace('@Builder.Assignment String description',
-            "@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY) String description = 'seeded'")
+            "@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) String description = 'seeded'")
 
     private static final String SCHEMA_DEFAULTED_SERVICE = SERVICE
-            .replace('@DSL', '@DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)')
+            .replace('@DSL', '@DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)')
             .replace('String description', "String description = 'seeded'")
 }

@@ -47,7 +47,7 @@ class StructuredInputDispatchProbeTest extends AbstractDSLSpec {
             import com.fasterxml.jackson.annotation.JsonProperty
 
             @DSL class OrdinaryService { @JsonProperty('display-text') String description = 'seeded' }
-            @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+            @DSL @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL)
             class OptedInService {
                 @JsonProperty('display-text')
                 @Builder.Assignment
@@ -65,7 +65,7 @@ class StructuredInputDispatchProbeTest extends AbstractDSLSpec {
         def jackson = importer
         def scopedResult = optedIn.Create.With {
             def receiver = delegate
-            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
                 jackson.applyToBuilder(receiver, input)
             }
         }
