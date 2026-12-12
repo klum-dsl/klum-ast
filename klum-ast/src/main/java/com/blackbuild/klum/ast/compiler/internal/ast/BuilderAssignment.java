@@ -71,6 +71,7 @@ import static com.blackbuild.klum.ast.compiler.internal.ast.GeneratedDslSupport.
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
 import static org.codehaus.groovy.control.CompilePhase.CANONICALIZATION;
 import static org.codehaus.groovy.ast.ClassHelper.CLOSURE_TYPE;
+import static org.codehaus.groovy.ast.ClassHelper.MAP_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.STRING_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.VOID_TYPE;
 import static org.codehaus.groovy.ast.ClassHelper.isPrimitiveType;
@@ -199,10 +200,15 @@ final class BuilderAssignment {
     }
 
     private static void inheritStringDispatch(ClassNode builder, MethodNode method) {
-        if (!method.isPublic() || method.isStatic() || method.isAbstract()
-                || !method.getReturnType().equals(STRING_TYPE)) return;
+        if (method.getReturnType().equals(STRING_TYPE)) {
+            inheritOrdinaryDispatch(builder, method, STRING_TYPE);
+        }
+    }
+
+    private static void inheritOrdinaryDispatch(ClassNode builder, MethodNode method, ClassNode payloadType) {
+        if (!method.isPublic() || method.isStatic() || method.isAbstract()) return;
         List<Parameter> signature = findCall(method, parameters -> parameters.size() == 1
-                && parameters.get(0).getOriginType().equals(STRING_TYPE));
+                && parameters.get(0).getOriginType().equals(payloadType));
         if (signature.isEmpty()) return;
 
         MethodNode inheritedSetter = builder.getSuperClass().getMethod(method.getName(), signature.toArray(Parameter[]::new));
@@ -235,7 +241,12 @@ final class BuilderAssignment {
             reportIneligible(source, setter);
             return;
         }
-        if (!isMapOperation(setter)) return;
+        if (!isMapOperation(setter)) {
+            if (setter.getParameters().length > 1 && setter.getReturnType().equals(VOID_TYPE)) {
+                inheritOrdinaryDispatch(builder, setter, MAP_TYPE);
+            }
+            return;
+        }
 
         MethodNode inheritedDispatch = inheritedDispatch(builder, setter);
         if (!optedIn && inheritedDispatch == null) return;

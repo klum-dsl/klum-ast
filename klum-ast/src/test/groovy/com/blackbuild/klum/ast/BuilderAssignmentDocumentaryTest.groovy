@@ -196,36 +196,81 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         error.message.contains('annotations requires a Map')
     }
 
-    def 'an inherited strategy reaches the overriding ordinary setter once'() {
+    @Issue('1205')
+    def 'an inherited Map strategy dispatches to the #signature override of a binary parent'() {
         given:
         createClass(SCHEMA_WITH_CLASS_DEFAULT)
-        def child = createClass('''
+        def binaryParent = new URLClassLoader([schemaArchive().toURI().toURL()] as URL[], oldLoader)
+        def childCompiler = new GroovyClassLoader(binaryParent, compilerConfiguration)
+        def child = childCompiler.parseClass("""
+            import com.blackbuild.klum.ast.runtime.KlumModelException
+
             @DSL
-            @Builder.Assignment(AssignmentStrategy.SKIP_NULL)
             class ChildMetadata extends Metadata {
+                int childCalls
+
                 @Builder.Method
-                void annotations(Map<String, String> value) {
-                    if (value == null || value.isEmpty()) {
-                        setCalls(calls + 10)
-                        setStored([:])
-                    } else {
-                        super.annotations(value)
-                    }
+                void annotations(Map<String, String> value$defaultParameter) {
+                    if (value == null) throw new KlumModelException('child annotations requires a Map')
+                    setChildCalls(childCalls + 1)
+                    setStored(value)
                 }
             }
-        ''')
+        """)
+
+        and:
+        def supplied = [fresh: 'value']
+        def named = child.Create.With(annotations: supplied)
+        def model = child.Create.With {
+            annotations([seed: 'value'])
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
+                annotations([:])
+                assert childCalls == 2
+                assert stored == [:]
+                annotations([seed: 'value'])
+                annotations(AssignmentStrategy.SKIP_NULL, null)
+                annotations(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, [:])
+                assert childCalls == 3
+                assert calls == 0
+                assert stored == [seed: 'value']
+            }
+        }
 
         when:
-        def model = child.Create.With {
-            annotations(AssignmentStrategy.SET, [seed: 'value'])
-            annotations(null)
-            assert calls == 11
-            annotations(AssignmentStrategy.SET, [:])
+        def explicit = child.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
+                annotations(AssignmentStrategy.SET, supplied)
+            }
         }
 
         then:
-        model.calls == 21
-        model.stored.isEmpty()
+        named.childCalls == 1
+        named.calls == 0
+        named.stored == supplied
+        model.childCalls == 3
+        explicit.childCalls == 1
+        explicit.calls == 0
+        explicit.stored == supplied
+
+        when:
+        child.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL) {
+                annotations(AssignmentStrategy.SET, null)
+            }
+        }
+
+        then:
+        def error = thrown(KlumModelException)
+        error.message.contains('child annotations requires a Map')
+
+        cleanup:
+        childCompiler?.close()
+        binaryParent?.close()
+
+        where:
+        signature | defaultParameter
+        'exact'    | ''
+        'default'  | ', int ignored = 0'
     }
 
     def 'explicit strategies retain the #transform setter lock'() {

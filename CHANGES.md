@@ -68,6 +68,10 @@
 
 ## Fixes
 
+- Route inherited explicit Map assignment strategies to the child's ordinary setter when Groovy supplies its
+  one-argument form from a trailing default argument. Recompile affected child Schemas
+  ([#1205](https://github.com/klum-dsl/klum-ast/issues/1205)).
+
 - Update AnnoDocimal to 1.0.2 to preserve literal dollar signs and exact parameter names in projected Javadoc
   ([AnnoDocimal #103](https://github.com/blackbuild/anno-docimal/issues/103)).
 

@@ -301,10 +301,12 @@ null, that call still reports its original error.
 
 Use one direct or domain assignment declaration on a setter. A bare `@Builder.Assignment` uses the
 [Schema-wide default](#schema-wide-assignment-defaults) when declared and otherwise uses ordinary assignment.
-A child can declare a default on its override of an opted-in Map setter. The inherited explicit overload
-still dispatches to the child's setter. Explicit strategies apply to the selected call. If its body makes a separate
-ordinary setter call, that call uses its own policy. An admitted Struct operation validates input before dispatching
-the ordinary call.
+The inherited explicit overload dispatches to the child's ordinary setter, including an unannotated override whose
+one-argument form Groovy generates from a trailing default argument. A child can declare its own assignment default
+on an eligible override. Recompile affected child Schemas to update their generated dispatch.
+
+Explicit strategies apply to the selected call. If its body makes a separate ordinary setter call, that call uses
+its own policy. An admitted Struct operation validates input before dispatching the ordinary call.
 
 Opted-in Map setters support Groovy's `@CompileStatic`, `@CompileDynamic`, and `@TypeChecked` with any declaration
 default. Setters whose declaration resolves to `SET` also support `@Synchronized`, `@WithReadLock`, `@WithWriteLock`,
