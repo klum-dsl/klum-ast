@@ -22,6 +22,7 @@
  * SOFTWARE.
  */
 package com.blackbuild.klum.ast.runtime.internal;
+import com.blackbuild.klum.ast.AssignmentStrategy;
 import com.blackbuild.klum.ast.runtime.ModelVisitingPhaseAction;
 import com.blackbuild.klum.ast.runtime.KlumModelException;
 import com.blackbuild.klum.ast.runtime.KlumException;
@@ -102,6 +103,7 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
     private boolean template;
     private transient ConstructionSession constructionSession;
     private transient boolean constructionSessionActive;
+    private transient AssignmentPolicyScope assignmentPolicyScope;
     private transient InternalKlumBuilder<?> compositionOwner;
     private transient String compositionFieldName;
     private transient SchemaRelationshipDeclaration owningRelationship;
@@ -671,6 +673,37 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
     protected void $klum$assertMutable() {
         assertMutable();
     }
+
+    protected void $klum$assertAssignmentMutable() {
+        assertMutable();
+        if (constructionSession != null)
+            PhaseDriver.requireCurrentConstructionSession(this);
+        if (assignmentPolicyScope != null && assignmentPolicyScope.owner() != Thread.currentThread())
+            throw new KlumModelException("An assignment policy block can only be used on its owning thread.");
+    }
+
+    protected void $klum$withAssignmentPolicy(AssignmentStrategy strategy, Closure<?> closure) {
+        $klum$assertAssignmentMutable();
+        if (constructionSession == null && !(template && TemplateManager.isDefiningTemplate()))
+            PhaseDriver.requireCurrentConstructionSession(this);
+        Objects.requireNonNull(strategy, "strategy");
+        Closure<?> configuration = (Closure<?>) Objects.requireNonNull(closure, "closure").clone();
+
+        AssignmentPolicyScope previous = assignmentPolicyScope;
+        assignmentPolicyScope = new AssignmentPolicyScope(strategy, Thread.currentThread());
+        try {
+            applyClosure(configuration);
+        } finally {
+            assignmentPolicyScope = previous;
+        }
+    }
+
+    protected AssignmentStrategy $klum$assignmentPolicyOr(AssignmentStrategy fallback) {
+        $klum$assertAssignmentMutable();
+        return assignmentPolicyScope == null ? fallback : assignmentPolicyScope.strategy();
+    }
+
+    private record AssignmentPolicyScope(AssignmentStrategy strategy, Thread owner) {}
 
     private void assertConstructionSessionActive() {
         if (constructionSession != null && !constructionSessionActive)

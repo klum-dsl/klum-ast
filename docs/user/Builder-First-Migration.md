@@ -298,12 +298,14 @@ Use one direct or domain assignment declaration on a setter. A bare `@Builder.As
 [Schema-wide default](#schema-wide-assignment-defaults) when declared and otherwise uses ordinary assignment.
 A child can declare a default on its override of an opted-in Map setter. The inherited explicit overload
 still dispatches to the child's setter. Explicit strategies apply to the selected call. If its body makes a separate
-ordinary setter call, that call still uses its own policy. An admitted Struct operation that calls the setter uses the declaration policy after
-input validation.
+ordinary setter call, that call uses its own policy. An admitted Struct operation validates input before dispatching
+the ordinary call.
 
-With a Groovy method transform that changes setter execution, such as `@Synchronized`, use an explicit strategy.
-Declaring a skip default alongside such a transform is a compile-time error. Groovy's type-checking annotations can still
-be used with a declaration default.
+Opted-in Map setters support Groovy's `@CompileStatic`, `@CompileDynamic`, and `@TypeChecked` with any declaration
+default. Setters whose declaration resolves to `SET` also support `@Synchronized`, `@WithReadLock`, `@WithWriteLock`,
+`@ThreadInterrupt`, `@ConditionalInterrupt`, `@NullCheck`, and `@Newify`. Those transforms apply to the accepted
+setter body. For other local method transforms, put the transformed behavior in a separate helper and call it from
+the setter.
 
 #### Generated String setters
 
@@ -367,8 +369,8 @@ assert cleared.description == null
 ```
 
 An inherited generated setter keeps the policy resolved for its field. An authored override can explicitly call
-`super.description(value)` to use the inherited ordinary setter and its policy. If a parent Schema's setter changes
-from ordinary assignment to a skip default, recompile descendant Schemas that override that setter so explicit
+`super.description(value)` to use the inherited ordinary setter and its policy. If a parent Schema enables assignment
+policies on a previously unannotated field, recompile descendant Schemas that override its setter so explicit
 strategy calls can reach their overrides.
 
 Named-map calls and admitted Struct or YAML values apply the policy when dispatched to the ordinary String setter.
@@ -382,9 +384,10 @@ a shared default for ordinary calls. A class-targeted domain annotation carrying
 way. Use one direct or domain declaration per class, field, or method. Declare participation on each eligible field or
 method. A class annotation by itself adds no overload and leaves ordinary calls to unannotated operations as they were.
 
-An explicit strategy on the call takes precedence, followed by an explicit strategy on the field or method and then
-the default on the Schema that declares it. A bare member declaration inherits the Schema default, including when a
-domain annotation's meta-annotation omits the strategy. An explicit member `SET` forwards every input, including null.
+Outside a [policy block](#receiver-local-assignment-policy), an explicit strategy on the call takes precedence,
+followed by an explicit strategy on the field or method and then the default on the Schema that declares it.
+A bare member declaration inherits the Schema default, including when a domain annotation's meta-annotation
+omits the strategy. An explicit member `SET` overrides the Schema convention.
 With a bare class annotation or no class default, bare members use `SET`.
 
 (See: `SchemaAssignmentTest#'a Schema convention applies to opted-in setters unless a member selects SET'`.)
@@ -412,6 +415,43 @@ assert service.label == null
 
 A child Schema's default applies to the eligible, opted-in operations it declares. An inherited setter keeps the
 policy resolved on its declaring Schema. A separate ordinary `super` call uses that parent's policy.
+
+#### Receiver-local assignment policy
+
+Use `withAssignmentPolicy(strategy) { ... }` when several assignments on the same Builder share a policy for a
+particular source. The closure uses that Builder as its typed delegate.
+If the compiler reports a competing Schema operation named `withAssignmentPolicy`, rename the reported operation.
+
+(See: `AssignmentPolicyScopeTest#'a source-specific policy block skips absent metadata and permits deliberate clearing'`.)
+
+```groovy
+def service = Service.Create.With {
+    metadata {
+        withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+            description summary
+            annotations sourceAnnotations
+            labels(AssignmentStrategy.SET, sourceLabels)
+        }
+    }
+}
+```
+
+In this example, the opted-in `description` and `annotations` keep their seeded values for empty input. The explicit
+`SET` forwards an empty `sourceLabels` Map to clear the labels.
+
+The order is explicit call strategy, innermost active block on the receiver, explicit member strategy, declaring
+Schema strategy, then `SET`. A participating member declared with `SET` can still be skipped inside a block. Use
+`SET` on the call itself to forward every value. An authored override participates in ordinary scoped assignment
+only when it has its own eligible opt-in. A separate ordinary call from an authored body, including a `super` call,
+applies that call's policy.
+
+A nested block on the same Builder restores the previous policy on exit, including when it throws. Child and
+captured Builders use their own policies. Closures scheduled for later run with the policy active when they execute.
+Inputs are evaluated normally even if the operation skips assignment.
+
+The helper is a Groovy Builder operation. Struct and YAML validate the input before dispatching admitted operations,
+and their input grammar and JSON Schema have no policy selector. Jackson bindings that write fields directly keep
+that behavior.
 
 ### 2. Compile and Run a Representative Model
 

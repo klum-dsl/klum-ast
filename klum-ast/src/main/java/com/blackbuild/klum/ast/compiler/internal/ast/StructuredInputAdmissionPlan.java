@@ -974,7 +974,7 @@ final class StructuredInputAdmissionPlan {
         List<String> descriptors = builder.getDeclaredMethods(name).stream()
                 .filter(MethodNode::isPublic)
                 .filter(method -> !method.isStatic())
-                .filter(method -> !BuilderAssignment.isOverload(method))
+                .filter(method -> !BuilderAssignment.isOverload(method) && !BuilderAssignment.isScope(method))
                 .map(StructuredInputAdmissionPlan::descriptor)
                 .sorted()
                 .toList();

@@ -23,6 +23,7 @@
  */
 package com.blackbuild.klum.ast.runtime.generated;
 
+import com.blackbuild.klum.ast.AssignmentStrategy;
 import com.blackbuild.klum.ast.runtime.internal.InternalKlumBuilder;
 import com.blackbuild.klum.ast.runtime.KlumPhase;
 import com.blackbuild.klum.ast.runtime.KlumFactory.BuilderFactoryProvider;
@@ -55,6 +56,21 @@ public abstract class GeneratedKlumBuilder<M> extends InternalKlumBuilder<M> {
     @Override
     public final void $klum$assertMutable() {
         super.$klum$assertMutable();
+    }
+
+    @Override
+    protected final void $klum$withAssignmentPolicy(AssignmentStrategy strategy, Closure<?> closure) {
+        super.$klum$withAssignmentPolicy(strategy, closure);
+    }
+
+    @Override
+    protected final AssignmentStrategy $klum$assignmentPolicyOr(AssignmentStrategy fallback) {
+        return super.$klum$assignmentPolicyOr(fallback);
+    }
+
+    @Override
+    protected final void $klum$assertAssignmentMutable() {
+        super.$klum$assertAssignmentMutable();
     }
 
     @Override

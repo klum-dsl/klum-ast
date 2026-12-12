@@ -212,6 +212,40 @@ class KlumDslSourceMirrorsIntegrationTest extends Specification {
         !generated.output.readLines().any { it.startsWith('downstream.') && it.endsWith('=true') }
     }
 
+    @Issue('1195')
+    def "source mirrors retain the typed policy block on a compiled Schema Builder"() {
+        given:
+        File schema = new File(testProject, 'schema')
+        File buildFile = new File(schema, 'build.gradle')
+        // Restore the plugin's current compiler and runtime for this real Schema alongside the synthetic fixture.
+        buildFile.text = buildFile.text
+                .replace("configurations.api.dependencies.removeAll { it.name == 'klum-ast-runtime' }", '')
+                .replace("configurations.compileOnly.dependencies.clear()", '')
+                .replace("    compileOnly 'com.blackbuild.klum.ast:klum-ast-runtime:4.0.0-rc.14'", '')
+        new File(schema, 'compiler-input/example/ScopedMetadata.groovy').text = '''
+            package example
+
+            import com.blackbuild.klum.ast.Builder
+            import com.blackbuild.klum.ast.DSL
+
+            @DSL class ScopedMetadata {
+                @Builder.Assignment String description
+            }
+        '''.stripIndent()
+
+        when:
+        BuildResult generated = run(':schema:createKlumDslSourceMirrors')
+        File mirror = new File(schema, 'build/generated/sources/klum-dsl-ide/main/example/ScopedMetadata_DSL.java')
+
+        then:
+        generated.task(':schema:createKlumDslSourceMirrors').outcome == TaskOutcome.SUCCESS
+        String scope = mirror.text.find(/(?s)void withAssignmentPolicy\([^;]+/)
+        scope != null
+        scope.contains('AssignmentStrategy strategy')
+        scope.contains('@DelegatesTo')
+        scope.contains('Builder.class')
+    }
+
     @Issue('700')
     @Unroll
     def "source mirrors resolve polymorphic factory providers from the Schema compile classpath with Groovy #groovyVersion"() {

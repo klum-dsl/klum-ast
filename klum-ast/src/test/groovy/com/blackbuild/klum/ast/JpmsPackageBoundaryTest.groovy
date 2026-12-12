@@ -415,7 +415,7 @@ class JpmsPackageBoundaryTest extends Specification {
     }
 
     @Issue(["1137", "1132", "1195"])
-    def "generated property assignment works on the classpath and module path"() {
+    def "generated property assignment and policy scope work on the classpath and module path"() {
         when:
         Map<String, ProcessResult> results = executeGeneratedHelperFixture(propertyAssignmentSource(),
                 ['assignment', 'inherited', 'fluent', 'relationship', 'guards'], ['$setInstanceAttribute'] as Set)
@@ -639,6 +639,7 @@ class JpmsPackageBoundaryTest extends Specification {
             import com.blackbuild.klum.ast.Field
             import com.blackbuild.klum.ast.FieldType
             import com.blackbuild.klum.ast.Struct
+            import groovy.transform.CompileStatic
             import java.lang.annotation.*
             import com.blackbuild.klum.ast.runtime.KlumModelException
 
@@ -665,6 +666,17 @@ class JpmsPackageBoundaryTest extends Specification {
                 @Builder.Method void assign(Integer input) { count = input }
             }
             class HelperMain {
+                @CompileStatic
+                static Child scopedChild() {
+                    Child.Create.With {
+                        withAssignmentPolicy(AssignmentStrategy.SKIP_NULL) {
+                            assign(7)
+                            stationName('')
+                            replaceSettings([:])
+                        }
+                    }
+                }
+
                 static void assertRejected(Closure action) {
                     try {
                         action()
@@ -691,6 +703,10 @@ class JpmsPackageBoundaryTest extends Specification {
                             break
                         case 'inherited':
                             assert Child.Create.With { assign 7 }.count == 7
+                            Child scoped = scopedChild()
+                            assert scoped.count == 7
+                            assert scoped.stationName == ''
+                            assert scoped.configuration == [:]
                             def tree = ['literal.key': [false, null, 0, ['$ref': 'literal']]]
                             def root = Child.Create.FromStruct([configuration: tree], 'raw.json')
                             assert root.configuration == ['literal.key': [false, null, BigInteger.ZERO, ['$ref': 'literal']]]

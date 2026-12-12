@@ -244,7 +244,6 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
                 assert $holdsLock
                 setCalls(calls + 1)
         """))
-
         when:
         def model = type.Create.With {
             annotations([seed: 'value'])
@@ -262,6 +261,104 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         'WithWriteLock' | '$reentrantlock' | '((ReentrantReadWriteLock) lock).isWriteLockedByCurrentThread()'
     }
 
+    def 'a skip avoids the #transform check and an explicit SET still executes it'() {
+        given:
+        def schema = createClass(SCHEMA.replace('import com.blackbuild.klum.ast.DSL', """
+            import com.blackbuild.klum.ast.DSL
+            import groovy.transform.$transform
+        """).replace('@Builder.Assignment', """
+            @Builder.Assignment
+            @$transform(applyToAllClasses = false, applyToAllMembers = false$condition)
+        """))
+        boolean skipped = false
+
+        when:
+        schema.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                Thread.currentThread().interrupt()
+                try {
+                    annotations([:])
+                    skipped = true
+                    annotations(AssignmentStrategy.SET, [:])
+                } finally {
+                    Thread.interrupted()
+                }
+            }
+        }
+
+        then:
+        thrown(InterruptedException)
+        skipped
+
+        where:
+        transform              | condition
+        'ThreadInterrupt'      | ''
+        'ConditionalInterrupt' | ', value = { Thread.currentThread().isInterrupted() }'
+    }
+
+    def 'a skip avoids an authored NullCheck while explicit SET keeps its diagnostic'() {
+        given:
+        def schema = createClass(SCHEMA.replace('import com.blackbuild.klum.ast.DSL', '''
+            import com.blackbuild.klum.ast.DSL
+            import groovy.transform.NullCheck
+        ''').replace('@Builder.Assignment', '@Builder.Assignment @NullCheck'))
+
+        when:
+        def model = schema.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL) {
+                annotations(null)
+            }
+        }
+
+        then:
+        model.calls == 0
+
+        when:
+        schema.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL) {
+                annotations(AssignmentStrategy.SET, null)
+            }
+        }
+
+        then:
+        def invalid = thrown(IllegalArgumentException)
+        invalid.message.contains('value cannot be null')
+    }
+
+    def 'an explicit SET reaches the canonicalized authored Map body'() {
+        given:
+        def schema = createClass(SCHEMA.replace('@Builder.Assignment', '@Builder.Assignment @Newify([String])')
+                .replace('setStored(value)', 'setStored([source: String(value.source)])'))
+
+        when:
+        def model = schema.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                annotations([:])
+                annotations(AssignmentStrategy.SET, [source: 'value'])
+            }
+        }
+
+        then:
+        model.stored == [source: 'value']
+        model.calls == 1
+    }
+
+    def 'a neutral opt-in rejects a canonicalization transform without supported body handling'() {
+        when:
+        createClass(SCHEMA.replace('import com.blackbuild.klum.ast.DSL', '''
+            import com.blackbuild.klum.ast.DSL
+            import groovy.transform.TimedInterrupt
+        ''').replace('@Builder.Assignment', '''
+            @Builder.Assignment
+            @TimedInterrupt(value = 3600L, applyToAllClasses = false, applyToAllMembers = false)
+        '''))
+
+        then:
+        def error = thrown(MultipleCompilationErrorsException)
+        error.message.contains('Cannot apply an assignment scope to annotations with method transform @TimedInterrupt')
+        error.message.contains('Move the transformed behavior to a separate helper')
+    }
+
     def 'a declaration default rejects @#transform instead of bypassing the transform'() {
         when:
         createClass(SCHEMA.replace('import com.blackbuild.klum.ast.DSL', """
@@ -275,6 +372,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         then:
         def error = thrown(MultipleCompilationErrorsException)
         error.message.contains("Cannot apply an assignment default to annotations with method transform @$transform")
+        error.message.contains('Move the transformed behavior to a separate helper')
 
         where:
         transform       | declaration
@@ -417,7 +515,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         invocation << ['explicit', 'ordinary']
     }
 
-    def 'strategy overload is callable from separately compiled Java and Groovy against a Schema JAR'() {
+    def 'strategies and policy scopes are callable from separately compiled Java and Groovy against a Schema JAR'() {
         given:
         createClass(SCHEMA_WITH_CLASS_DEFAULT
                 .replace('import com.blackbuild.klum.ast.DSL',
@@ -427,14 +525,20 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         File source = new File(tempFolder.root, 'MapWriter.java')
         source.text = '''
             import com.blackbuild.klum.ast.AssignmentStrategy;
+            import groovy.lang.Closure;
             import java.util.Map;
 
             public final class MapWriter {
                 public static void configure(Metadata_DSL.Builder<Metadata> builder) {
                     builder.annotations(Map.of("seed", "value"));
                     builder.annotations(Map.of());
-                    builder.annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, Map.of());
-                    builder.annotations(AssignmentStrategy.SET, Map.of("java", "value"));
+                    builder.withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY, new Closure<Void>(builder) {
+                        public Void doCall() {
+                            builder.annotations(Map.of());
+                            builder.annotations(AssignmentStrategy.SET, Map.of("java", "value"));
+                            return null;
+                        }
+                    });
                 }
             }
         '''
@@ -464,8 +568,10 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
                         metadata {
                             annotations([seed: 'value'])
                             annotations([:])
-                            annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, [:])
-                            annotations(AssignmentStrategy.SET, ['static': 'value'])
+                            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                                annotations([:])
+                                annotations(AssignmentStrategy.SET, ['static': 'value'])
+                            }
                         }
                     }
                 }
@@ -473,8 +579,10 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
                 static MetadataOwner dynamic() {
                     MetadataOwner.Create.With {
                         metadata {
-                            annotations(null)
-                            annotations(AssignmentStrategy.SET, [dynamic: 'value'])
+                            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                                annotations(null)
+                                annotations(AssignmentStrategy.SET, [dynamic: 'value'])
+                            }
                         }
                     }
                 }
@@ -531,28 +639,47 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         binaryLoader?.close()
     }
 
-    def 'an admitted whole-value Struct operation uses the declaration default'() {
+    def 'an admitted whole-value Struct operation uses the receiver policy after validation'() {
         given:
         createClass(SCHEMA_WITH_CLASS_DEFAULT.replace('Map<String, String>', 'Map<String, Object>').replace(
                 'void annotations(Map<String, Object> value)', '@Struct.RawData void annotations(Map<String, Object> value)'))
         def binaryLoader = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
         def type = binaryLoader.loadClass('Metadata')
+        Map parsed = parseYaml('annotations: {}')
 
         when:
         def empty = type.Create.FromStruct([annotations: [:]])
         def assigned = type.Create.FromStruct([annotations: [team: 'platform']])
+        def scoped = type.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SET) {
+                applyStruct(parsed, 'metadata.yaml')
+            }
+        }
 
         then:
         empty.calls == 0
         assigned.calls == 1
         assigned.stored == [team: 'platform']
+        scoped.calls == 1
+        scoped.stored == [:]
 
         when:
-        type.Create.FromStruct([annotations: [AssignmentStrategy.SET, [:]]])
+        type.Create.With {
+            withAssignmentPolicy(AssignmentStrategy.SKIP_NULL_OR_EMPTY) {
+                applyStruct([annotations: [AssignmentStrategy.SET, [:]]])
+            }
+        }
 
         then:
         def error = thrown(KlumModelException)
         error.message.contains('/annotations')
+
+        when:
+        type.Create.FromStruct([withAssignmentPolicy: [AssignmentStrategy.SET, [:]]])
+
+        then:
+        def unknown = thrown(KlumModelException)
+        unknown.message.contains('/withAssignmentPolicy')
 
         cleanup:
         binaryLoader?.close()
