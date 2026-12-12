@@ -799,14 +799,20 @@ klumSchema.jsonSchema {
         fixture('3')
         String cache = new File(directory, 'body-build-cache').absolutePath.replace('\\', '/')
         new File(consumer, 'settings.gradle').append("\nbuildCache { local { directory = '$cache' } }\n")
+        // Make the selection visible to Gradle even when the file watcher misses external edits.
+        new File(consumer, 'build.gradle').append('''
+
+klumSchema.jsonSchema.bodyRootTypes.addAll(providers.gradleProperty('fixtureBodyRoot').map { [it] }.orElse([]))
+''')
+        String selectBodyRoot = '-PfixtureBodyRoot=example.Service'
         run('generateKlumJsonSchema', '--configuration-cache', '--build-cache')
         byte[] selfContained = output('example.Service').bytes
-        new File(consumer, 'build.gradle').append("\nklumSchema.jsonSchema.bodyRootTypes.add('example.Service')\n")
+        assert !output('example.Service.builder-body').exists()
 
         when:
-        def selected = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache')
+        def selected = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache', selectBodyRoot)
         byte[] body = output('example.Service.builder-body').bytes
-        def reused = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache')
+        def reused = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache', selectBodyRoot)
 
         then:
         selected.task(':generateKlumJsonSchema').outcome == TaskOutcome.SUCCESS
@@ -816,10 +822,13 @@ klumSchema.jsonSchema {
         reused.task(':generateKlumJsonSchema').outcome == TaskOutcome.UP_TO_DATE
 
         when:
-        output('example.Service').parentFile.deleteDir()
-        def restored = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache')
+        // Let Gradle invalidate its snapshot of the removed output directory.
+        run('clean', '--configuration-cache', '--build-cache', selectBodyRoot)
+        assert !output('example.Service').parentFile.exists()
+        def restored = run('generateKlumJsonSchema', '--configuration-cache', '--build-cache', selectBodyRoot)
 
         then:
+        restored.output.contains('Configuration cache entry reused')
         restored.task(':generateKlumJsonSchema').outcome == TaskOutcome.FROM_CACHE
         output('example.Service.builder-body').bytes == body
         output('example.Service').bytes == selfContained
@@ -829,7 +838,7 @@ klumSchema.jsonSchema {
         relocated.mkdirs()
         ['settings.gradle', 'build.gradle'].each { new File(relocated, it).bytes = new File(consumer, it).bytes }
         consumer = relocated
-        def moved = run('generateKlumJsonSchema', '--build-cache')
+        def moved = run('generateKlumJsonSchema', '--build-cache', selectBodyRoot)
 
         then:
         moved.task(':generateKlumJsonSchema').outcome == TaskOutcome.FROM_CACHE
