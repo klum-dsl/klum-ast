@@ -210,6 +210,100 @@ method is unambiguous and remains silent. A non-void return unrelated to the fie
 declaration; rename it or make it setter-like. Methods without a
 same-named writable field retain their existing map-method fallback without a diagnostic.
 
+### Explicit assignment strategies
+
+This experimental API is tracked in [#1195](https://github.com/klum-dsl/klum-ast/issues/1195).
+
+An authored whole-value Map setter can opt into a strategy-first overload with `@Builder.Assignment` on a public
+`void @Builder.Method` with one typed Map parameter and no default argument or declared exceptions.
+
+(See: `BuilderAssignmentDocumentaryTest#'an explicit assignment strategy controls an existing typed Map replacement setter'`.)
+
+```groovy
+import com.blackbuild.klum.ast.AssignmentStrategy
+import com.blackbuild.klum.ast.Builder
+import com.blackbuild.klum.ast.DSL
+
+@DSL
+class Metadata {
+    Map<String, String> stored
+
+    @Builder.Method
+    @Builder.Assignment
+    void annotations(Map<String, String> value) {
+        setStored(value)
+    }
+}
+
+Metadata.Create.With {
+    annotations([existing: 'value'])
+    annotations(AssignmentStrategy.SKIP_NULL_OR_EMPTY, [:]) // preserves the existing entries
+    annotations(AssignmentStrategy.SET, [:])                // passes an empty Map to the setter
+}
+```
+
+The two-argument overload checks that the Builder is active and mutable. `SKIP_NULL_OR_EMPTY` skips the original
+setter for a null or empty Map. `SET` forwards the input, including null, to the original setter. The original setter
+determines how it validates and stores the value. The strategy is selected per call and the ordinary one-argument
+setter remains available.
+
+The compiler rejects an opt-in if another Builder operation with the same name can accept two null arguments.
+For example, an existing `annotations(Integer, Map)` makes `annotations(null, map)` ambiguous with the strategy
+overload. The check includes inherited operations, signatures shortened by Groovy default arguments, and varargs.
+It also applies when a descendant adds a conflicting operation to a Builder that already inherits a strategy overload.
+
+Declare a default on an individual setter by supplying the strategy to `@Builder.Assignment`. When several setters
+share the same convention, declare it on a method-targeted domain annotation instead:
+
+(See: `BuilderAssignmentDocumentaryTest#'a separately compiled domain annotation selects the ordinary Map assignment policy'`.)
+
+```groovy
+import com.blackbuild.klum.ast.AssignmentStrategy
+import com.blackbuild.klum.ast.Builder
+import com.blackbuild.klum.ast.DSL
+
+import java.lang.annotation.ElementType
+import java.lang.annotation.Retention
+import java.lang.annotation.RetentionPolicy
+import java.lang.annotation.Target
+
+@Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+@interface OptionalMetadata {}
+
+@DSL
+class Metadata {
+    Map<String, String> stored
+
+    @Builder.Method
+    @OptionalMetadata
+    void annotations(Map<String, String> value) {
+        setStored(value)
+    }
+}
+
+Metadata.Create.With {
+    annotations([existing: 'value'])
+    annotations([:])                         // uses the default and preserves the entries
+    annotations(AssignmentStrategy.SET, [:]) // bypasses the default and replaces the Map
+}
+```
+
+With a `SKIP_NULL_OR_EMPTY` default, `annotations(null)` skips the setter, just as a source expression that evaluates to
+null does. To run the original setter's null handling, call `annotations(AssignmentStrategy.SET, null)`. If the setter
+rejects null, that call still reports its original error.
+
+Use one direct or domain assignment declaration on a setter. A bare `@Builder.Assignment` retains ordinary assignment as
+the default. A child can declare a default on its override of an opted-in setter. The inherited explicit overload
+still dispatches to the child's setter. Explicit strategies apply to the selected call. If its body makes a separate
+ordinary setter call, that call still uses its own policy. An admitted Struct operation that calls the setter uses the declaration policy after
+input validation.
+
+With a Groovy method transform that changes setter execution, such as `@Synchronized`, use an explicit strategy.
+Declaring a skip default alongside such a transform is a compile-time error. Groovy's type-checking annotations can still
+be used with a declaration default.
+
 ### 2. Compile and Run a Representative Model
 
 Compile and execute at least one real root configuration. A unit test that calls `Config.Create.With` is usually the

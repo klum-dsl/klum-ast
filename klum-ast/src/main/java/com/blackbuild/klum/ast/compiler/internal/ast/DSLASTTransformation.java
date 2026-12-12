@@ -222,6 +222,7 @@ public class DSLASTTransformation extends AbstractASTTransformation {
         diagnoseCopyFromOverrides();
         diagnoseStructuredApplicationOverrides();
         OmittedProjectionCatalog.complete(builderClass);
+        BuilderAssignment.generate(annotatedClass, builderClass, sourceUnit);
         GeneratedDslSupport.complete(annotatedClass);
         StructuredInputAdmissionPlan.classify(this);
         // Realize only schema operations after all framework hooks and interfaces exist.

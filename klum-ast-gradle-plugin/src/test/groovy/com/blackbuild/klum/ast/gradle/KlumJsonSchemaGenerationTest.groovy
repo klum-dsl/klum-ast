@@ -202,6 +202,53 @@ import com.blackbuild.klum.ast.*
         generation << ['3', '4', '5']
     }
 
+    @Issue('1195')
+    def 'assignment defaults preserve the JSON Schema projected from an inherited binary operation'() {
+        given:
+        fixture('3', false, false, false, false, false, false, false, false, false, false, null, false, false, this.&assignmentSources)
+        new File(consumer, 'build.gradle').append("""
+klumSchema.jsonSchema.rootTypes.set(['example.PlainAssignmentChild', 'example.StrategyAssignmentChild'])
+""")
+
+        when:
+        run('generateKlumJsonSchema')
+        def plain = document('example.PlainAssignmentChild')
+        def optedIn = document('example.StrategyAssignmentChild')
+        def plainBuilder = plain.'$defs'.'example.PlainAssignmentChild_DSL$Builder'
+        def strategyBuilder = optedIn.'$defs'.'example.StrategyAssignmentChild_DSL$Builder'
+
+        then:
+        plainBuilder.properties.keySet() == ['settings'] as Set
+        strategyBuilder.properties == plainBuilder.properties
+        strategyBuilder.additionalProperties == plainBuilder.additionalProperties
+        optedIn.'$defs'.'klum::RawDataValue' == plain.'$defs'.'klum::RawDataValue'
+        plain.'x-klum-unsupported' == ['example.PlainAssignmentParent#received': 'excluded by @Struct.Ignore']
+        optedIn.'x-klum-unsupported' == ['example.StrategyAssignmentParent#received': 'excluded by @Struct.Ignore']
+    }
+
+    private void assignmentSources() {
+        writeSource('api/src/main/groovy/example/AssignmentParents.groovy', '''
+package example
+import com.blackbuild.klum.ast.*
+@DSL class PlainAssignmentParent {
+    @Struct.Ignore Map<String, Object> received
+    @Builder.Method @Struct.RawData
+    void settings(Map<String, Object> value) { received = value }
+}
+@DSL class StrategyAssignmentParent {
+    @Struct.Ignore Map<String, Object> received
+    @Builder.Method @Struct.RawData @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+    void settings(Map<String, Object> value) { received = value }
+}
+''')
+        writeSource('schema/src/main/groovy/example/AssignmentChildren.groovy', '''
+package example
+import com.blackbuild.klum.ast.DSL
+@DSL class PlainAssignmentChild extends PlainAssignmentParent {}
+@DSL class StrategyAssignmentChild extends StrategyAssignmentParent {}
+''')
+    }
+
     @Issue('1129')
     def 'emits one bounded integer and String alternative from the shared resolved family with Groovy #generation'() {
         given:

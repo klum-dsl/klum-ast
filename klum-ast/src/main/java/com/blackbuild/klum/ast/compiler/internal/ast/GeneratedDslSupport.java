@@ -584,7 +584,7 @@ public final class GeneratedDslSupport {
         return Boolean.TRUE.equals(method.getNodeMetaData(RELATIONSHIP_CREATOR_METADATA_KEY));
     }
 
-    private static boolean hasGeneratedTag(AnnotatedNode candidate, String tag) {
+    static boolean hasGeneratedTag(AnnotatedNode candidate, String tag) {
         AnnotationNode generated = getAnnotation(candidate, KLUM_GENERATED);
         if (generated == null) return false;
         Expression tags = generated.getMember("tags");

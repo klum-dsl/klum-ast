@@ -2,6 +2,12 @@
 
 ## Features
 
+- Add an explicit assignment-strategy overload for opted-in typed Map Builder setters. The caller can skip null or empty
+  Maps or pass the input to the existing setter. Set a default on the authored operation directly or through a domain
+  annotation. The compiler rejects opt-ins that would conflict with existing overloads.
+  See [explicit assignment strategies](docs/user/Builder-First-Migration.md#explicit-assignment-strategies)
+  and [#1195](https://github.com/klum-dsl/klum-ast/issues/1195).
+
 - Add an optional Java 17 artifact for a [bounded YAML 1.2 Core codec](docs/user/Yaml-Parsing.md). Parse strict UTF-8
   into an ordered Java tree and emit one document with exact numbers, protected String keys and values, and independent
   input and output limits. The application can compose the tree with a Schema Factory or active Builder, or emit a

@@ -63,4 +63,51 @@ class JacksonImporterDocumentaryTest extends AbstractDSLSpec {
         release.name == "season-4"
         release.lifecycle == "imported:season-4"
     }
+
+    @Issue('1195')
+    @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Jackson-Integration.md#managed-import')
+    def 'managed Jackson Map binding matches the unconfigured setter with assignment enabled'() {
+        given:
+        def plain = createClass('''
+            @DSL class PlainMetadata {
+                Map<String, String> labels = [seed: 'value']
+                int calls
+
+                @Builder.Method
+                void labels(Map<String, String> value) {
+                    setCalls(calls + 1)
+                    setLabels(value)
+                }
+            }
+        ''')
+        def optedIn = createClass('''
+            @DSL class StrategyMetadata {
+                Map<String, String> labels = [seed: 'value']
+                int calls
+
+                @Builder.Method @Builder.Assignment(AssignmentStrategy.SKIP_NULL_OR_EMPTY)
+                void labels(Map<String, String> value) {
+                    setCalls(calls + 1)
+                    setLabels(value)
+                }
+            }
+        ''')
+        def mapper = new ObjectMapper().findAndRegisterModules()
+        def importer = KlumJacksonImporter.using(mapper)
+
+        when:
+        def before = importer.readRoot(plain, KlumJacksonInput.map([labels: labels]))
+        def after = importer.readRoot(optedIn, KlumJacksonInput.map([labels: labels]))
+
+        then:
+        before.labels == labels
+        after.labels == before.labels
+        before.calls == 0
+        after.calls == 0
+        mapper.valueToTree(after) == mapper.valueToTree(before)
+
+        where:
+        labels << [[:], [team: 'platform']]
+    }
+
 }
