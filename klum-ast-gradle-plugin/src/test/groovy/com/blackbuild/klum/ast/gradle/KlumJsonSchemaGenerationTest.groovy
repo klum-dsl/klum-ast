@@ -60,6 +60,41 @@ class KlumJsonSchemaGenerationTest extends Specification {
     File trap
     boolean packagedPlugin
 
+    @Issue('1195')
+    def 'binary Groovy #generation projects the same scalar JSON Schema with or without a String strategy'() {
+        given:
+        fixture(generation, false, false, false, false, false, false, false, false, false, false, null, false, false) {
+            writeSource('schema/src/main/groovy/example/AssignmentServices.groovy', '''
+                package example
+                import com.blackbuild.klum.ast.Builder
+                import com.blackbuild.klum.ast.DSL
+                import com.blackbuild.klum.ast.Struct
+
+                @DSL class OrdinaryService { @Struct.Name('display-text') String description }
+                @DSL class OptedInService { @Struct.Name('display-text') @Builder.Assignment String description }
+            ''')
+        }
+        new File(consumer, 'build.gradle').append('''
+klumSchema.jsonSchema.rootTypes.set(['example.OrdinaryService', 'example.OptedInService'])
+''')
+
+        when:
+        run('generateKlumJsonSchema')
+        def ordinary = document('example.OrdinaryService')
+        def optedIn = document('example.OptedInService')
+        def ordinaryDefinition = ordinary.'$defs'.'example.OrdinaryService_DSL$Builder'
+        def optedInDefinition = optedIn.'$defs'.'example.OptedInService_DSL$Builder'
+
+        then:
+        ordinaryDefinition.properties == ['display-text': [type: 'string']]
+        optedInDefinition == ordinaryDefinition
+        optedIn.'x-klum-unsupported' == ordinary.'x-klum-unsupported'
+        !new File(producer, 'schema/src').exists()
+
+        where:
+        generation << ['3', '4', '5']
+    }
+
     @Issue('1107')
     def 'omits an inherited renamed fixed default only from the fixed binary Schema'() {
         given:

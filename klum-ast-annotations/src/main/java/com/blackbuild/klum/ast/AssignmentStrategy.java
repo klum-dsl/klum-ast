@@ -27,6 +27,8 @@ package com.blackbuild.klum.ast;
 public enum AssignmentStrategy {
     /** Invoke the ordinary setter even when the argument is null or empty. */
     SET,
-    /** Skip the ordinary setter when the argument is null or an empty Map. */
-    SKIP_NULL_OR_EMPTY
+    /** Skip the ordinary setter when the argument is null, an empty Map, or a zero-length String. */
+    SKIP_NULL_OR_EMPTY,
+    /** Skip the ordinary setter only when the argument is null. */
+    SKIP_NULL
 }

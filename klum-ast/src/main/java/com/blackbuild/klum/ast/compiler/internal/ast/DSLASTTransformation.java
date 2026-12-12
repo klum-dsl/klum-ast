@@ -212,6 +212,8 @@ public class DSLASTTransformation extends AbstractASTTransformation {
         createOwnerClosureMethods();
         retargetBuilderAnnotationClosures();
 
+        // Builder-only fields are removed from the Model before the final method table is ready.
+        List<FieldNode> assignmentFields = BuilderAssignment.optedInFields(annotatedClass);
         finalizeModelFields();
         createMaterializationMethods();
         createCanonicalMethods();
@@ -222,7 +224,7 @@ public class DSLASTTransformation extends AbstractASTTransformation {
         diagnoseCopyFromOverrides();
         diagnoseStructuredApplicationOverrides();
         OmittedProjectionCatalog.complete(builderClass);
-        BuilderAssignment.generate(annotatedClass, builderClass, sourceUnit);
+        BuilderAssignment.generate(annotatedClass, builderClass, assignmentFields, sourceUnit);
         GeneratedDslSupport.complete(annotatedClass);
         StructuredInputAdmissionPlan.classify(this);
         // Realize only schema operations after all framework hooks and interfaces exist.
@@ -1078,7 +1080,7 @@ public class DSLASTTransformation extends AbstractASTTransformation {
         int visibility = DslAstHelper.isProtected(fieldNode) ? ACC_PROTECTED : ACC_PUBLIC;
         String fieldName = fieldNode.getName();
 
-        createProxyMethod(fieldName, SET_SINGLE_FIELD)
+        MethodNode setter = createProxyMethod(fieldName, SET_SINGLE_FIELD)
                 .optional()
                 .returning(fieldNode.getType(), "The set value")
                 .mod(visibility)
@@ -1087,6 +1089,7 @@ public class DSLASTTransformation extends AbstractASTTransformation {
                 .constantParam(fieldName)
                 .decoratedParam(fieldNode, "value", "the value to set")
                 .addTo(builderClass);
+        BuilderAssignment.recordStringSetter(fieldNode, setter);
 
         if (isDSLObject(fieldNode.getType())) {
             createProxyMethod(fieldName, SET_SINGLE_FIELD)

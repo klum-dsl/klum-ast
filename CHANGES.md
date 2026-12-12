@@ -2,9 +2,10 @@
 
 ## Features
 
-- Add an explicit assignment-strategy overload for opted-in typed Map Builder setters. The caller can skip null or empty
-  Maps or pass the input to the existing setter. Set a default on the authored operation directly or through a domain
-  annotation. The compiler rejects opt-ins that would conflict with existing overloads.
+- Add explicit assignment strategies for opted-in authored typed Map setters and generated String setters. Callers
+  can forward every input, skip only null, or skip null and empty input. String overloads return the supplied String
+  when they skip assignment. Authored Map setters also support direct or domain annotation defaults. The compiler
+  rejects opt-ins that would conflict with existing overloads.
   See [explicit assignment strategies](docs/user/Builder-First-Migration.md#explicit-assignment-strategies)
   and [#1195](https://github.com/klum-dsl/klum-ast/issues/1195).
 

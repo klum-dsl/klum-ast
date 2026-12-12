@@ -131,6 +131,56 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         model.calls == 3
     }
 
+    def 'the #placement SKIP_NULL default forwards empty Maps without inspecting emptiness'() {
+        given:
+        if (placement == 'domain') {
+            createNonDslClass('''
+                import java.lang.annotation.ElementType
+                import java.lang.annotation.Retention
+                import java.lang.annotation.RetentionPolicy
+                import java.lang.annotation.Target
+
+                @Builder.Assignment(AssignmentStrategy.SKIP_NULL)
+                @Retention(RetentionPolicy.RUNTIME)
+                @Target(ElementType.METHOD)
+                @interface OptionalMetadata { }
+            ''')
+        }
+        def type = createClass(SCHEMA.replace('@Builder.Assignment', declaration))
+        def empty = new LinkedHashMap<String, String>() {
+            @Override
+            boolean isEmpty() { throw new AssertionError('Do not inspect emptiness') }
+        }
+
+        when:
+        def model = type.Create.With {
+            annotations(null)
+            annotations(AssignmentStrategy.SKIP_NULL, null)
+            assert calls == 0
+            annotations(empty)
+            assert stored.is(empty)
+            annotations(AssignmentStrategy.SKIP_NULL, empty)
+            assert stored.is(empty)
+            annotations(AssignmentStrategy.SET, [:])
+        }
+
+        then:
+        model.calls == 3
+        model.stored.isEmpty()
+
+        when:
+        type.Create.With { annotations(AssignmentStrategy.SET, null) }
+
+        then:
+        def error = thrown(KlumModelException)
+        error.message.contains('annotations requires a Map')
+
+        where:
+        placement | declaration
+        'direct'  | '@Builder.Assignment(AssignmentStrategy.SKIP_NULL)'
+        'domain'  | '@OptionalMetadata'
+    }
+
     def 'explicit SET reaches the ordinary setter error despite its null-skipping default'() {
         given:
         def type = createClass(SCHEMA.replace(
