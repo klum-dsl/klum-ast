@@ -206,6 +206,7 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
             import com.blackbuild.klum.ast.runtime.KlumModelException
 
             @DSL
+            @Builder.Assignment(AssignmentStrategy.SKIP_NULL)
             class ChildMetadata extends Metadata {
                 int childCalls
 
@@ -251,6 +252,13 @@ class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
         explicit.childCalls == 1
         explicit.calls == 0
         explicit.stored == supplied
+
+        when:
+        child.Create.With { annotations(null) }
+
+        then:
+        def ordinaryError = thrown(KlumModelException)
+        ordinaryError.message.contains('child annotations requires a Map')
 
         when:
         child.Create.With {
