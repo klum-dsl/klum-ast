@@ -23,9 +23,12 @@
  */
 package fixture.consumer;
 
+import com.blackbuild.klum.ast.runtime.KlumConstruction;
 import com.blackbuild.klum.ast.runtime.KlumModelException;
+import com.blackbuild.klum.ast.runtime.KlumObjectSupport;
 import com.blackbuild.klum.ast.runtime.StructuredInputFailure;
 import com.blackbuild.klum.ast.runtime.StructuredInputFailure.Category;
+import com.blackbuild.klum.ast.runtime.validation.KlumValidationException;
 import fixture.recipe.Application;
 import fixture.recipe.Application_DSL;
 import fixture.recipe.Environment;
@@ -100,8 +103,24 @@ public class Main {
         checkFailure(javaRejectedRegion(), "java.yml");
         checkFailure(StaticStructClient.rejectedRegion(), "static.yml");
         checkFailure(DynamicStructClient.rejectedRegion(), "dynamic.yml");
+        checkDeferredVerification(KlumConstruction.withoutAutomaticVerification(
+                () -> Environment.Create.FromStruct(Map.of())));
+        checkDeferredVerification(StaticStructClient.withDeferredVerification());
+        checkDeferredVerification(DynamicStructClient.withDeferredVerification());
         LifecycleClient.qualify();
         System.out.println("recipe-struct-and-lifecycle-consumers=true");
+    }
+
+    private static void checkDeferredVerification(Environment target) {
+        try {
+            KlumObjectSupport.of(target).getValidation().verify();
+        } catch (KlumValidationException failure) {
+            if (failure.getMessage().contains("Field 'region' must be set")) {
+                return;
+            }
+            throw failure;
+        }
+        throw new AssertionError("Expected explicit verification to fail from the stored result");
     }
 
     private static StructuredInputFailure javaRejectedRegion() {

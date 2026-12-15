@@ -23,6 +23,7 @@
  */
 package fixture.consumer
 
+import com.blackbuild.klum.ast.runtime.KlumConstruction
 import com.blackbuild.klum.ast.runtime.KlumModelException
 import com.blackbuild.klum.ast.runtime.StructuredInputFailure
 import fixture.recipe.Application
@@ -43,6 +44,13 @@ import groovy.transform.CompileStatic
         [Environment.Create.FromStruct([region: 'struct']) { assert region == 'struct'; region 'overlay' },
          Environment.Create.FromStruct([region: 'struct'], 'static.yml') { assert region == 'struct'; region 'overlay' }]
     }
+
+    static Environment withDeferredVerification() {
+        KlumConstruction.withoutAutomaticVerification {
+            Environment.Create.FromStruct([:])
+        }
+    }
+
     static StructuredInputFailure rejectedRegion() {
         try {
             Environment.Create.FromStruct([region: 42], 'static.yml')
@@ -65,6 +73,12 @@ class DynamicStructClient {
     static List<Environment> unkeyed() {
         [Environment.Create.FromStruct([region: 'struct']) { assert region == 'struct'; region 'overlay' },
          Environment.Create.FromStruct([region: 'struct'], 'dynamic.yml') { assert region == 'struct'; region 'overlay' }]
+    }
+
+    static Environment withDeferredVerification() {
+        KlumConstruction.withoutAutomaticVerification {
+            Environment.Create.FromStruct([:])
+        }
     }
 
     static StructuredInputFailure rejectedRegion() {

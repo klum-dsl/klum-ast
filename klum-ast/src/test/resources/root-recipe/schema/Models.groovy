@@ -31,7 +31,7 @@ import com.blackbuild.klum.ast.PostApply
 import com.blackbuild.klum.ast.Required
 import com.blackbuild.klum.ast.Validate
 
-@DSL class Environment { String region }
+@DSL class Environment { @Required String region }
 @DSL class Application {
     @Key String name
     @Required @Field(FieldType.LINK) Environment environment

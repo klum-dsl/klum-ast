@@ -50,7 +50,7 @@ import java.util.jar.JarOutputStream
 class RootRecipeConsumerTest extends Specification {
     @Rule TemporaryFolder temporaryFolder = new TemporaryFolder()
 
-    @Issue(['1151', '1152'])
+    @Issue(['1151', '1152', '1215'])
     @Tag('documentary')
     @See(['https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#consumer-owned-environment-setup',
           'https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#inspect-a-structured-input-failure'])

@@ -2,6 +2,11 @@
 
 ## Features
 
+- Defer automatic verification for synchronous construction within a calling thread with
+  `KlumConstruction.withoutAutomaticVerification`. Validation still records findings, which callers can verify
+  explicitly on the completed tree or a selected subtree. See [skipping verification](docs/user/Validation.md#skipping-verification)
+  ([#1215](https://github.com/klum-dsl/klum-ast/issues/1215)).
+
 - Add explicit assignment strategies for opted-in authored typed Map setters and generated String setters. Callers
   can forward every input, skip only null, or skip null and empty input. String overloads return the supplied String
   when they skip assignment. Authored Map setters and generated String setters support direct or domain annotation

@@ -22,21 +22,44 @@
  * SOFTWARE.
  */
 package com.blackbuild.klum.ast.runtime.internal;
-import com.blackbuild.klum.ast.runtime.KlumObjectSupport;
 
-import com.blackbuild.klum.ast.runtime.internal.process.AbstractPhaseAction;
 import com.blackbuild.klum.ast.runtime.DefaultKlumPhase;
+import com.blackbuild.klum.ast.runtime.KlumObjectSupport;
+import com.blackbuild.klum.ast.runtime.internal.process.AbstractPhaseAction;
 import com.blackbuild.klum.ast.runtime.internal.process.PhaseDriver;
 
+import java.util.function.Supplier;
+
 /**
- * Phase Action that validates the model.
+ * Phase action that verifies stored validation findings.
  */
 public class VerifyPhase extends AbstractPhaseAction {
 
     public static final String SKIP_VERIFY_PROPERTY = "klum.validation.skipVerify";
 
+    private static final ThreadLocal<Boolean> AUTOMATIC_VERIFICATION_DEFERRED = new ThreadLocal<>();
+
     public VerifyPhase() {
         super(DefaultKlumPhase.VERIFY);
+    }
+
+    public static <T> T withoutAutomaticVerification(Supplier<T> action) {
+        Boolean previous = AUTOMATIC_VERIFICATION_DEFERRED.get();
+        AUTOMATIC_VERIFICATION_DEFERRED.set(Boolean.TRUE);
+        try {
+            return action.get();
+        } finally {
+            if (previous == null) {
+                AUTOMATIC_VERIFICATION_DEFERRED.remove();
+            } else {
+                AUTOMATIC_VERIFICATION_DEFERRED.set(previous);
+            }
+        }
+    }
+
+    @Override
+    public boolean shouldSkip() {
+        return super.shouldSkip() || Boolean.TRUE.equals(AUTOMATIC_VERIFICATION_DEFERRED.get());
     }
 
     @Override

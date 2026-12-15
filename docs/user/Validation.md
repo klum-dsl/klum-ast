@@ -884,13 +884,49 @@ The actual check against the fail level is done in the Verify phase. This allows
 
 ## Skipping Verification
 
-By setting the system property `klum.validation.skipVerify` to `true`, the verify phase is skipped. Validation is still
-executed. Read the stored results through `KlumObjectSupport.of(object).getValidation().getSubtreeResults()`, or call `verify()`
-later to apply the configured failure level without rerunning validators.
+Use `KlumConstruction.withoutAutomaticVerification` when you need to construct a tree containing branches that may
+be incomplete. For example, a command configuration can populate both the selected command and a dormant command.
+Verify the selected subtree before using it. Decide separately whether to verify the root or any shared configuration.
 
-(See: `ValidationDocumentaryTest#'verifies stored results without rerunning validators'`.)
+```java
+import com.blackbuild.klum.ast.runtime.KlumConstruction;
+import com.blackbuild.klum.ast.runtime.KlumObjectSupport;
+
+var commands = KlumConstruction.withoutAutomaticVerification(
+    () -> CommandTree.Create.FromStruct(configuration)
+);
+KlumObjectSupport.of(commands.getSelected()).getValidation().verify();
+```
 
 ```groovy
+import com.blackbuild.klum.ast.runtime.KlumConstruction
+import com.blackbuild.klum.ast.runtime.KlumObjectSupport
+
+def commands = KlumConstruction.withoutAutomaticVerification {
+    CommandTree.Create.FromStruct(configuration)
+}
+KlumObjectSupport.of(commands.selected).validation.verify()
+def dormantIssues = KlumObjectSupport.of(commands.dormant).validation.result.issues
+```
+
+The scope covers any number of sequential synchronous root constructions on the calling thread. Nested calls restore
+the enclosing scope when they exit. Work on another thread follows its own verification policy. The scope skips the
+built-in automatic VERIFY action only. Other actions registered at VERIFY still run, and input admission and the rest
+of the construction lifecycle still apply.
+
+Validation still records findings. Read the stored results through
+`KlumObjectSupport.of(object).getValidation().getSubtreeResults()`. Explicit `verify()` applies the configured failure
+level to stored findings without rerunning validators, even inside the scope. In the example, explicitly verifying
+the dormant subtree can fail from its stored findings.
+
+The system property `klum.validation.skipVerify=true` also skips the built-in VERIFY action throughout the JVM,
+including outside the scope.
+
+(See `ValidationDocumentaryTest#'defers automatic verification and checks selected and dormant branches from stored results'`
+and `ValidationDocumentaryTest#'verifies stored results without rerunning validators'`.)
+
+```groovy
+import com.blackbuild.klum.ast.runtime.KlumObjectSupport
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
 
 System.setProperty('klum.validation.skipVerify', 'true')
