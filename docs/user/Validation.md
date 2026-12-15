@@ -909,6 +909,9 @@ KlumObjectSupport.of(commands.selected).validation.verify()
 def dormantIssues = KlumObjectSupport.of(commands.dormant).validation.result.issues
 ```
 
+Wrap the factory invocation in `withoutAutomaticVerification` so the scope is still active when automatic VERIFY
+runs. A scope opened inside a Builder configuration closure ends before the factory reaches VERIFY.
+
 The scope covers any number of sequential synchronous root constructions on the calling thread. Nested calls restore
 the enclosing scope when they exit. Work on another thread follows its own verification policy. The scope skips the
 built-in automatic VERIFY action only. Other actions registered at VERIFY still run, and input admission and the rest
