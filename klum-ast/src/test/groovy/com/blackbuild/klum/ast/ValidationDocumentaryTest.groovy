@@ -23,6 +23,7 @@
  */
 package com.blackbuild.klum.ast
 
+import com.blackbuild.klum.ast.runtime.KlumConstruction
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
 import spock.lang.AutoCleanup
@@ -294,5 +295,78 @@ class ValidationDocumentaryTest extends AbstractDSLSpec {
         clazz.validationRuns == 1
         validation.result.is(storedResult)
         storedResult.issues.toList() == storedIssues
+    }
+
+    @Issue("1215")
+    @See("https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Validation.md#skipping-verification")
+    def "defers automatic verification and checks selected and dormant branches from stored results"() {
+        given:
+        createClass '''
+            package pk
+
+            @DSL
+            class CommandTree {
+                Command selected
+                Command dormant
+            }
+
+            @DSL
+            class Command {
+                static int validationRuns
+
+                @Required
+                String endpoint
+
+                @Validate
+                void countValidation() {
+                    validationRuns++
+                }
+            }
+        '''
+        def commands = [selected: [endpoint: 'https://api.example.test'], dormant: [:]]
+        def artifactLoader = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
+        def treeType = artifactLoader.loadClass('pk.CommandTree')
+        def commandType = artifactLoader.loadClass('pk.Command')
+
+        when:
+        def model = KlumConstruction.withoutAutomaticVerification {
+            def tree = treeType.Create.FromStruct(commands)
+            assert commandType.validationRuns == 2
+            KlumObjectSupport.of(tree.selected).validation.verify()
+            def deferredValidation = KlumObjectSupport.of(tree.dormant).validation
+            try {
+                deferredValidation.verify()
+                assert false: 'explicit verification inside the scope should reject the dormant branch'
+            } catch (KlumValidationException deferredFailure) {
+                assert deferredFailure.validationResults == [deferredValidation.result]
+            }
+            assert commandType.validationRuns == 2
+            tree
+        }
+
+        then:
+        model.selected.endpoint == 'https://api.example.test'
+        model.dormant.endpoint == null
+        commandType.validationRuns == 2
+
+        when:
+        KlumObjectSupport.of(model.selected).validation.verify()
+
+        then:
+        noExceptionThrown()
+        commandType.validationRuns == 2
+
+        when:
+        def dormant = KlumObjectSupport.of(model.dormant).validation
+        dormant.verify()
+
+        then:
+        def failure = thrown(KlumValidationException)
+        failure.validationResults == [dormant.result]
+        failure.message.contains("Field 'endpoint' must be set")
+        commandType.validationRuns == 2
+
+        cleanup:
+        artifactLoader?.close()
     }
 }
