@@ -457,10 +457,10 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
         assertTrue(localRenderDependencies.containsAll(expectedDependencies),
                 'local documentation rendering must include every allowed module Javadoc task')
         Map<String, String> localSettings = localRenderSettings.get()
-        assertTrue(localSettings['version'] == '4.2.0-tracer', 'local documentation version must default to 4.2.0-tracer')
+        assertTrue(localSettings['version'] == '4.3.0-tracer', 'local documentation version must default to 4.3.0-tracer')
         assertTrue(localSettings['status'] == 'tracer', 'local documentation status must default to tracer')
-        assertTrue(localSettings['brandingManifest'] == 'docs/branding/season-4.2-klumast.json',
-                'local documentation must default to the Season 4.2 branding manifest')
+        assertTrue(localSettings['brandingManifest'] == 'docs/branding/season-4.3-klumast.json',
+                'local documentation must default to the Season 4.3 branding manifest')
         assertTrue(localSettings['objectDirectory'] == repositoryDirectory.get().asFile.canonicalPath,
                 'local documentation must default to the repository object directory')
         assertTrue(localSettings['outputDirectory'] == localSettings['expectedOutputDirectory'],

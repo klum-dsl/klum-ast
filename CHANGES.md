@@ -117,6 +117,7 @@
 
 ## Documentation
 
+- Activate the Season 4.3 KlumAST artwork on the repository README and documentation landing page.
 - Document existing Jackson in-memory effective-value projection, with executable examples of a named reconstruction
   subset and its limits. Caller mapper policy, explicit validation and asymmetric export remain unchanged; no general
   Model/Struct inverse or new API is introduced. See [Jackson integration](docs/user/Jackson-Integration.md#in-memory-effective-value-projection)

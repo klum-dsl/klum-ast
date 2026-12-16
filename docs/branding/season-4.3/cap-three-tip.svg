@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 945">
+<g id="jester-cap-three-tips">
+  <path id="left-tip" fill="#a96c27" d="M467 249 C453 227 430 226 421 249 L425 252 C434 240 446 241 457 264 Z"/>
+  <path fill="#e1b45c" d="M422 246 Q438 215 462 241 L466 249 Q442 230 422 249 Z"/>
+  <path id="right-tip" fill="#744265" d="M481 250 C490 231 506 218 520 230 L525 237 L521 241 C508 231 499 244 490 263 Z"/>
+  <path fill="#a76b90" d="M488 246 C495 228 512 218 523 234 Q509 225 498 242 L490 255 Z"/>
+  <path id="center-tip" fill="#532850" d="M456 259 C459 245 457 218 469 207 C478 198 491 201 492 215 L487 217 C484 211 479 214 478 221 C477 233 482 247 489 261 Z"/>
+  <path fill="#8d5177" d="M460 244 C458 213 470 199 484 204 Q469 207 468 229 L468 254 Z"/>
+  
+  <path id="fitted-band" fill="#38203d" d="M458 259 Q473 250 489 258 L491 269 Q474 261 457 271 Z"/>
+  <path id="brass-band" fill="#cb9c45" d="M458 260 Q473 251 489 259 L490 265 Q474 257 457 267 Z"/>
+
+  <g id="bell-left" transform="translate(423 250) rotate(20)">
+    <path fill="#754817" d="M-2 0 Q0 -2 2 0 L3 3 Q6 4 6 9 Q6 14 0 15 Q-6 14 -6 9 Q-6 4 -3 3 Z"/>
+    <path fill="#d2a34b" d="M-4 9 Q0 5 4 7 Q5 11 2 12.5 Q-2 14 -4 10 Z"/>
+  </g>
+  <g id="bell-center" transform="translate(490 214) rotate(-16)">
+    <path fill="#754817" d="M-2 0 Q0 -2 2 0 L3 3 Q6 4 6 9 Q6 14 0 15 Q-6 14 -6 9 Q-6 4 -3 3 Z"/>
+    <path fill="#d2a34b" d="M-4 9 Q0 5 4 7 Q5 11 2 12.5 Q-2 14 -4 10 Z"/>
+  </g>
+  <g id="bell-right" transform="translate(523 238) rotate(-18)">
+    <path fill="#754817" d="M-2 0 Q0 -2 2 0 L3 3 Q6 4 6 9 Q6 14 0 15 Q-6 14 -6 9 Q-6 4 -3 3 Z"/>
+    <path fill="#d2a34b" d="M-4 9 Q0 5 4 7 Q5 11 2 12.5 Q-2 14 -4 10 Z"/>
+  </g>
+</g>
+</svg>
