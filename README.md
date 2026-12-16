@@ -5,7 +5,7 @@ Welcome to KlumAST
 Make Your Models Groovy!
 
 
-![KlumAST Season 4.2. Make Your Models Groovy / YAML. An ivory mosaic Struct/YAML figure on the left and a flowing Groovy figure on the right share a luminous portal and diagonal catwalk.](docs/user/img/season-4.2/klumast-4.2-documentation.svg "season-lockup")
+![KlumAST Season 4.3. Make Your Models Groovy. The Groovy Model wears a three-tip aubergine and antique gold cap on a catwalk beside a luminous portal.](docs/user/img/season-4.3/klumast-4.3-documentation.svg "season-lockup")
 
 # Breaking changes and version overview
 

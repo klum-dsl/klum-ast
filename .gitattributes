@@ -1,1 +1,6 @@
 * text=auto
+
+# Preserve trailing spaces from the byte-verified Season 4.3 exports.
+docs/branding/season-4.3/cap-three-tip.svg whitespace=-blank-at-eol
+docs/user/img/season-4.3/klumast-4.3-documentation.svg whitespace=-blank-at-eol
+docs/user/img/season-4.3/klumast-4.3-documentation-compact.svg whitespace=-blank-at-eol

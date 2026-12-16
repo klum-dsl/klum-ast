@@ -176,9 +176,10 @@ jobs:
         run: |
           set -euo pipefail
           branding_manifest=docs/branding/season-4-klumast.json
-          # Preserve older release lines; 4.2 uses its own controlled branding.
           if [[ "$RELEASE_VERSION" == 4.2.* ]]; then
             branding_manifest=docs/branding/season-4.2-klumast.json
+          elif [[ "$RELEASE_VERSION" == 4.3.* ]]; then
+            branding_manifest=docs/branding/season-4.3-klumast.json
           fi
           arguments=(
             "-PdocumentationReleaseStage=$RELEASE_STAGE"
@@ -198,6 +199,8 @@ jobs:
             branding_approval=docs/branding/final-approval.json
             if [[ "$RELEASE_VERSION" == 4.2.* ]]; then
               branding_approval=docs/branding/season-4.2-final-approval.json
+            elif [[ "$RELEASE_VERSION" == 4.3.* ]]; then
+              branding_approval=docs/branding/season-4.3-final-approval.json
             fi
             arguments+=("-PdocumentationFinalBrandingApproval=$branding_approval")
           fi
