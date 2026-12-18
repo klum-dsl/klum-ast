@@ -104,7 +104,8 @@ Builder from another session is not a valid live copy source. A completed Model 
 named helper with an ordinary, unannotated Model parameter, or the existing `bedroom(copyFrom: donor) { ... }` form.
 The source category determines the contribution:
 
-- An ordinary completed Model contributes values only.
+- An ordinary completed Model contributes its values and can supply [enum field metadata](Copy-Strategies.md#enum-field-metadata)
+  on eligible replacements.
 - A marked Template contributes values plus Template recipe replay.
 - An eligible live same-session Builder contributes current values plus the pending-action snapshot allowed by the
   existing copy-source protocol.
