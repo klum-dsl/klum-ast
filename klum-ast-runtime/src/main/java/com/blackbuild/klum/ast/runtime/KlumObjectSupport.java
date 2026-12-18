@@ -50,7 +50,7 @@ import java.util.function.Predicate;
  * Java-first support for a completed DSL Object or one of its completed subtrees.
  *
  * <p>This facade exposes the completed object's construction path, structural model path, composition structure,
- * and stored validation without exposing its internal companion or generic extension metadata. A construction path
+ * enum field metadata, and stored validation. A construction path
  * identifies the Builder/factory invocation that created the object. It is distinct from a structural model path,
  * contextual traversal paths, managed import sources, and validation locations; it does not represent provenance or
  * lineage.</p>
@@ -110,6 +110,28 @@ public final class KlumObjectSupport<T> {
     /** Returns stored validation support rooted at this completed DSL Object. */
     public Validation<T> getValidation() {
         return new Validation<>(object);
+    }
+
+    /** Returns the enum field metadata declared by this completed object's Schema. */
+    public Metadata getMetadata() {
+        return new Metadata(object);
+    }
+
+    /** Read-only view of a completed Model's enum field metadata. */
+    public static final class Metadata {
+        private final Object object;
+
+        private Metadata(Object object) {
+            this.object = object;
+        }
+
+        /**
+         * Returns the last explicit metadata value or the field's declaration default.
+         * Returns empty when the exact Schema has no matching field and enum type.
+         */
+        public <E extends Enum<E>> Optional<E> of(String field, Class<E> type) {
+            return InternalKlumObjectSupport.getFieldMetadata(object, field, type);
+        }
     }
 
     /**

@@ -40,6 +40,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -61,6 +62,7 @@ final class KlumModelProxy implements KlumObjectCompanion {
     private final SchemaRelationshipDeclaration owningRelationship;
     private String modelPath;
     private final Map<String, Serializable> metadata;
+    private final Map<FieldMetadataDeclaration.Key, Enum<?>> enumFieldMetadata;
     private final Set<Class<?>> executedValidators = new HashSet<>();
 
     KlumModelProxy(GroovyObject model, InternalKlumBuilder.ModelState state) {
@@ -69,6 +71,7 @@ final class KlumModelProxy implements KlumObjectCompanion {
         this.owningRelationship = state.getOwningRelationship();
         this.modelPath = state.getModelPath();
         this.metadata = new HashMap<>(state.getMetadata());
+        this.enumFieldMetadata = state.getEnumFieldMetadata();
         KlumValidationResult result = getMetaData(KlumValidationResult.METADATA_KEY, KlumValidationResult.class);
         if (result instanceof StoredKlumValidationResult stored)
             stored.captureCompletedContext(model.getClass(), owningRelationship);
@@ -113,6 +116,13 @@ final class KlumModelProxy implements KlumObjectCompanion {
 
     SchemaRelationshipDeclaration getOwningRelationship() {
         return owningRelationship;
+    }
+
+    <E extends Enum<E>> Optional<E> getFieldMetadata(String field, Class<E> type) {
+        return FieldMetadataDeclaration.find(model.getClass(), field, type).map(declaration -> {
+            Enum<?> override = enumFieldMetadata.get(declaration.key());
+            return override == null ? Enum.valueOf(type, declaration.defaultConstant()) : type.cast(override);
+        });
     }
 
     boolean hasMetaData(String key) {

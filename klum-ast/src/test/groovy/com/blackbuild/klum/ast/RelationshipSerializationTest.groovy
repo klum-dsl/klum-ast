@@ -217,7 +217,8 @@ class RelationshipSerializationTest extends AbstractDSLSpec {
         resultError.message.contains('metadata.GraphBase.removed')
     }
 
-    def 'serialized companion fields contain only declaration identity plus existing ordinary or recipe state'() {
+    @Issue(['856', '1111'])
+    def 'serialized companions retain relationship identity and their declared ordinary or recipe state'() {
         when:
         def declarationForm = ObjectStreamClass.lookup(SchemaRelationshipDeclaration)
         def modelForm = ObjectStreamClass.lookup(KlumModelProxy)
@@ -227,7 +228,7 @@ class RelationshipSerializationTest extends AbstractDSLSpec {
         declarationForm.fields*.name == ['declaringClass', 'name']
         declarationForm.serialVersionUID == 1L
         modelForm.fields*.name ==
-            ['breadcrumbPath', 'executedValidators', 'metadata', 'model', 'modelPath', 'owningRelationship']
+            ['breadcrumbPath', 'enumFieldMetadata', 'executedValidators', 'metadata', 'model', 'modelPath', 'owningRelationship']
         templateForm.fields*.name ==
             ['breadcrumbPath', 'modelPath', 'object', 'owningRelationship', 'recipeState']
 

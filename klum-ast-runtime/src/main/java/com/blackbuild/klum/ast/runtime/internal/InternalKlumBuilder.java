@@ -113,6 +113,7 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
     private int breadcrumbQuantifier = 1;
     private transient Map<Class<?>, Object> currentTemplates = Collections.emptyMap();
     private final Map<String, Serializable> metadata = new HashMap<>();
+    private Map<FieldMetadataDeclaration.Key, Enum<?>> enumFieldMetadata;
     private final Map<Integer, List<Closure<?>>> applyLaterClosures = new TreeMap<>();
     private final List<InternalKlumBuilder<?>> virtualChildren = new ArrayList<>();
 
@@ -385,7 +386,9 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
     }
 
     final ModelState exportModelState() {
-        return new ModelState(getBreadcrumbPath(), modelPath, metadata, owningRelationship);
+        Map<FieldMetadataDeclaration.Key, Enum<?>> fieldSnapshot = enumFieldMetadata == null
+                ? Map.of() : Map.copyOf(enumFieldMetadata);
+        return new ModelState(getBreadcrumbPath(), modelPath, metadata, owningRelationship, fieldSnapshot);
     }
 
     /**
@@ -409,13 +412,16 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
         private final String modelPath;
         private final Map<String, Serializable> metadata;
         private final SchemaRelationshipDeclaration owningRelationship;
+        private final Map<FieldMetadataDeclaration.Key, Enum<?>> enumFieldMetadata;
 
         private ModelState(String breadcrumbPath, String modelPath, Map<String, Serializable> metadata,
-                           SchemaRelationshipDeclaration owningRelationship) {
+                           SchemaRelationshipDeclaration owningRelationship,
+                           Map<FieldMetadataDeclaration.Key, Enum<?>> enumFieldMetadata) {
             this.breadcrumbPath = breadcrumbPath;
             this.modelPath = modelPath;
             this.metadata = new HashMap<>(metadata);
             this.owningRelationship = owningRelationship;
+            this.enumFieldMetadata = enumFieldMetadata;
         }
 
         String getBreadcrumbPath() {
@@ -434,6 +440,9 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
             return metadata;
         }
 
+        Map<FieldMetadataDeclaration.Key, Enum<?>> getEnumFieldMetadata() {
+            return enumFieldMetadata;
+        }
     }
 
     public <T> T getInstanceAttribute(String attributeName) {
@@ -669,6 +678,25 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
             throw new KlumModelException("A sealed Builder cannot be configured");
     }
 
+    protected void $klum$writeFieldMetadata(Class<?> schema, String field, Enum<?> value) {
+        assertMutable();
+        if (template)
+            throw new KlumModelException("Cannot write field metadata on a Template Builder: " + field);
+        PhaseDriver.requireCurrentConstructionSession(this);
+        if (value == null)
+            throw new KlumModelException("Field metadata requires a non-null enum value: " + field);
+        if (schema != modelType)
+            throw new KlumModelException("Field metadata requires the exact declaring Schema: " + schema.getName() + "." + field);
+        FieldMetadataDeclaration declaration = FieldMetadataDeclaration.find(schema, field, value.getDeclaringClass())
+                .orElseThrow(() -> new KlumModelException("No matching field metadata declaration: " + schema.getName() + "." + field));
+        if (value.name().equals(declaration.defaultConstant())) {
+            if (enumFieldMetadata != null) enumFieldMetadata.remove(declaration.key());
+            return;
+        }
+        if (enumFieldMetadata == null) enumFieldMetadata = new HashMap<>();
+        enumFieldMetadata.put(declaration.key(), value);
+    }
+
     /** Reserved linkage bridge so Schema Builder helpers can retain the name {@code assertMutable}. */
     protected void $klum$assertMutable() {
         assertMutable();
@@ -727,6 +755,8 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
     }
 
     private void applyNamedParameter(String key, Object value) {
+        if (FieldMetadataDeclaration.isOperationName(getClass(), key))
+            throw unknownNamedMapCall(key, null);
         if (value == null)
             relationshipField(key).filter(this::isDirectRelationship)
                     .ifPresent(field -> checkNullRelationshipSelection(key, field));
@@ -743,10 +773,14 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
             }
             if (!isNamedParameterDispatchFailure(missingMethod, key))
                 throw exception;
-            throw new KlumModelException(format(
-                    "Unknown named-map Builder call '%s' for Model %s. Each named-map entry calls a public Builder method with exactly one argument.",
-                    key, modelType.getName()), missingMethod);
+            throw unknownNamedMapCall(key, missingMethod);
         }
+    }
+
+    private KlumModelException unknownNamedMapCall(String key, RuntimeException cause) {
+        return new KlumModelException(format(
+                "Unknown named-map Builder call '%s' for Model %s. Each named-map entry calls a public Builder method with exactly one argument.",
+                key, modelType.getName()), cause);
     }
 
     private boolean isNamedParameterDispatchFailure(RuntimeException exception, String key) {

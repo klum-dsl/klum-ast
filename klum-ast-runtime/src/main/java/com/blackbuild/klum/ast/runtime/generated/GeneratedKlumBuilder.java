@@ -58,6 +58,12 @@ public abstract class GeneratedKlumBuilder<M> extends InternalKlumBuilder<M> {
         super.$klum$assertMutable();
     }
 
+    /** Generated linkage for an explicit, enum-typed field metadata operation. */
+    @Override
+    protected final void $klum$writeFieldMetadata(Class<?> schema, String field, Enum<?> value) {
+        super.$klum$writeFieldMetadata(schema, field, value);
+    }
+
     @Override
     protected final void $klum$withAssignmentPolicy(AssignmentStrategy strategy, Closure<?> closure) {
         super.$klum$withAssignmentPolicy(strategy, closure);

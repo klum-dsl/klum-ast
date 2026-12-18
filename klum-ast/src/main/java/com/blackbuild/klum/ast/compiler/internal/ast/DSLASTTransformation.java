@@ -205,6 +205,7 @@ public class DSLASTTransformation extends AbstractASTTransformation implements C
         StructuredInputAdmissionPlan.validateRawDataDeclarations(annotatedClass);
         FixedDefaultDeclarations.prepareOwnerPlacements(annotatedClass);
         createBuilderClass();
+        var metadataDeclarations = EnumFieldMetadata.prepare(this);
         moveSourceStateToBuilder();
         createFieldDSLMethods();
         diagnoseNonSetterConfiguratorOverrides();
@@ -236,6 +237,7 @@ public class DSLASTTransformation extends AbstractASTTransformation implements C
         List<Runnable> assignmentBodyMoves = new ArrayList<>();
         BuilderAssignment.generate(annotatedClass, builderClass, assignmentFields, sourceUnit, assignmentBodyMoves::add);
         completeAssignmentBodies(assignmentBodyMoves, sourceUnit, builderClass);
+        completeFieldMetadata(metadataDeclarations, sourceUnit, builderClass);
         GeneratedDslSupport.complete(annotatedClass);
         StructuredInputAdmissionPlan.classify(this);
         // Realize only schema operations after all framework hooks and interfaces exist.
@@ -251,6 +253,18 @@ public class DSLASTTransformation extends AbstractASTTransformation implements C
             if (unit != source) return;
             moves.forEach(Runnable::run);
             new VariableScopeVisitor(source, true).visitClass(builder);
+        }, CompilePhase.CANONICALIZATION.getPhaseNumber());
+    }
+
+    private void completeFieldMetadata(List<EnumFieldMetadata.Declaration> declarations, SourceUnit source, ClassNode builder) {
+        if (declarations.isEmpty()) return;
+        if (dslParent == null) {
+            EnumFieldMetadata.generate(builder, declarations);
+            return;
+        }
+        // A source parent may be transformed later in this phase. Its final Builder table is needed for collisions.
+        compilationUnit.addNewPhaseOperation(unit -> {
+            if (unit == source) EnumFieldMetadata.generate(builder, declarations);
         }, CompilePhase.CANONICALIZATION.getPhaseNumber());
     }
 
@@ -682,7 +696,7 @@ public class DSLASTTransformation extends AbstractASTTransformation implements C
         return builderFields.get(modelField);
     }
 
-    private boolean isRelationshipField(FieldNode field) {
+    boolean isRelationshipField(FieldNode field) {
         return isDSLObject(getEffectiveFieldValueType(field));
     }
 

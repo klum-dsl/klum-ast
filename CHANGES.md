@@ -2,6 +2,11 @@
 
 ## Features
 
+- Add [explicit enum field metadata](docs/user/Advanced-Techniques.md#enum-field-metadata) on ordinary scalar,
+  List, and Map fields of concrete standalone Schemas. Set it with a typed `fieldName$` Builder call and read
+  the last explicit assignment or declaration default from the completed Model.
+  Related: [#1111](https://github.com/klum-dsl/klum-ast/issues/1111).
+
 - Defer automatic verification for synchronous construction within a calling thread with
   `KlumConstruction.withoutAutomaticVerification`. Validation still records findings, which callers can verify
   explicitly on the completed tree or a selected subtree. See [skipping verification](docs/user/Validation.md#skipping-verification)
