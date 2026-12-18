@@ -55,6 +55,8 @@ one major use case, the project's target has broadened. Hence the renaming.
 
 Klum stands for Konfiguration Library for Unified Modelling — and for turning models into supermodels (_wink, wink_).
 
+Pronounce *Klum* as in German: /klʊm/, with the vowel in English *put*.
+
 ## Why another library? What are the differences?
 
 Most DSL approaches fall into two categories:

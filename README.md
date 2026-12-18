@@ -37,6 +37,9 @@ Users of 1.2.0 (or lower) should take a look at the historical [Migration](https
 
 KlumAST turns annotated model classes into concise, statically checked Groovy DSLs.
 
+Pronounce *Klum* as in German: /klʊm/, with the vowel in English *put*.
+For the name’s origin, see [“What does the name mean?” in the FAQ source](https://github.com/klum-dsl/klum-ast/blob/master/docs/user/FAQ.md#what-does-the-name-mean).
+
 ## Why models as code?
 
 A useful model-as-code approach should be easy to author, clear to change, and safe to verify:
