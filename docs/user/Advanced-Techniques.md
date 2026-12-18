@@ -420,7 +420,7 @@ part of the DSL.
 
 Use `@FieldMetadata` on a domain annotation to attach an enum fact to an ordinary scalar, List, or Map field in a
 concrete standalone Schema. Declare an exact enum-typed `value()` with an explicit default. A field annotation can
-choose a different default for that field. Use one metadata enum per field, distinct from its value type.
+choose a different default for that field. Use one metadata enum per field. The payload can use the same enum.
 
 (See: `EnumFieldMetadataTest#'records an explicit origin independently of field values'`.)
 
@@ -452,7 +452,8 @@ assert metadata.of('note', Origin).orElseThrow() == Origin.UNSPECIFIED
 assert metadata.of('labels', Origin).orElseThrow() == Origin.MANUAL
 ```
 
-Call the generated `fieldName$` operation directly on an active ordinary Builder. It accepts a non-null enum constant.
+Call the generated `fieldName$` operation directly on an active ordinary Builder on its owning Construction thread.
+It accepts a non-null enum constant.
 The last explicit write wins. To restore the field default in this example, call `labels$(Origin.IMPORTED)`.
 Template Builders reject metadata writes. Named Maps, Struct, and Jackson configure payload values through their
 existing routes. An existing one-argument Builder call at the chosen name is a Schema compilation error.

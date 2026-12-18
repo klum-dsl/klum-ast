@@ -105,10 +105,6 @@ final class EnumFieldMetadata {
             return null;
         }
         ClassNode enumType = enumExpression.getType().redirect();
-        if (field.getType().redirect().equals(enumType)) {
-            addCompileError("Field '" + field.getName() + "' must use a metadata enum distinct from its value type.", field);
-            return null;
-        }
         String defaultConstant = declaredDefault(annotation.getClassNode().redirect(), enumType);
         if (defaultConstant == null) {
             addCompileError("Metadata annotation " + annotation.getClassNode().getName() + " must declare "

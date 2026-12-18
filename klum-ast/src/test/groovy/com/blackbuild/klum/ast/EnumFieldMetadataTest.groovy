@@ -25,10 +25,15 @@ package com.blackbuild.klum.ast
 
 import com.blackbuild.klum.ast.runtime.KlumModelException
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
+import groovy.transform.NamedParams
 import org.codehaus.groovy.control.MultipleCompilationErrorsException
 import spock.lang.Issue
 import spock.lang.See
 import spock.lang.Tag
+
+import java.util.concurrent.Callable
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 
 @Issue('1111')
 class EnumFieldMetadataTest extends AbstractDSLSpec {
@@ -202,8 +207,43 @@ class EnumFieldMetadataTest extends AbstractDSLSpec {
         '@WithOrigin @Field(FieldType.BUILDER) String f'  | 'requires an ordinary scalar, List or Map field'
         '@WithOrigin Relationship f'                     | 'requires an ordinary scalar, List or Map field'
         '@WithOrigin Set<String> f'                      | 'requires an ordinary scalar, List or Map field'
-        '@WithOrigin Origin f'                           | 'must use a metadata enum distinct from its value type'
         '@WithOrigin @AnotherOrigin String f'            | 'Only one enum metadata annotation is supported'
+    }
+
+    def 'a shared enum type keeps payload and metadata calls independent'() {
+        given:
+        createClass '''
+            @DSL class ServicePlan {
+                @WithOrigin Origin origin
+            }
+            enum Origin { UNSPECIFIED, IMPORTED, MANUAL }
+            @FieldMetadata(Origin)
+            @interface WithOrigin {
+                Origin value() default Origin.UNSPECIFIED
+            }
+        '''
+        def binaries = new URLClassLoader([compilerConfiguration.targetDirectory.toURI().toURL()] as URL[], oldLoader)
+        def schema = binaries.loadClass('ServicePlan')
+        def originType = binaries.loadClass('Origin')
+
+        when:
+        def direct = schema.Create.With {
+            origin(originType.IMPORTED)
+            origin$(originType.MANUAL)
+        }
+        def named = schema.Create.With(origin: originType.IMPORTED)
+        def structured = schema.Create.FromStruct(origin: 'IMPORTED')
+
+        then:
+        direct.origin == originType.IMPORTED
+        KlumObjectSupport.of(direct).metadata.of('origin', originType).orElseThrow() == originType.MANUAL
+        [named, structured].every {
+            it.origin == originType.IMPORTED &&
+                    KlumObjectSupport.of(it).metadata.of('origin', originType).orElseThrow() == originType.UNSPECIFIED
+        }
+
+        cleanup:
+        binaries?.close()
     }
 
     def 'an inherited metadata signature leaves the child helper available to Named Maps'() {
@@ -223,10 +263,13 @@ class EnumFieldMetadataTest extends AbstractDSLSpec {
         '''
         def origin = Origin
         def derived = DerivedPlan.Create.With(['note$': 'child helper'])
+        def factoryType = DerivedPlan.getField('Create').type
+        def namedMap = factoryType.getMethod('With', Map).parameters[0].getAnnotation(NamedParams)
 
         expect:
         derived.note == 'child helper'
         KlumObjectSupport.of(derived).metadata.of('note', origin).empty
+        namedMap.value().find { it.value() == 'note$' }.type() == String
 
         when:
         DerivedPlan.Create.With {
@@ -236,5 +279,60 @@ class EnumFieldMetadataTest extends AbstractDSLSpec {
         then:
         def failure = thrown(KlumModelException)
         failure.message.contains('requires the exact declaring Schema: ServicePlan.note')
+
+        when:
+        DerivedPlan.Create.With(['note$': origin.IMPORTED])
+
+        then:
+        def namedFailure = thrown(KlumModelException)
+        namedFailure.message.contains('requires the exact declaring Schema: ServicePlan.note')
+    }
+
+    def 'metadata writes require the owning live Construction session'() {
+        given:
+        createClass '''
+            @DSL class ServicePlan {
+                @WithOrigin String note
+            }
+            enum Origin { UNSPECIFIED, IMPORTED }
+            @FieldMetadata(Origin)
+            @interface WithOrigin {
+                Origin value() default Origin.UNSPECIFIED
+            }
+        '''
+        def origin = Origin
+        def schema = ServicePlan
+        def captured
+        KlumModelException wrongThread
+
+        when:
+        def model = schema.Create.With {
+            def receiver = delegate
+            captured = receiver
+            def attempt = new FutureTask<KlumModelException>({ ->
+                KlumModelException rejection
+                schema.Create.With {
+                    try {
+                        receiver.note$(origin.IMPORTED)
+                    } catch (KlumModelException failure) {
+                        rejection = failure
+                    }
+                }
+                rejection
+            } as Callable<KlumModelException>)
+            new Thread(attempt).start()
+            wrongThread = attempt.get(10, TimeUnit.SECONDS)
+        }
+
+        then:
+        wrongThread?.message?.contains('no active Construction session on this thread')
+        KlumObjectSupport.of(model).metadata.of('note', origin).orElseThrow() == origin.UNSPECIFIED
+
+        when:
+        captured.note$(origin.IMPORTED)
+
+        then:
+        def expired = thrown(KlumModelException)
+        expired.message.contains('Construction session has completed')
     }
 }

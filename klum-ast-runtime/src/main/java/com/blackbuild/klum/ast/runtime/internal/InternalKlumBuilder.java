@@ -682,6 +682,7 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
         assertMutable();
         if (template)
             throw new KlumModelException("Cannot write field metadata on a Template Builder: " + field);
+        PhaseDriver.requireCurrentConstructionSession(this);
         if (value == null)
             throw new KlumModelException("Field metadata requires a non-null enum value: " + field);
         if (schema != modelType)
