@@ -783,6 +783,7 @@ methods on an object; matching owner fields are framework-managed backlinks for 
 not values configured by a Model Writer. [`LINK`](#link) relationships add non-owning side connections.
 [`OPTIONAL_LINK`](#optional_link) can contribute either an owned edge or a non-owning connection, depending on the target.
 See [Static Models](Static-Models.md#relationship-graph) for the same graph boundary in the static-model overview.
+To document these distinctions in your own Schema, use the [Schema diagram recipe](Tips-and-Tricks.md#draw-a-schema-diagram-from-source).
 
 ![Completed model relationships: solid arrows form the owned composition tree; dashed arrows are framework-managed Owner backlinks; a dotted LINK arrow reaches an existing object outside the tree; the lifecycle runs from Builder configuration to Owner establishment to materialization.](img/composition-owner-link-boundaries.svg)
 
