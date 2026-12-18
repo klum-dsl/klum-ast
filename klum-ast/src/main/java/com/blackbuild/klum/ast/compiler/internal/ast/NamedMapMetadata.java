@@ -23,6 +23,7 @@
  */
 package com.blackbuild.klum.ast.compiler.internal.ast;
 
+import com.blackbuild.klum.ast.runtime.generated.GeneratedFieldMetadata;
 import groovy.transform.NamedParam;
 import groovy.transform.NamedParams;
 import org.codehaus.groovy.ast.AnnotationNode;
@@ -53,6 +54,7 @@ final class NamedMapMetadata {
 
     private static final ClassNode NAMED_PARAM = ClassHelper.make(NamedParam.class);
     private static final ClassNode NAMED_PARAMS = ClassHelper.make(NamedParams.class);
+    private static final ClassNode FIELD_METADATA_OPERATION = ClassHelper.make(GeneratedFieldMetadata.Operation.class);
 
     private NamedMapMetadata() {
     }
@@ -125,6 +127,7 @@ final class NamedMapMetadata {
                 .filter(method -> Modifier.isPublic(method.getModifiers()))
                 .filter(method -> !Modifier.isStatic(method.getModifiers()))
                 .filter(method -> !method.isSynthetic())
+                .filter(method -> method.getAnnotations(FIELD_METADATA_OPERATION).isEmpty())
                 .filter(method -> method.getParameters().length == 1)
                 .forEach(method -> candidates.computeIfAbsent(method.getName(), ignored -> new ArrayList<>())
                         .add(metadataType(method.getParameters()[0].getOriginType())));

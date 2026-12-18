@@ -415,3 +415,48 @@ interface cannot reproduce that delegate behavior.
 
 In short: use a SAM interface for ordinary typed behavior and a Closure with `@ParameterAnnotation` when delegation is
 part of the DSL.
+
+## Enum Field Metadata
+
+Use `@FieldMetadata` on a domain annotation to attach an enum fact to an ordinary scalar, List, or Map field in a
+concrete standalone Schema. Declare an exact enum-typed `value()` with an explicit default. A field annotation can
+choose a different default for that field. Use one metadata enum per field, distinct from its value type.
+
+(See: `EnumFieldMetadataTest#'records an explicit origin independently of field values'`.)
+
+```groovy
+enum Origin { MANUAL, UNSPECIFIED, IMPORTED }
+
+@FieldMetadata(Origin)
+@interface WithOrigin {
+    Origin value() default Origin.UNSPECIFIED
+}
+
+@DSL
+class ServicePlan {
+    @WithOrigin
+    String note
+
+    @WithOrigin(Origin.IMPORTED)
+    Map<String, String> labels
+}
+
+def plan = ServicePlan.Create.With {
+    note(null)
+    labels([tier: 'backend'])
+    labels$(Origin.MANUAL)
+}
+
+def metadata = KlumObjectSupport.of(plan).getMetadata()
+assert metadata.of('note', Origin).orElseThrow() == Origin.UNSPECIFIED
+assert metadata.of('labels', Origin).orElseThrow() == Origin.MANUAL
+```
+
+Call the generated `fieldName$` operation directly on an active ordinary Builder. It accepts a non-null enum constant.
+The last explicit write wins. To restore the field default in this example, call `labels$(Origin.IMPORTED)`.
+Template Builders reject metadata writes. Named Maps, Struct, and Jackson configure payload values through their
+existing routes. An existing one-argument Builder call at the chosen name is a Schema compilation error.
+
+The completed Model returns an empty Optional for an unknown field, an unannotated field, or a different enum type.
+Same-version Java serialization retains the effective metadata. Each receiver uses its own defaults and explicit
+metadata writes when payload values are copied.

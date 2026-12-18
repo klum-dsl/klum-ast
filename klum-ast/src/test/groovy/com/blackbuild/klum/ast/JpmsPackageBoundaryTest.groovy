@@ -441,6 +441,74 @@ class JpmsPackageBoundaryTest extends Specification {
         }
     }
 
+    @Issue('1111')
+    def 'generated metadata links from a packaged Schema and stays outside Jackson properties'() {
+        given:
+        String schema = '''
+            package fixture.schema
+
+            import com.blackbuild.klum.ast.DSL
+            import com.blackbuild.klum.ast.FieldMetadata
+            import com.blackbuild.klum.ast.Validate.Level
+            import com.blackbuild.klum.ast.jackson.KlumJacksonImporter
+            import com.blackbuild.klum.ast.jackson.KlumJacksonInput
+            import com.blackbuild.klum.ast.runtime.KlumModelException
+            import com.blackbuild.klum.ast.runtime.KlumObjectSupport
+            import com.fasterxml.jackson.databind.ObjectMapper
+            import groovy.transform.CompileStatic
+            import java.util.concurrent.TimeUnit
+
+            @FieldMetadata(Level)
+            @interface ReviewLevel {
+                Level value() default Level.INFO
+            }
+
+            @DSL
+            class Inspection {
+                @ReviewLevel String note
+                @ReviewLevel(Level.WARNING) Map<String, String> labels
+                TimeUnit unit
+            }
+
+            @CompileStatic
+            class HelperMain {
+                static void main(String[] args) {
+                    Inspection authored = Inspection.Create.With {
+                        note(null)
+                        labels$(Level.ERROR)
+                    }
+                    assert KlumObjectSupport.of(authored).metadata.of('labels', Level).orElseThrow() == Level.ERROR
+
+                    def mapper = new ObjectMapper().findAndRegisterModules()
+                    def jackson = KlumJacksonImporter.using(mapper)
+                    def input = [note: null, labels: [tier: 'backend'], unit: 'SECONDS']
+                    Inspection imported = jackson.readRoot(Inspection, KlumJacksonInput.map(input))
+                    assert imported.note == null
+                    assert imported.labels == [tier: 'backend']
+                    assert imported.unit == TimeUnit.SECONDS
+                    assert KlumObjectSupport.of(imported).metadata.of('labels', Level).orElseThrow() == Level.WARNING
+                    assert !mapper.readTree(mapper.writeValueAsString(authored)).has('labels$')
+                    try {
+                        jackson.readRoot(Inspection, KlumJacksonInput.map(['labels$': 'ERROR']))
+                        throw new AssertionError('Expected Jackson to reject the metadata operation key')
+                    } catch (KlumModelException rejected) {
+                        assert rejected.message.contains('/input(#/labels$)')
+                    }
+                    println 'helper=true'
+                }
+            }
+        '''
+
+        when:
+        def results = executeGeneratedHelperFixture(schema, ['metadata'], ['$klum$writeFieldMetadata'] as Set)
+
+        then:
+        results.each { scenario, result ->
+            assert result.exitCode == 0 : "$scenario: $result.output"
+            assert result.output.readLines().contains('helper=true') : "$scenario: $result.output"
+        }
+    }
+
     @Issue('1206')
     def 'ignored default argument overrides reject Struct from a packaged Schema'() {
         given:

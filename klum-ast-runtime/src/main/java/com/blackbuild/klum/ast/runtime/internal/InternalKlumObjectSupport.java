@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast.runtime.internal;
 
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationResult;
 
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -55,6 +56,11 @@ public final class InternalKlumObjectSupport {
     /** Verifies that an object is an ordinary completed DSL Object. */
     public static void requireCompletedModel(Object instance) {
         KlumModelProxy.getProxyFor(instance);
+    }
+
+    /** Reads the effective enum metadata for an exact completed Model field declaration. */
+    public static <E extends Enum<E>> Optional<E> getFieldMetadata(Object instance, String field, Class<E> type) {
+        return KlumModelProxy.getProxyFor(instance).getFieldMetadata(field, type);
     }
 
     /** Returns retained declaration identity without exposing the completed companion. */

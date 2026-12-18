@@ -10,6 +10,9 @@ Tracking issue: [#1111](https://github.com/klum-dsl/klum-ast/issues/1111).
 Decision/tracer plan: [ADR 0033 plan](../implementation/adr-0033-configured-presence.md).
 The earlier seven-slice delivery roadmap is replaced by an early consumer decision and conditional follow-on work.
 
+[ADR 0036](0036-explicit-enum-field-metadata.md) records the separate decision for explicitly assigned enum field
+metadata. The native configured-presence decision remains open here.
+
 Parent boundaries: [Builder-first](0003-builder-first-materialization.md),
 [Template/copy](0004-asbuilder-composition-protocol.md), [completed support](0006-completed-object-support.md),
 [multi-Groovy](0011-shared-multi-groovy-compatibility-contract.md), [JPMS](0014-groovy4-jpms-boundary.md),
