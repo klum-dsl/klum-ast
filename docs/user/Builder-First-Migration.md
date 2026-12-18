@@ -490,7 +490,7 @@ assert deployment.service.image == 'catalog:1.0'
 | An omitted Builder-producing projection is reported | Replace the call with the generated relationship method, return an explicit `KlumBuilder<Foo>`, or make the recognizable factory path source-visible to schema compilation. |
 | `Create.AsBuilder().From` rejects a regular `Script` | Use a `DelegatingScript` as the nested configuration recipe, or run the materializing Script as a root with `Create.From`. |
 | A Template is rejected as a relationship value | Do not assign a marked Template, including to `LINK`. Rehydrate it through `Template.With`, `copyFrom`, or another Template/copy API. |
-| `copyFrom` rejects a sealed or cross-session Builder | Use a completed model for a value-only copy, a marked Template for value-plus-recipe replay, or an unsealed `Create.AsBuilder()` result from the same active Construction session. |
+| `copyFrom` rejects a sealed or cross-session Builder | Use a completed Model to copy its current state, a marked Template to replay recipe actions, or an unsealed `Create.AsBuilder()` result from the same active Construction session. |
 | `applyLater` rejects phase 40 or later | Schedule Builder mutation below `INSTANTIATE`, or move completed-model work into a `ModelVisitingPhaseAction`. |
 | Jackson rejects a marked Template | Materialize a fresh ordinary model through a Template/copy API and serialize that model. JSON cannot preserve Template recipe actions. |
 | Jackson rejects a `LINK` value or inline object | For import, configure identity/reference handling, a converter, or lifecycle resolution; inline input never becomes owned composition. For export, choose an explicit id, omission, scalar, custom, or deliberate inline projection. |
@@ -614,9 +614,9 @@ class CustomerRoster {
 - Pass an existing completed DSL Object only to a `FieldType.LINK` relationship. Completed objects cannot become newly owned
   composition. Use a Template when an existing object is intended as a reusable recipe; applying it rehydrates fresh
   Builders.
-- Treat copy sources by identity: ordinary models and Maps are value-only, marked Templates add immutable recipe replay,
-  and only same-session unsealed Builders add an ephemeral snapshot of pending actions. Never use a sealed or cross-session
-  Builder as a live recipe.
+- A completed Model contributes values and can supply [enum field metadata](Copy-Strategies.md#enum-field-metadata)
+  on eligible replacements. Maps supply values. Marked Templates add immutable recipe replay, and same-session unsealed
+  Builders add an ephemeral snapshot of pending actions. Never use a sealed or cross-session Builder as a live recipe.
 - Keep deferred Builder actions below phase 40. `applyLater` and `scheduleApplyLater` now fail immediately at
   `INSTANTIATE` or later, including during Template replay.
 

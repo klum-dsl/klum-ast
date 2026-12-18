@@ -42,26 +42,7 @@ class EnumFieldMetadataTest extends AbstractDSLSpec {
     @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Advanced-Techniques.md#enum-field-metadata')
     def 'records an explicit origin independently of field values'() {
         given:
-        createClass '''
-            @DSL
-            class ServicePlan {
-                @WithOrigin
-                String note
-
-                @WithOrigin(Origin.IMPORTED)
-                Map<String, String> labels
-
-                @WithOrigin
-                List<String> metadata
-            }
-
-            enum Origin { MANUAL, UNSPECIFIED, IMPORTED }
-
-            @FieldMetadata(Origin)
-            @interface WithOrigin {
-                Origin value() default Origin.UNSPECIFIED
-            }
-        '''
+        createServicePlan()
         def origin = Origin
 
         when:
@@ -82,6 +63,210 @@ class EnumFieldMetadataTest extends AbstractDSLSpec {
         metadata.of('labels', Origin).orElseThrow() == Origin.MANUAL
         metadata.of('metadata', Origin).orElseThrow() == Origin.IMPORTED
         metadata.of('unknown', Origin).empty
+    }
+
+    @Tag('documentary')
+    @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Advanced-Techniques.md#copying-enum-field-metadata')
+    def 'copies the effective origin when a field is always replaced'() {
+        given:
+        createServicePlan()
+        def origin = Origin
+        def donor = ServicePlan.Create.With {
+            labels([tier: 'backend'])
+        }
+
+        when:
+        def copy = ServicePlan.Create.With {
+            labels([tier: 'backend'])
+            labels$(origin.MANUAL)
+            copyFrom donor
+        }
+
+        then:
+        copy.labels == [tier: 'backend']
+        KlumObjectSupport.of(copy).metadata.of('labels', origin).orElseThrow() == origin.IMPORTED
+    }
+
+    def 'a null scalar and empty containers replace their markers but null containers skip'() {
+        given:
+        createServicePlan()
+        def origin = Origin
+        def emptyDonor = ServicePlan.Create.With {
+            note$(origin.MANUAL)
+            labels$(origin.MANUAL)
+            metadata$(origin.IMPORTED)
+        }
+        def nullDonor = ServicePlan.Create.With {
+            labels = null
+            metadata = null
+            labels$(origin.UNSPECIFIED)
+            metadata$(origin.MANUAL)
+        }
+
+        when:
+        def emptied = ServicePlan.Create.With {
+            note('existing')
+            labels([tier: 'backend'])
+            metadata(['existing'])
+            copyFrom emptyDonor
+        }
+        def skipped = ServicePlan.Create.With {
+            labels([tier: 'backend'])
+            metadata(['existing'])
+            labels$(origin.MANUAL)
+            metadata$(origin.IMPORTED)
+            copyFrom nullDonor
+        }
+
+        then:
+        emptied.note == null
+        emptied.labels == [:]
+        emptied.metadata == []
+        def transferred = KlumObjectSupport.of(emptied).metadata
+        transferred.of('note', origin).orElseThrow() == origin.MANUAL
+        transferred.of('labels', origin).orElseThrow() == origin.MANUAL
+        transferred.of('metadata', origin).orElseThrow() == origin.IMPORTED
+
+        and:
+        skipped.labels == [tier: 'backend']
+        skipped.metadata == ['existing']
+        def retained = KlumObjectSupport.of(skipped).metadata
+        retained.of('labels', origin).orElseThrow() == origin.MANUAL
+        retained.of('metadata', origin).orElseThrow() == origin.IMPORTED
+    }
+
+    def 'other strategies retain recipient metadata and later writes leave the donor unchanged'() {
+        given:
+        createServicePlan()
+        def origin = Origin
+        def donor = ServicePlan.Create.With {
+            note('same')
+            note$(origin.IMPORTED)
+            description('from donor')
+            description$(origin.IMPORTED)
+            metadata(['donor item'])
+            metadata$(origin.IMPORTED)
+        }
+
+        when:
+        def copied = ServicePlan.Create.With {
+            note('same')
+            note$(origin.MANUAL)
+            description$(origin.MANUAL)
+            copyFrom donor
+        }
+        def edited = ServicePlan.Create.With {
+            copyFrom donor
+            note$(origin.MANUAL)
+            metadata(['recipient item'])
+            metadata$(origin.UNSPECIFIED)
+        }
+
+        then:
+        copied.note == 'same'
+        copied.description == 'from donor'
+        def copiedMetadata = KlumObjectSupport.of(copied).metadata
+        copiedMetadata.of('note', origin).orElseThrow() == origin.IMPORTED
+        copiedMetadata.of('description', origin).orElseThrow() == origin.MANUAL
+
+        and:
+        edited.metadata == ['donor item', 'recipient item']
+        donor.metadata == ['donor item']
+        def editedMetadata = KlumObjectSupport.of(edited).metadata
+        editedMetadata.of('note', origin).orElseThrow() == origin.MANUAL
+        editedMetadata.of('metadata', origin).orElseThrow() == origin.UNSPECIFIED
+        def original = KlumObjectSupport.of(donor).metadata
+        original.of('note', origin).orElseThrow() == origin.IMPORTED
+        original.of('metadata', origin).orElseThrow() == origin.IMPORTED
+    }
+
+    def 'a different Schema, Template or Map can replace values while the marker stays local'() {
+        given:
+        createServicePlan()
+        def origin = Origin
+        def otherSchema = OtherPlan.Create.With {
+            note('other Schema')
+            note$(origin.IMPORTED)
+        }
+        def model = ServicePlan.Create.With {
+            note('completed Model')
+            note$(origin.IMPORTED)
+        }
+        def template = ServicePlan.Create.Template.With { note('Template') }
+
+        when:
+        def copies = [otherSchema, template, [note: 'Map']].collect { donor ->
+            ServicePlan.Create.With {
+                note$(origin.MANUAL)
+                copyFrom donor
+            }
+        }
+        def templateCopy = ServicePlan.Create.Template.With { copyFrom model }
+        def fromTemplate = ServicePlan.Create.With { copyFrom templateCopy }
+
+        then:
+        copies*.note == ['other Schema', 'Template', 'Map']
+        copies.every { KlumObjectSupport.of(it).metadata.of('note', origin).orElseThrow() == origin.MANUAL }
+        fromTemplate.note == 'completed Model'
+        KlumObjectSupport.of(fromTemplate).metadata.of('note', origin).orElseThrow() == origin.UNSPECIFIED
+    }
+
+    def 'a failed field replacement keeps the recipient marker'() {
+        given:
+        createServicePlan()
+        def origin = Origin
+        def donor = ServicePlan.Create.With {
+            metadata = [123]
+            metadata$(origin.IMPORTED)
+        }
+        KlumModelException rejection
+
+        when:
+        def copy = ServicePlan.Create.With {
+            metadata(['existing'])
+            metadata$(origin.MANUAL)
+            try {
+                copyFrom donor
+            } catch (KlumModelException failure) {
+                rejection = failure
+            }
+        }
+
+        then:
+        rejection?.message?.contains('is not of expected type class java.lang.String')
+        KlumObjectSupport.of(copy).metadata.of('metadata', origin).orElseThrow() == origin.MANUAL
+    }
+
+    private void createServicePlan() {
+        createClass '''
+            import com.blackbuild.klum.ast.copy.Overwrite
+            import com.blackbuild.klum.ast.copy.OverwriteStrategy
+
+            @DSL
+            @Overwrite(
+                singles = @Overwrite.Single(OverwriteStrategy.Single.ALWAYS_REPLACE),
+                maps = @Overwrite.Map(OverwriteStrategy.Map.ALWAYS_REPLACE),
+                collections = @Overwrite.Collection(OverwriteStrategy.Collection.ALWAYS_REPLACE)
+            )
+            class ServicePlan {
+                @WithOrigin String note
+                @WithOrigin(Origin.IMPORTED) Map<String, String> labels
+                @WithOrigin List<String> metadata
+                @Overwrite.Single(OverwriteStrategy.Single.REPLACE)
+                @WithOrigin String description
+            }
+
+            @DSL class OtherPlan {
+                @WithOrigin String note
+            }
+
+            enum Origin { MANUAL, UNSPECIFIED, IMPORTED }
+
+            @FieldMetadata(Origin)
+            @interface WithOrigin {
+                Origin value() default Origin.UNSPECIFIED
+            }
+        '''
     }
 
     def 'a failed null write retains the last override and writing the default restores it'() {

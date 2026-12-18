@@ -266,6 +266,7 @@ public class CopyHandler {
                 break;
             case ALWAYS_REPLACE:
                 replaceValue(field, templateValue);
+                copyFieldMetadata(field);
                 break;
             case SET_IF_NULL:
                 if (currentValue == null)
@@ -355,6 +356,18 @@ public class CopyHandler {
         target.setInstanceAttribute(field.getName(), copyValueForField(field, templateValue));
     }
 
+    private void copyFieldMetadata(Field field) {
+        Class<?> schema = target.getModelType();
+        if (field.getDeclaringClass() != schema || donor.getClass() != schema || target.isTemplate()) return;
+
+        FieldMetadataDeclaration declaration = FieldMetadataDeclaration.find(field);
+        if (declaration != null && KlumTemplateProxy.companionFor(donor) instanceof KlumModelProxy model) {
+            // Both sides use this declaration's default, so a missing donor override clears the recipient's.
+            FieldMetadataDeclaration.Key key = declaration.key();
+            target.setFieldMetadataOverride(key, model.fieldMetadataOverride(key));
+        }
+    }
+
     private Object copyValueForField(Field field, Object templateValue) {
         if (templateValue == null)
             return null;
@@ -421,6 +434,7 @@ public class CopyHandler {
             case ALWAYS_REPLACE:
                 currentValues.clear();
                 addMapValues(field, currentValues, templateValues);
+                copyFieldMetadata(field);
                 break;
             case MERGE_KEYS:
                 addMapValues(field, currentValues, templateValues);
@@ -555,6 +569,7 @@ public class CopyHandler {
             case ALWAYS_REPLACE:
                 currentValue.clear();
                 addCollectionValues(field, currentValue, templateValue);
+                copyFieldMetadata(field);
                 break;
             case INHERIT:
             default:

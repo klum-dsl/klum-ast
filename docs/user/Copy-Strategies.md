@@ -8,16 +8,16 @@ means the Builder being configured; a completed DSL Object is never mutated.
 
 The donor's identity determines whether deferred recipe actions are replayed:
 
-- an ordinary completed model contributes its current values only; actions that built it have already run and are not
-  retained by its companion;
+- an ordinary completed Model contributes its current values and can supply [enum field metadata](#enum-field-metadata);
+  actions that built it have already run and are not retained by its companion;
 - a marked Template contributes values plus its immutable recipe actions;
 - an unsealed Builder in the same active Construction session contributes current values plus an ephemeral, dehydrated
   snapshot of actions that have not run yet. Copying does not mark or convert the source Builder or either completed model
   into a Template. The generated `Foo_DSL.Builder<Foo>` contract accepts that same-model Builder source directly, so
   `copyFrom source` remains statically checked in Builder lifecycle code and `Create.AsBuilder().With` callbacks. Because
   this snapshot never leaves the active session, captured values do not need to be serializable;
-- a sealed Builder or a Builder from another Construction session is rejected. Use the sealed Builder's completed model
-  for a value-only copy, or a marked Template when actions must replay;
+- a sealed Builder or a Builder from another Construction session is rejected. Use the sealed Builder's completed Model
+  to copy its current state, or a marked Template when actions must replay;
 - Maps and other data sources remain value-only.
 
 Each replay clones and schedules its actions against the recipient Builder. Already executed live-Builder actions are not
@@ -44,6 +44,14 @@ Fields are marked with one of the following annotations, depending on the type:
 - `@Overwrite.Map` for map fields
 
 Also, fields, the class or the package can be annotated with `@Overwrite` to apply the strategy to all fields in the class or package.
+
+## Enum field metadata
+
+`ALWAYS_REPLACE` transfers the effective metadata of an opted-in field after successfully replacing its payload
+from an ordinary completed Model of the same Schema into an ordinary Builder. This includes a `null` scalar or
+an empty List or Map. A `null` List or Map is skipped and keeps the recipient's marker. Other strategies copy
+payloads according to their usual rules and leave the recipient marker in place. See the
+[enum field metadata example](Advanced-Techniques.md#copying-enum-field-metadata).
 
 ## Nested standard value containers
 

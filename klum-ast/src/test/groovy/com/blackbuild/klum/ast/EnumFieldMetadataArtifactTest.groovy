@@ -49,6 +49,8 @@ class EnumFieldMetadataArtifactTest extends AbstractDSLSpec {
         import com.blackbuild.klum.ast.Builder
         import com.blackbuild.klum.ast.DSL
         import com.blackbuild.klum.ast.Field
+        import com.blackbuild.klum.ast.copy.Overwrite
+        import com.blackbuild.klum.ast.copy.OverwriteStrategy
         import groovy.transform.CompileStatic
         import policy.Origin
         import policy.WithOrigin
@@ -56,6 +58,7 @@ class EnumFieldMetadataArtifactTest extends AbstractDSLSpec {
         @DSL
         class Plan {
             @WithOrigin String note
+            @Overwrite.Map(OverwriteStrategy.Map.ALWAYS_REPLACE)
             @WithOrigin(Origin.IMPORTED) Map<String, String> labels
             @WithOrigin List<String> metadata
             PayloadKind kind
@@ -204,6 +207,10 @@ class EnumFieldMetadataArtifactTest extends AbstractDSLSpec {
                 public static Origin read(Plan plan) {
                     return KlumObjectSupport.of(plan).getMetadata().of("labels", Origin.class).orElseThrow();
                 }
+
+                public static Plan snapshot(Plan donor) {
+                    return Plan.Create.With(Map.of("copyFrom", donor));
+                }
             }
         ''')
         String classpath = [schemaJar, policyJar, System.getProperty('klumAnnotationsJar'),
@@ -218,6 +225,9 @@ class EnumFieldMetadataArtifactTest extends AbstractDSLSpec {
             def javaWriter = javaLoader.loadClass('enumfield.JavaWriter')
             def javaModel = javaWriter.write()
             assert javaWriter.read(javaModel) == origin.MANUAL
+            def snapshot = javaWriter.snapshot(javaModel)
+            assert snapshot.labels == javaModel.labels
+            assert javaWriter.read(snapshot) == origin.MANUAL
             observed << javaModel
         }
         new GroovyClassLoader(artifacts, consumerConfiguration()).withCloseable { consumers ->
