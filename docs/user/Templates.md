@@ -298,7 +298,8 @@ def c2 = Config.Create.With(copyFrom: template) {
 ```
 
 In both notations, the `copyFrom` entry should be the first, otherwise it might override values set before it. A marked
-Template contributes both values and recipe actions. An ordinary completed model contributes values only. See
+Template contributes both values and recipe actions. An ordinary completed Model contributes values and can transfer
+[enum field metadata](Copy-Strategies.md#enum-field-metadata) on eligible replacements. See
 [Copy Strategies#copy-source-protocol](Copy-Strategies.md#copy-source-protocol) for the complete copy-source rules.
 
 ## Template.With()

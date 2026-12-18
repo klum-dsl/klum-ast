@@ -459,5 +459,30 @@ Template Builders reject metadata writes. Named Maps, Struct, and Jackson config
 existing routes. An existing one-argument Builder call at the chosen name is a Schema compilation error.
 
 The completed Model returns an empty Optional for an unknown field, an unannotated field, or a different enum type.
-Same-version Java serialization retains the effective metadata. Each receiver uses its own defaults and explicit
-metadata writes when payload values are copied.
+Same-version Java serialization retains the effective metadata.
+
+### Copying enum field metadata
+
+When `copyFrom` successfully replaces a field using `ALWAYS_REPLACE`, an ordinary completed donor of the exact
+same Schema supplies the field's effective metadata to the receiving ordinary Builder. If the donor uses the
+field's default, the copy clears a previous recipient override, even when both payloads are equal.
+
+(See: `EnumFieldMetadataTest#'copies the effective origin when a field is always replaced'`.)
+
+```groovy
+// ServicePlan uses @Overwrite.Map(OverwriteStrategy.Map.ALWAYS_REPLACE) for labels.
+def donor = ServicePlan.Create.With {
+    labels([tier: 'backend'])
+}
+def copy = ServicePlan.Create.With {
+    labels([tier: 'backend'])
+    labels$(Origin.MANUAL)
+    copyFrom donor
+}
+assert KlumObjectSupport.of(copy).metadata.of('labels', Origin).orElseThrow() == Origin.IMPORTED
+```
+
+A scalar `null` and an empty List or Map are successful replacements. A `null` List or Map is skipped. A skipped
+or failed replacement preserves the previous recipient marker. A failed copy can leave payload changes in place.
+Other strategies, different Schemas, live Builders, Templates, and Map donors leave the recipient's metadata alone.
+A later explicit write affects only the recipient. See [Copy Strategies](Copy-Strategies.md#enum-field-metadata).

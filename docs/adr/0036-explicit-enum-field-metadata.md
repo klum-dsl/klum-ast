@@ -2,7 +2,7 @@
 
 Date: 2026-12-18
 
-Status: Accepted for declaration, explicit assignment and completed-model lookup
+Status: Accepted for declaration, explicit assignment, completed-model lookup and per-field copy snapshots
 
 Related issue: [#1111](https://github.com/klum-dsl/klum-ast/issues/1111)
 
@@ -35,8 +35,14 @@ the effective enum value by exact declaring Schema, field and enum class identit
 declaration yields an empty Optional. The compiler emits the effective declaration default and uses the exported
 [generated runtime ABI](0015-generated-schema-runtime-linkage.md) for the write.
 
+After a successful `ALWAYS_REPLACE` payload copy, an ordinary completed donor of the exact same Schema supplies
+the effective enum metadata for that field to the receiving ordinary Builder. Use the compiler-emitted declaration
+to identify the field and enum class. A donor on the field default clears the recipient override even when the
+payloads are equal. Scalar `null` and non-null empty containers participate. Null containers remain skipped.
+Skipped and failed fields keep their previous metadata. A failed copy adds no payload rollback guarantee.
+Other overwrite strategies and sources keep recipient metadata independent of the copied payload.
+
 ## Scope
 
-The delivered contract covers explicit writes and same-version serialization. Metadata follows its own declaration
-and explicit writes during a value copy. Donor metadata transfer, inheritance, Template metadata and automatic
-presence remain outside this decision.
+The contract covers explicit writes, same-version serialization and the per-field copy snapshot described above.
+Inheritance, Template metadata and automatic presence remain outside this decision.

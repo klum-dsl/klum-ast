@@ -120,9 +120,13 @@ final class KlumModelProxy implements KlumObjectCompanion {
 
     <E extends Enum<E>> Optional<E> getFieldMetadata(String field, Class<E> type) {
         return FieldMetadataDeclaration.find(model.getClass(), field, type).map(declaration -> {
-            Enum<?> override = enumFieldMetadata.get(declaration.key());
+            Enum<?> override = fieldMetadataOverride(declaration.key());
             return override == null ? Enum.valueOf(type, declaration.defaultConstant()) : type.cast(override);
         });
+    }
+
+    Enum<?> fieldMetadataOverride(FieldMetadataDeclaration.Key key) {
+        return enumFieldMetadata.get(key);
     }
 
     boolean hasMetaData(String key) {

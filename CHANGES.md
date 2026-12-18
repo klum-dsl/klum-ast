@@ -4,7 +4,8 @@
 
 - Add [explicit enum field metadata](docs/user/Advanced-Techniques.md#enum-field-metadata) on ordinary scalar,
   List, and Map fields of concrete standalone Schemas. Set it with a typed `fieldName$` Builder call and read
-  the last explicit assignment or declaration default from the completed Model.
+  the effective value from the completed Model. Successful `ALWAYS_REPLACE` copies from a completed Model of
+  the same Schema also transfer the field's metadata, including its declaration default.
   Related: [#1111](https://github.com/klum-dsl/klum-ast/issues/1111).
 
 - Defer automatic verification for synchronous construction within a calling thread with

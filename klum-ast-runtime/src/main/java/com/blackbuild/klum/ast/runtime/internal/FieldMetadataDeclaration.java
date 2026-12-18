@@ -66,6 +66,10 @@ record FieldMetadataDeclaration(Key key, String defaultConstant) {
                 .filter(declaration -> declaration.key.enumType == enumType);
     }
 
+    static FieldMetadataDeclaration find(Field field) {
+        return DECLARATIONS.get(field.getDeclaringClass()).get(field.getName());
+    }
+
     private static FieldMetadataDeclaration of(Field field) {
         GeneratedFieldMetadata declared = field.getDeclaredAnnotation(GeneratedFieldMetadata.class);
         return new FieldMetadataDeclaration(

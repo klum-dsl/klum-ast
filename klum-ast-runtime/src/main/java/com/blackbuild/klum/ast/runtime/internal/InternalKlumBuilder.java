@@ -689,12 +689,16 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
             throw new KlumModelException("Field metadata requires the exact declaring Schema: " + schema.getName() + "." + field);
         FieldMetadataDeclaration declaration = FieldMetadataDeclaration.find(schema, field, value.getDeclaringClass())
                 .orElseThrow(() -> new KlumModelException("No matching field metadata declaration: " + schema.getName() + "." + field));
-        if (value.name().equals(declaration.defaultConstant())) {
-            if (enumFieldMetadata != null) enumFieldMetadata.remove(declaration.key());
+        setFieldMetadataOverride(declaration.key(), value.name().equals(declaration.defaultConstant()) ? null : value);
+    }
+
+    void setFieldMetadataOverride(FieldMetadataDeclaration.Key key, Enum<?> override) {
+        if (override == null) {
+            if (enumFieldMetadata != null) enumFieldMetadata.remove(key);
             return;
         }
         if (enumFieldMetadata == null) enumFieldMetadata = new HashMap<>();
-        enumFieldMetadata.put(declaration.key(), value);
+        enumFieldMetadata.put(key, override);
     }
 
     /** Reserved linkage bridge so Schema Builder helpers can retain the name {@code assertMutable}. */
