@@ -121,3 +121,44 @@ useful precisely because the Schema author controls the name, input contract, ta
 [ADR 0024](https://github.com/klum-dsl/klum-ast/blob/master/docs/adr/0024-seeded-relationship-creation.md#current-disposition)
 for future reconsideration; SEED-0 through SEED-3 are deferred beyond 4.1 and are neither a release commitment nor a
 release gate.
+
+## Draw a Schema Diagram from Source
+
+Use a small diagram to show Model Writers what belongs inside a Model and what is supplied or derived elsewhere. Draw it
+from the Schema declarations, not from one completed Model, which may omit optional fields or show only one subtype.
+
+1. Pick a root type and a source revision. Nest boxes for owned fields. Label each box with the field name and declared
+   type, including collection element types and map key and value types. Keep two fields distinct even if they share a
+   type. If a type repeats along the same branch, keep the field label and stop expanding it there.
+2. Keep non-ownership facts beside the boxes: label `@Owner` as a backlink, `LINK` as a reference, `OPTIONAL_LINK` as
+   conditional ownership or reference, and `@Cluster` as a derived view of the fields it reads. Name the declaring type
+   for inherited fields when it matters.
+3. Distinguish required Model input, an automatically created child, and a binding to a completed Model. Cite the
+   declaration or construction step that establishes each fact. For example, `@Struct.Required` requires supplied
+   structured input; runtime `@Required` alone does not establish that the caller must supply raw input.
+4. Put known aliases and subtypes in one left-aligned, segmented box. Use a dotted outline and an explicit `abstract`
+   label for an abstract target. For an open polymorphic field, mark examples or defaults as such. Show cardinality
+   only when the Schema establishes it. After each type name, use the explicit Javadoc summary if present, otherwise
+   its first sentence. If there is no summary, use the type name alone.
+
+The [field-local alternatives fixture](https://github.com/klum-dsl/klum-ast/blob/753fa2d0b9f3638b0d21b20c2d1d0fad0dee104e/klum-ast/src/test/groovy/com/blackbuild/klum/ast/AlternativesDocumentaryTest.groovy#L84-L119)
+declares `Deployment.endpoints` as an owned `Map<String, Endpoint>`. The map's abstract value type provides the shared
+`@Key String name`. The two segments pair the aliases `internal` and `publicEndpoint` with their concrete types:
+
+```text
++ Deployment ------------------------------------------------+
+| + endpoints: Map<String, Endpoint> [owned values] ------+  |
+| | . Endpoint [abstract] ...............................  | |
+| | : @Key String name                                  :  | |
+| | :---------------------------------------------------:  | |
+| | : internal -> InternalEndpoint                      :  | |
+| | :---------------------------------------------------:  | |
+| | : publicEndpoint -> PublicEndpoint                  :  | |
+| | .....................................................  | |
+| +-------------------------------------------------------+  |
++------------------------------------------------------------+
+```
+
+The segments describe choices for an entry, not a limit on the map: the fixture puts an `InternalEndpoint` at `catalog`
+and a `PublicEndpoint` at `gateway` in the same `Deployment`. See [field-local alternative names](Alternatives-Syntax.md#defining-explicit-names-for-a-field)
+and [ownership and backlinks](Basics.md#ownership-and-owner).
