@@ -118,6 +118,7 @@ class ReleaseCiWorkflowTest extends Specification {
         ProcessBuilder builder = new ProcessBuilder('bash', '-c', script).redirectErrorStream(true)
         builder.environment().putAll([RELEASE_STAGE: stage, RELEASE_VERSION: version,
                 SOURCE_REF: "refs/heads/$branch".toString(), GITHUB_OUTPUT: output.path,
+                DIRECT_PATCH: '', GITHUB_RUN_ATTEMPT: '1',
                 EXPECTED_COMMIT: 'a' * 40, WORKFLOW_COMMIT: 'a' * 40,
                 SOURCE_REPOSITORY: 'klum-dsl/klum-ast', SOURCE_REPOSITORY_ID: '40505913',
                 WORKFLOW_REF: 'klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/master'])
@@ -151,6 +152,99 @@ class ReleaseCiWorkflowTest extends Specification {
         'final'     | '4.3.0'         | 'master'        | true     | 'final-release'
         'final'     | '4.3.0'         | 'release/4.3.x' | true     | 'final-release'
         'final'     | '4.3.0'         | 'release/4.2.x' | false    | ''
+    }
+
+    @Issue('488')
+    def 'direct final admission binds the exception to an exact maintenance patch and first attempt'() {
+        given:
+        String sha = 'a' * 40
+        File output = new File(sandbox, 'outputs')
+        ProcessBuilder builder = new ProcessBuilder('bash', '-c', release.jobs['validate-release-input'].steps[0].run)
+                .redirectErrorStream(true)
+        builder.environment().putAll([RELEASE_STAGE: stage, RELEASE_VERSION: version,
+                EXPECTED_COMMIT: sha, WORKFLOW_COMMIT: sha, GITHUB_OUTPUT: output.path,
+                SOURCE_REF: "refs/heads/$branch".toString(), GITHUB_RUN_ATTEMPT: attempt,
+                SOURCE_REPOSITORY: 'klum-dsl/klum-ast', SOURCE_REPOSITORY_ID: '40505913',
+                WORKFLOW_REF: "klum-dsl/klum-ast/.github/workflows/release.yml@refs/heads/$branch".toString(),
+                DIRECT_PATCH: approval.replace('SHA', sha)])
+
+        when:
+        Process process = builder.start()
+        String diagnostics = process.inputStream.text
+
+        then:
+        assert (process.waitFor() == 0) == admitted: diagnostics
+
+        where:
+        stage       | version        | branch          | approval                 | attempt | admitted
+        'final'     | '4.3.2'        | 'release/4.3.x' | '4.3.2@SHA'              | '1'     | true
+        'final'     | '4.3.2'        | 'master'        | '4.3.2@SHA'              | '1'     | false
+        'final'     | '4.3.2'        | 'release/4.2.x' | '4.3.2@SHA'              | '1'     | false
+        'final'     | '4.3.0'        | 'release/4.3.x' | '4.3.0@SHA'              | '1'     | false
+        'final'     | '4.0.0'        | 'release/4.0.x' | '4.0.0@SHA'              | '1'     | false
+        'final'     | '4.3.02'       | 'release/4.3.x' | '4.3.02@SHA'             | '1'     | false
+        'final'     | '4.3.2'        | 'release/4.3.x' | '4.3.1@SHA'              | '1'     | false
+        'final'     | '4.3.2'        | 'release/4.3.x' | '4.3.2@short'            | '1'     | false
+        'final'     | '4.3.2'        | 'release/4.3.x' | '4.3.2@SHA'              | '2'     | false
+        'final'     | '4.3.2'        | 'release/4.3.x' | ''                       | '2'     | false
+        'candidate' | '4.3.2-rc.1'   | 'release/4.3.x' | '4.3.2-rc.1@SHA'         | '1'     | false
+        'candidate' | '4.3.2-rc.1'   | 'release/4.3.x' | ''                       | '2'     | false
+        'milestone' | '4.3.0-m.1'    | 'master'        | '4.3.0-m.1@SHA'          | '1'     | false
+        'milestone' | '4.3.0-m.1'    | 'master'        | ''                       | '2'     | true
+    }
+
+    @Issue('488')
+    def 'direct patch history lookup is repeated after approval and fails closed on #history'() {
+        given:
+        String pending = 'a' * 40
+        String rejected = 'b' * 40
+        List ledger = [[path: '.nojekyll', type: 'blob'], [path: 'pending', type: 'tree', sha: pending],
+                       [path: 'pending-rejected', type: 'tree', sha: rejected]]
+        if (history == 'public RC') ledger << [path: '4.3.2-rc.1', type: 'tree']
+        String tags = history == 'tag' ? '[{"ref":"refs/tags/v4.3.2-rc.1"}]' : '[]'
+        Closure tree = { String location ->
+            JsonOutput.toJson([truncated: history == 'truncated ledger' && location == 'pending', tree: [
+                    [path: history == location ? '4.3.2-rc.1' : '4.3.20-rc.1']]])
+        }
+        File gh = new File(sandbox, 'gh')
+        gh.text = """#!/bin/bash
+set -eu
+case "\$2" in
+  */matching-refs/tags/v4.3.2-rc.) echo '$tags' ;;
+  */trees/gh-pages) echo '${JsonOutput.toJson([truncated: false, tree: ledger])}' ;;
+  */trees/$pending) echo '${tree('pending')}' ;;
+  */trees/$rejected) ${history == 'API error' ? 'exit 1' : "echo '${tree('pending-rejected')}'"} ;;
+  *) exit 1 ;;
+esac
+"""
+        assert gh.setExecutable(true)
+        Map preflight = release.jobs['verify-release-identity-available'].steps.last()
+        Map recheck = release.jobs.publish.steps[-3]
+        ProcessBuilder builder = new ProcessBuilder('bash', '-c', preflight.run).redirectErrorStream(true)
+        builder.environment().putAll([PATH: "$sandbox.path:${System.getenv('PATH')}".toString(),
+                RELEASE_VERSION: '4.3.2', GITHUB_REPOSITORY: 'test/repo'])
+
+        when:
+        Process process = builder.start()
+        String diagnostics = process.inputStream.text
+
+        then:
+        assert (process.waitFor() == 0) == admitted: diagnostics
+        preflight == recheck
+        preflight.if == "inputs.direct_patch != ''"
+        release.jobs.publish.name.contains('direct patch {0}')
+        release.jobs.publish.steps.find { it.name == 'Verify the authorized source commit' }.run
+                .contains('elif [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]')
+
+        where:
+        history            | admitted
+        'unrelated'        | true
+        'tag'              | false
+        'public RC'        | false
+        'pending'          | false
+        'pending-rejected' | false
+        'truncated ledger' | false
+        'API error'        | false
     }
 
     @Issue('488')
@@ -411,14 +505,16 @@ class ReleaseCiWorkflowTest extends Specification {
     }
 
     @Issue('488')
-    def 'REL-1 ends with a truthful receipt and no public registry wait'() {
+    def 'REL-1 retains a truthful receipt before starting its isolated initial observation'() {
         given:
         Map receipt = release.jobs['publication-receipt']
+        Map observer = release.jobs['prove-public-availability']
         List publicationSteps = release.jobs.publish.steps
 
         expect:
         release.jobs.keySet() == ['validate-release-input', 'verify-release-identity-available',
-                'verify-release-ci', 'stage-pending-documentation', 'publish', 'publication-receipt'] as Set
+                'verify-release-ci', 'stage-pending-documentation', 'publish', 'publication-receipt',
+                'prove-public-availability'] as Set
         release.jobs.publish.needs == ['validate-release-input', 'verify-release-identity-available',
                 'verify-release-ci', 'stage-pending-documentation']
         receipt.needs == 'publish'
@@ -438,6 +534,30 @@ class ReleaseCiWorkflowTest extends Specification {
         receipt.steps[1].with.name == 'publication-receipt-${{ github.run_id }}.${{ github.run_attempt }}'
         receipt.steps[1].with.'if-no-files-found' == 'error'
         !receipt.toString().contains('secrets.')
+        observer.needs == 'publication-receipt'
+        observer.if == "inputs.stage != 'milestone'"
+        !observer.env
+        !observer.environment
+        observer.permissions == [contents: 'read']
+        !observer.toString().contains('secrets.')
+        !observer.toString().contains('github.token')
+        !observer.toString().contains('setup-gradle')
+        observer.'timeout-minutes' > 120
+        receipt.outputs.artifact_id == '${{ steps.upload.outputs.artifact-id }}'
+        observer.steps[0].run.contains('"$GITHUB_RUN_ATTEMPT" != 1')
+        observer.steps[1].with.'artifact-ids' == '${{ needs.publication-receipt.outputs.artifact_id }}'
+        observer.steps.findAll { it.uses?.startsWith('actions/checkout@') }*.with*.ref ==
+                ['${{ github.sha }}', '${{ inputs.commit }}']
+        observer.steps.findAll { it.uses?.startsWith('actions/checkout@') }.every {
+            it.with.'persist-credentials' == false
+        }
+        observer.steps.find { it.id == 'proof' }.run.contains('--timeout-seconds 7200 --poll-seconds 600')
+        observer.steps.find { it.id == 'proof' }.run.contains('.receiptRun == $run')
+        observer.steps.find { it.id == 'evidence' }.if.startsWith('always()')
+        observer.steps.find { it.id == 'evidence' }.with.name == 'public-availability-${{ github.run_id }}.${{ github.run_attempt }}'
+        observer.steps.find { it.id == 'evidence' }.with.'if-no-files-found' == 'error'
+        observer.steps.last().run.contains('"$PROOF" == success && "$EVIDENCE" == success')
+        observer.steps.last().run.contains('Do not tag or create a release')
         !release.toString().contains('sleep ')
         !release.toString().contains('seq 1 12')
         !release.toString().contains('release/maven-consumer')

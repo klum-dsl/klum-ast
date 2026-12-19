@@ -164,6 +164,23 @@ test('rejects receipt mismatch, dirty source, wrong source and output within che
   await assert.rejects(monitor.prove(f.root, f.opts), /clean exact/);
 });
 
+test('a verifier copied from the workflow revision runs against the clean published checkout', t => {
+  const f = fixture(t);
+  const verifier = path.join(f.base, 'verifier.cjs');
+  fs.copyFileSync(require.resolve('./prove-public-availability.cjs'), verifier);
+  const {commit, receipt, output} = f.opts;
+  const args = ['--stage', 'final', '--version', '9.8.7', '--commit', commit, '--receipt', receipt,
+    '--output', output, '--timeout-seconds', '5', '--poll-seconds', '1'];
+  fs.writeFileSync(receipt, JSON.stringify({...f.receipt, stage: 'final', version: '9.8.7'}));
+
+  const log = execFileSync(process.execPath, [verifier, ...args], {cwd: f.root, encoding: 'utf8'});
+  const record = f.record();
+  assert.equal(record.outcome, 'public-availability-proved');
+  assert.equal(record.version, '9.8.7');
+  assert.deepEqual(record.attempts.map(entry => entry.channel), ['portal', 'maven']);
+  assert(log.includes(record.deadlineAt));
+});
+
 test('a failed Portal proof stops before Maven and retains failure evidence', async t => {
   const f = fixture(t, 'portal-fails');
   await assert.rejects(monitor.prove(f.root, f.opts), /Plugin Portal proof failed/);

@@ -22,7 +22,7 @@
  * SOFTWARE.
  */
 'use strict';
-// Related: #488. This local read-only resolver never publishes or creates release records.
+// Related: #488. This read-only resolver never publishes or creates release records.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -251,6 +251,7 @@ async function prove(root, opts) {
   record.deadlineAt = new Date(deadline.utc).toISOString();
   record.phase = 'local-preflight';
   retainRecord(output, {...record, outcome: 'public-availability-incomplete'}, true);
+  console.log(`Public availability observation for ${receipt.receiptRun} (${receipt.version} at ${receipt.sha}) expires at ${record.deadlineAt}.`);
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'klum-public-proof-'));
   try {
     const toolchain = await prepareToolchain(root, workspace, output, opts, deadline, record, controller.signal);
@@ -282,7 +283,7 @@ async function prove(root, opts) {
 }
 
 if (require.main === module) {
-  const root = path.resolve(__dirname, '../..');
+  const root = process.cwd();
   Promise.resolve().then(() => prove(root, options(process.argv.slice(2)))).catch(error => {
     console.error(`${error.message} Do not create a tag/release after failed proof; see RELEASING.md for the required disposition.`);
     process.exitCode = 1;
