@@ -43,7 +43,8 @@ still absent in this test. See the [4.3.0-m.5 compiler source](https://github.co
 and the [Groovy AST transformation guide](https://groovy-lang.org/metaprogramming.html#transforms-local).
 
 Phase ordering, the metadata key, and the Builder layout are compiler internals with no compatibility guarantee.
-At the observed phase, the public Builder interface and structured input catalog were already generated. The experiment
+At the observed phase, the public Builder interface and structured input catalog were already generated. This observation
+does not establish that all generated Builder method bodies had completed static type checking or method binding. The experiment
 covered an existing signature only. New methods would require separate checks for the public interface, static callers,
 IDE and GDSL support, input catalogs, and generated Javadoc. A body rewrite can also make generated documentation
 inaccurate or be bypassed by input routes. In the trial, Jackson binding and an empty Struct map bypassed the rewritten
