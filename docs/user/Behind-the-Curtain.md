@@ -31,6 +31,28 @@ generated relationship API and reports focused migration guidance. Use the gener
 This protocol is relevant to [Converters](Converters.md), [Factory Classes](Factory-Classes.md), and [Alternatives Syntax](Alternatives-Syntax.md). Its architectural boundary
 is recorded in [ADR 0004](https://github.com/klum-dsl/klum-ast/blob/master/docs/adr/0004-asbuilder-composition-protocol.md).
 
+## Consumer-owned AST transformations
+
+For ordinary Builder-only operations, use the supported [`@Builder.Method` annotation](Advanced-Techniques.md#builder-only-methods).
+
+With published KlumAST 4.3.0-m.5 and Groovy 5.1.3, a local Groovy AST transformation on a Schema resolved the generated
+Builder's actual `InnerClassNode` from Schema node metadata using `DSLASTTransformation.BUILDER_CLASS_METADATA_KEY`.
+At `INSTRUCTION_SELECTION`, it replaced an existing Builder method body while preserving its signature. A separately
+compiled consumer observed the changed behavior from the finished Schema JAR. At `SEMANTIC_ANALYSIS`, the metadata was
+still absent in this test. See the [4.3.0-m.5 compiler source](https://github.com/klum-dsl/klum-ast/blob/753fa2d0b9f3638b0d21b20c2d1d0fad0dee104e/klum-ast/src/main/java/com/blackbuild/klum/ast/compiler/internal/ast/DSLASTTransformation.java)
+and the [Groovy AST transformation guide](https://groovy-lang.org/metaprogramming.html#transforms-local).
+
+Phase ordering, the metadata key, and the Builder layout are compiler internals with no compatibility guarantee.
+At the observed phase, the public Builder interface and structured input catalog were already generated. This observation
+does not establish that all generated Builder method bodies had completed static type checking or method binding. The experiment
+covered an existing signature only. New methods would require separate checks for the public interface, static callers,
+IDE and GDSL support, input catalogs, and generated Javadoc. A body rewrite can also make generated documentation
+inaccurate or be bypassed by input routes. In the trial, Jackson binding and an empty Struct map bypassed the rewritten
+collection methods.
+
+Pin both compiler versions and check the expected method shape, the bytecode in the finished Schema JAR, calls compiled
+separately against that JAR, and each input route you rely on.
+
 ## Managed Jackson Import Mechanics
 
 `KlumJacksonImporter` reads foreign input into generated Builders, never partly initialized completed objects. Root import
