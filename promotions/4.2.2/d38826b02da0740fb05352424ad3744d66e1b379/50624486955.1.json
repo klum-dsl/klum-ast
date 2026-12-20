@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "stage": "final",
+  "version": "4.2.2",
+  "sha": "d38826b02da0740fb05352424ad3744d66e1b379",
+  "proofRun": "50624486955.1",
+  "pendingManifestSha256": "a081075e482d63a2a163e7d3168b0606dc5e478ec4ec08a44a95acd94515fa33",
+  "publicManifestSha256": "b239a58683723b4b29d220c90222271cbf2c6e72ae0718edce4a11290bddc900",
+  "aliases": [
+    "stable",
+    "4.2",
+    "preview"
+  ],
+  "outcome": "promoted-public-documentation"
+}
