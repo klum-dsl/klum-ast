@@ -25,6 +25,7 @@ package com.blackbuild.klum.ast.gradle
 
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.internal.GradleInternal
 import org.gradle.testfixtures.ProjectBuilder
 import spock.lang.Issue
 import spock.lang.Specification
@@ -36,9 +37,13 @@ class KlumPrepareIdeTest extends Specification {
         given:
         Project root = ProjectBuilder.builder().build()
         Project schema = ProjectBuilder.builder().withName('schema').withParent(root).build()
-        if (hostFirst) root.pluginManager.apply('com.blackbuild.takt.ide')
+        if (hostFirst) {
+            root.pluginManager.apply('com.blackbuild.takt.ide')
+        }
         schema.pluginManager.apply(KlumAstSchemaPlugin)
-        if (!hostFirst) root.pluginManager.apply('com.blackbuild.takt.ide')
+        if (!hostFirst) {
+            root.pluginManager.apply('com.blackbuild.takt.ide')
+        }
         def prepareIde = root.tasks.named('prepareIde').get()
 
         when:
@@ -69,6 +74,36 @@ class KlumPrepareIdeTest extends Specification {
         !root.tasks.names.contains('prepareIde')
         !root.pluginManager.hasPlugin('com.blackbuild.takt.ide')
         root.tasks.names.contains('generateAllKlumDslSourceMirrors')
+    }
+
+    def "binary Model contributes GDSL materialization only when enabled (#enabled)"() {
+        given:
+        Project root = ProjectBuilder.builder().build()
+        Project model = ProjectBuilder.builder().withName('model').withParent(root).build()
+        root.pluginManager.apply('com.blackbuild.takt.ide')
+        model.pluginManager.apply(KlumAstModelPlugin)
+        model.klumModel.gdsl.enabled.set(enabled)
+        model.dependencies.add('schemas', 'example:environment-schema:1.0')
+        model.dependencies.add('klumGdsl', 'example:environment-schema')
+        model.configurations.configureEach { configuration ->
+            configuration.incoming.beforeResolve {
+                throw new AssertionError("Unexpected resolution of ${configuration.name}")
+            }
+        }
+
+        when:
+        // ProjectBuilder does not fire the build-wide lifecycle event.
+        GradleInternal gradle = root.gradle as GradleInternal
+        gradle.buildListenerBroadcaster.projectsEvaluated(gradle)
+        def prepareIde = root.tasks.named('prepareIde').get()
+
+        then:
+        prepareIde.taskDependencies.getDependencies(prepareIde)*.path == expected
+
+        where:
+        enabled | expected
+        false   | []
+        true    | [':materializeKlumDslGdsl']
     }
 
     // Test double for the plugin ID/task-name boundary. The public plugin is qualified in a separate consumer.

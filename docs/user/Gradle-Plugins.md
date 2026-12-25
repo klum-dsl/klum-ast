@@ -120,7 +120,8 @@ klumSchema.jsonSchema {
 
 `generateKlumJsonSchema` writes human-readable Draft 2020-12 files without executing Schema code. The example produces
 `example.Deployment.schema.json` and `example.Deployment.builder-body.schema.json` below
-`build/generated/klum-json-schema`. Run the task directly or through [Takt IDE preparation](#prepare-ide-artifacts-with-takt). See
+`build/generated/klum-json-schema`. Run the task directly or through [Takt IDE preparation](#prepare-ide-artifacts-with-takt).
+Generation adds no publication wiring. See
 [JSON Schema generation](Json-Schema.md#choose-the-root-shape) for root-key ownership, classpath configuration,
 cache/output behavior and structural limits.
 
