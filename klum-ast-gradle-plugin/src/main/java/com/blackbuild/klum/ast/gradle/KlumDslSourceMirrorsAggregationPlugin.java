@@ -25,6 +25,8 @@ package com.blackbuild.klum.ast.gradle;
 
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.Task;
+import org.gradle.api.tasks.TaskProvider;
 
 public class KlumDslSourceMirrorsAggregationPlugin implements Plugin<Project> {
 
@@ -36,9 +38,10 @@ public class KlumDslSourceMirrorsAggregationPlugin implements Plugin<Project> {
             throw new IllegalStateException("The Klum DSL source-mirror aggregate belongs to the root project.");
         }
 
-        project.getTasks().register(TASK_NAME, task -> {
+        TaskProvider<Task> aggregate = project.getTasks().register(TASK_NAME, task -> {
             task.setGroup("klum");
             task.setDescription("Refreshes IDE-only Klum DSL source mirrors for all Schema projects.");
         });
+        KlumPrepareIde.addDependency(project, aggregate);
     }
 }

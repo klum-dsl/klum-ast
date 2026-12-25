@@ -44,6 +44,7 @@ import org.gradle.api.attributes.Category;
 import org.gradle.api.attributes.DocsType;
 import org.gradle.api.attributes.Usage;
 import org.gradle.api.artifacts.type.ArtifactTypeDefinition;
+import org.gradle.api.tasks.TaskProvider;
 import org.gradle.plugins.ide.idea.IdeaPlugin;
 import org.gradle.plugins.ide.idea.model.IdeaModel;
 
@@ -154,7 +155,8 @@ final class KlumModelGdslConsumer {
         project.getPluginManager().apply(IdeaPlugin.class);
         project.getRootProject().getPluginManager().apply(KlumDslGdslMaterializationPlugin.class);
         KlumDslGdslMaterializationPlugin.registerParticipants(project);
-        KlumDslGdslMaterializationPlugin.materializationTask(project).configure(task -> {
+        TaskProvider<KlumDslGdslMaterializationTask> materialize = KlumDslGdslMaterializationPlugin.materializationTask(project);
+        materialize.configure(task -> {
             task.dependsOn(variant.getIncoming().getArtifacts().getArtifactFiles(), classifier.getIncoming().getArtifacts().getArtifactFiles());
             task.getRuntimeClasspath().from(KlumDslGdslMaterializationPlugin.binaryClasspath(normal));
             task.getSchemaMetadataArtifacts().addAll(variant.getIncoming().getArtifacts().getResolvedArtifacts().zip(selectedVariantOrigins,
@@ -162,6 +164,7 @@ final class KlumModelGdslConsumer {
             task.getSchemaMetadataArtifacts().addAll(classifier.getIncoming().getArtifacts().getResolvedArtifacts().map(artifacts ->
                     singleArchives(artifacts, exactClassifierOrigins, "classifier")));
         });
+        KlumPrepareIde.addDependency(project, materialize);
         IdeaModel idea = project.getExtensions().getByType(IdeaModel.class);
         var output = KlumDslGdslMaterializationPlugin.outputDirectory(project).get().getAsFile();
         idea.getModule().getResourceDirs().add(output);

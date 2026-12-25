@@ -111,7 +111,8 @@ klumSchema.jsonSchema {
 }
 ```
 
-Run `./gradlew generateKlumJsonSchema` explicitly. The task compiles local classes as needed and writes one file per selected root purpose
+Run `./gradlew generateKlumJsonSchema` directly or use [Takt IDE preparation](Gradle-Plugins.md#prepare-ide-artifacts-with-takt)
+to include it alongside the other IDE producers. The task compiles local classes as needed and writes one file per selected root purpose
 below `build/generated/klum-json-schema`, for example `example.Service.schema.json`. The generated files use human-readable
 indentation for nested objects and arrays. The ordinary
 `assemble`, `check` and publication lifecycles do not select generation. Filenames retain the fully qualified Model
