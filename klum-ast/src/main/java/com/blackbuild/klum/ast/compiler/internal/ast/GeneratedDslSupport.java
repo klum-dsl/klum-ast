@@ -28,7 +28,6 @@ import com.blackbuild.klum.ast.KlumGenerated;
 import com.blackbuild.klum.ast.runtime.KlumBuilder;
 import com.blackbuild.klum.ast.runtime.KlumFactory.BuilderFactoryProvider;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedKlumBuilder;
-import com.blackbuild.klum.ast.runtime.generated.SchemaBuilderMetadata;
 import groovy.lang.DelegatesTo;
 import org.codehaus.groovy.ast.AnnotatedNode;
 import org.codehaus.groovy.ast.AnnotationNode;
@@ -55,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.SCHEMA_BUILDER_METADATA;
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.copyAnnotationsFromSourceToTarget;
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.createGeneratedAnnotation;
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.getBuilderClassOf;
@@ -79,7 +79,6 @@ public final class GeneratedDslSupport {
     public static final String INTERFACE_LINK_TAG = "dsl-support-interface:";
 
     private static final ClassNode KLUM_GENERATED = ClassHelper.make(KlumGenerated.class);
-    private static final ClassNode BUILDER_METADATA = ClassHelper.make(SchemaBuilderMetadata.class);
     private static final ClassNode KLUM_BUILDER = ClassHelper.make(KlumBuilder.class);
     private static final ClassNode BUILDER_FACTORY_PROVIDER = ClassHelper.make(BuilderFactoryProvider.class);
     private static final ClassNode DELEGATES_TO = ClassHelper.make(DelegatesTo.class);
@@ -121,7 +120,7 @@ public final class GeneratedDslSupport {
         addFactoryProviderInterface();
         ClassNode implementationSelfModel = configureBuilderImplementation(builderImplementation);
         ClassNode publicBuilder = builderInterfaceFor(builderInterface, model, implementationSelfModel);
-        AnnotationNode metadata = new AnnotationNode(BUILDER_METADATA);
+        AnnotationNode metadata = new AnnotationNode(SCHEMA_BUILDER_METADATA);
         metadata.setMember("generator", constX(DSLASTTransformation.class.getName()));
         metadata.setMember("interfaceName", constX(publicBuilder.redirect().getName()));
         builderImplementation.addAnnotation(metadata);
@@ -208,7 +207,7 @@ public final class GeneratedDslSupport {
     }
 
     static boolean isSchemaBuilder(ClassNode type) {
-        return getAnnotation(type, BUILDER_METADATA) != null;
+        return getAnnotation(type, SCHEMA_BUILDER_METADATA) != null;
     }
 
     static void markBuilderScaffolding(MethodNode method, Class<?> generator, Collection<String> tags) {
@@ -622,7 +621,7 @@ public final class GeneratedDslSupport {
     }
 
     private static String generatedLink(ClassNode implementation) {
-        AnnotationNode builder = getAnnotation(implementation, BUILDER_METADATA);
+        AnnotationNode builder = getAnnotation(implementation, SCHEMA_BUILDER_METADATA);
         if (builder != null && builder.getMember("interfaceName") instanceof ConstantExpression link)
             return link.getText();
         AnnotationNode generated = getAnnotation(implementation, KLUM_GENERATED);
