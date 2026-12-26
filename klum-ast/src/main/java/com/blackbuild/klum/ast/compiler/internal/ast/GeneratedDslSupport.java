@@ -211,7 +211,7 @@ public final class GeneratedDslSupport {
     }
 
     static void markBuilderScaffolding(MethodNode method, Class<?> generator, Collection<String> tags) {
-        if (getAnnotation(method, KLUM_GENERATED) != null) return;
+        if (!method.getAnnotations(KLUM_GENERATED).isEmpty()) return;
         method.addAnnotation(createGeneratedAnnotation(generator, tags));
         method.setNodeMetaData(SCAFFOLDING_METADATA_KEY, Boolean.TRUE);
     }
