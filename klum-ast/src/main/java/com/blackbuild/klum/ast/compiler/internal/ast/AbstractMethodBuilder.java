@@ -209,6 +209,7 @@ public abstract class AbstractMethodBuilder<T extends AbstractMethodBuilder<?>> 
             method.addAnnotation(deprecationType.toNode());
 
         if (!hasAnnotation(target, KLUM_GENERATED_CLASSNODE)) {
+            // Default Builder exclusions replaced the type marker. Explicit generator tags already project to the public API.
             if (generator == DSLASTTransformation.class && GeneratedDslSupport.isSchemaBuilder(target))
                 GeneratedDslSupport.markBuilderScaffolding(method, generator, tags);
             else

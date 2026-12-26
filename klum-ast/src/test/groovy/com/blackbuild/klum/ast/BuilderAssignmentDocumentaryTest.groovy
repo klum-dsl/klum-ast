@@ -41,6 +41,7 @@ import java.util.jar.JarOutputStream
 class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
 
     @Issue('1227')
+    @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Schema-Provenance.md#migrate-direct-annotation-reads-in-43')
     def 'the authored assignment body is private and dispatch retains its synthetic marker'() {
         given:
         createClass(SCHEMA)

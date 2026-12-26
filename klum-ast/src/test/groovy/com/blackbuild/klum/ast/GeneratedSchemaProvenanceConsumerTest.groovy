@@ -68,16 +68,35 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
         Path parent = artifact(root, 'parent', parentProducer, named, [
                 'Service.groovy': '''
                     package fixture.parent
+                    import com.blackbuild.klum.ast.Builder
                     import com.blackbuild.klum.ast.DSL
-                    @DSL abstract class Service { String name }
+                    @DSL abstract class Service {
+                        String name
+                        String region
+
+                        @Builder.Method
+                        @Builder.Assignment
+                        void regions(Map<String, String> values) {
+                            setRegion(values.get('primary'))
+                        }
+                    }
                 '''
         ], 'module fixture.parent { requires com.blackbuild.klum.ast.runtime; exports fixture.parent; opens fixture.parent to com.blackbuild.klum.ast.runtime; }', parentVersion, legacyParent)
         Path child = artifact(root, 'child', withCompiler(dependencies, childCompiler) + [parent], named, [
                 'WebService.groovy': '''
                     package fixture.child
+                    import com.blackbuild.klum.ast.Builder
                     import com.blackbuild.klum.ast.DSL
                     import fixture.parent.Service
-                    @DSL class WebService extends Service { int port }
+                    @DSL class WebService extends Service {
+                        int port
+
+                        @Builder.Method
+                        @Builder.Assignment
+                        void regions(Map<String, String> values) {
+                            setRegion(values.get('backup'))
+                        }
+                    }
                 '''
         ], 'module fixture.child { requires com.blackbuild.klum.ast.runtime; requires fixture.parent; exports fixture.child; opens fixture.child to com.blackbuild.klum.ast.runtime; }', RELEASE_CANDIDATE)
         List<Path> clients = runtime + [parent, child]
@@ -85,6 +104,7 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
                 'GroovyClient.groovy': """
                     package fixture.consumer
                     import groovy.transform.CompileStatic
+                    import com.blackbuild.klum.ast.AssignmentStrategy
                     import com.blackbuild.klum.ast.runtime.SchemaCompilerProvenance
                     import fixture.parent.Service
                     import fixture.child.WebService
@@ -95,8 +115,13 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
                         static void verify() {
                             assert compilerVersion(Service) == '$parentVersion'
                             assert compilerVersion(WebService) == '4.2.0-rc.7+producer'
-                            def web = WebService.Create.With { name 'web'; port 8080 }
-                            assert web.name == 'web' && web.port == 8080
+                            def web = WebService.Create.With {
+                                name 'web'
+                                port 8080
+                                regions(AssignmentStrategy.SET, [primary: 'parent', backup: 'child'])
+                                regions(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, [:])
+                            }
+                            assert web.name == 'web' && web.port == 8080 && web.region == 'child'
                         }
                     }
                 """,

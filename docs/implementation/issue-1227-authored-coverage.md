@@ -20,9 +20,10 @@ String assignment body and the protected dispatch bridges keep their synthetic f
 
 `GeneratedSchemaProvenanceConsumerTest` compiles the parent and child into separate JARs, projects source mirrors
 through AnnoDocimal, and runs statically compiled Groovy and Java consumers with the candidate runtime.
-Groovy 4 and 5 also run those consumers as named modules with the existing exports. The test removes the
-child's provenance marker in an isolated negative control so that declared lookup can be checked against a
-marked parent.
+Groovy 4 and 5 also run those consumers as named modules with the existing exports. The Groovy client invokes
+the parent's explicit assignment overload and observes the child's override, then verifies a skipped call.
+The test removes the child's provenance marker in an isolated negative control to check declared lookup
+against a marked parent.
 
 The test defaults to two distinct emitter strings on the current compiler. To qualify an actual earlier producer,
 set `legacyProducerClasspath` below to the three original Maven Central JARs
@@ -64,7 +65,8 @@ python3 docs/implementation/fixtures/authored-coverage/qualify.py \
 
 The [fixture](fixtures/authored-coverage/AuthoredCoverage.groovy) runs two opposing inputs against the same
 compiled directory. The script analyzes those exact classes using the standard JaCoCo CLI and retains execution
-data, XML and class files in its output directory. It records SHA-256 identities for the inputs. The assertions cover
+data, XML, class files and `javap` line tables in its output directory. It records SHA-256 identities for the inputs.
+The assertions cover
 the authored getter, moved Builder method, private assignment body and one closure body. The client asserts values
 that require the generated configuration method and the assignment wrapper to run. The report asserts that their
 names and the dispatch bridge are absent. Groovy's class initializers may still appear in the report.

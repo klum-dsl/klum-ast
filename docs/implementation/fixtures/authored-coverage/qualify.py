@@ -14,6 +14,11 @@ SCHEMA = f"{PACKAGE}/Endpoint"
 BUILDER = f"{SCHEMA}$Builder"
 BODY = "$klum$assignmentBody$routing"
 DISPATCH = "$klum$assignmentDispatch$routing"
+MARKERS = {
+    line.split("// coverage: ")[1]: number
+    for number, line in enumerate(FIXTURE.read_text().splitlines(), start=1)
+    if "// coverage: " in line
+}
 
 
 def run(*args):
@@ -41,20 +46,15 @@ def check_report(report, direction):
 
     source = package.find(f"sourcefile[@name='{FIXTURE.name}']")
     lines = {int(line.attrib["nr"]): line.attrib for line in source.findall("line")}
-    markers = {
-        line.split("// coverage: ")[1]: number
-        for number, line in enumerate(FIXTURE.read_text().splitlines(), start=1)
-        if "// coverage: " in line
-    }
     for method in ("getter", "moved", "assignment"):
-        branch = lines[markers[f"{method} branch"]]
+        branch = lines[MARKERS[f"{method} branch"]]
         assert int(branch["mb"]) > 0 and int(branch["cb"]) > 0, (method, branch)
         for arm in ("positive", "negative"):
-            line = lines[markers[f"{method} {arm}"]]
+            line = lines[MARKERS[f"{method} {arm}"]]
             assert (int(line["ci"]) > 0) == (arm == direction), (method, arm, line)
             assert (int(line["mi"]) > 0) == (arm != direction), (method, arm, line)
-    assert int(closure_bodies[0].attrib["line"]) == markers["closure"]
-    closure_line = lines[markers["closure"]]
+    assert int(closure_bodies[0].attrib["line"]) == MARKERS["closure"]
+    closure_line = lines[MARKERS["closure"]]
     assert int(closure_line["ci"]) > 0 and int(closure_line["mi"]) == 0, closure_line
     print(f"{direction}: Schema methods {sorted(schema_methods)}, Builder methods {sorted(builder_methods)}")
     print(f"{direction}: opposing authored lines and branches, one closure body, generated exclusions verified")
@@ -84,6 +84,11 @@ def main():
 
     run(args.java, "-cp", args.compiler_classpath, "org.codehaus.groovy.tools.FileSystemCompiler",
         "-d", classes, FIXTURE)
+    javap = Path(args.java).with_name("javap")
+    inputs = sorted(classes.rglob("*.class"))
+    line_tables = subprocess.check_output([javap, "-p", "-l", *inputs], text=True)
+    (args.output / "line-tables.txt").write_text(line_tables)
+    assert line_tables.count(f"line {MARKERS['closure']}:") == 1
     runtime = os.pathsep.join((str(classes), args.runtime_classpath))
     for direction in ("positive", "negative"):
         data = args.output / f"{direction}.exec"
