@@ -169,8 +169,9 @@ final class BuilderAssignment {
                 .documentationTitle("Runs Builder configuration with a receiver-local assignment strategy.")
                 .statement(builderHook("$klum$withAssignmentPolicy", args(varX("strategy"), varX("closure")),
                         param(STRATEGY, "strategy"), param(CLOSURE_TYPE, "closure")))
-                .addTo(builder)
-                .addAnnotation(createGeneratedAnnotation(BuilderAssignment.class, List.of(SCOPE_TAG)));
+                .generatedBy(BuilderAssignment.class)
+                .tag(SCOPE_TAG)
+                .addTo(builder);
     }
 
     private static void checkInheritedOverloads(ClassNode builder, SourceUnit source, MethodNode method) {
@@ -390,8 +391,7 @@ final class BuilderAssignment {
                 .statement(builderHook("$klum$assertAssignmentMutable", ArgumentListExpression.EMPTY_ARGUMENTS))
                 .statement(callX(classX(Objects.class), "requireNonNull", args(mode, constX("strategy"))));
         overload.statement(assignWhenAccepted(target, value, accepts(mode, value)));
-        overload.addTo(builder)
-                .addAnnotation(createGeneratedAnnotation(BuilderAssignment.class, List.of(OVERLOAD_TAG)));
+        overload.generatedBy(BuilderAssignment.class).tag(OVERLOAD_TAG).addTo(builder);
     }
 
     private static Statement assignWhenAccepted(MethodNode target, VariableExpression value, Expression accepted) {

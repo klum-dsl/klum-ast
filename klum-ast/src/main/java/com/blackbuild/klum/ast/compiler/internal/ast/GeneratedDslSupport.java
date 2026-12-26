@@ -25,9 +25,10 @@ package com.blackbuild.klum.ast.compiler.internal.ast;
 
 import com.blackbuild.annodocimal.ast.AstDocumentation;
 import com.blackbuild.klum.ast.KlumGenerated;
-import com.blackbuild.klum.ast.runtime.generated.GeneratedKlumBuilder;
 import com.blackbuild.klum.ast.runtime.KlumBuilder;
 import com.blackbuild.klum.ast.runtime.KlumFactory.BuilderFactoryProvider;
+import com.blackbuild.klum.ast.runtime.generated.GeneratedKlumBuilder;
+import com.blackbuild.klum.ast.runtime.generated.SchemaBuilderMetadata;
 import groovy.lang.DelegatesTo;
 import org.codehaus.groovy.ast.AnnotatedNode;
 import org.codehaus.groovy.ast.AnnotationNode;
@@ -47,6 +48,7 @@ import org.codehaus.groovy.ast.tools.GenericsUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +63,7 @@ import static groovyjarjarasm.asm.Opcodes.ACC_ABSTRACT;
 import static groovyjarjarasm.asm.Opcodes.ACC_INTERFACE;
 import static groovyjarjarasm.asm.Opcodes.ACC_PUBLIC;
 import static groovyjarjarasm.asm.Opcodes.ACC_STATIC;
+import static org.codehaus.groovy.ast.tools.GeneralUtils.constX;
 
 /** Builds and links the public {@code Foo_DSL} contract for one transformed DSL Object. */
 public final class GeneratedDslSupport {
@@ -69,12 +72,14 @@ public final class GeneratedDslSupport {
     public static final String PUBLIC_INTERFACE_METADATA_KEY = GeneratedDslSupport.class.getName() + ".publicInterface";
     static final String RELATIONSHIP_CREATOR_METADATA_KEY = GeneratedDslSupport.class.getName() + ".relationshipCreator";
     private static final String BUILDER_PLACEHOLDER_METADATA_KEY = GeneratedDslSupport.class.getName() + ".builderPlaceholder";
+    private static final String SCAFFOLDING_METADATA_KEY = GeneratedDslSupport.class.getName() + ".scaffolding";
     private static final String API_METHOD_METADATA_KEY = GeneratedDslSupport.class.getName() + ".apiMethod";
     public static final String API_TAG = "dsl-support-api";
     public static final String RELATIONSHIP_CREATOR_TAG = "dsl-support-relationship-creator";
     public static final String INTERFACE_LINK_TAG = "dsl-support-interface:";
 
     private static final ClassNode KLUM_GENERATED = ClassHelper.make(KlumGenerated.class);
+    private static final ClassNode BUILDER_METADATA = ClassHelper.make(SchemaBuilderMetadata.class);
     private static final ClassNode KLUM_BUILDER = ClassHelper.make(KlumBuilder.class);
     private static final ClassNode BUILDER_FACTORY_PROVIDER = ClassHelper.make(BuilderFactoryProvider.class);
     private static final ClassNode DELEGATES_TO = ClassHelper.make(DelegatesTo.class);
@@ -115,7 +120,12 @@ public final class GeneratedDslSupport {
         addParentBuilderInterface();
         addFactoryProviderInterface();
         ClassNode implementationSelfModel = configureBuilderImplementation(builderImplementation);
-        link(builderImplementation, builderInterfaceFor(builderInterface, model, implementationSelfModel));
+        ClassNode publicBuilder = builderInterfaceFor(builderInterface, model, implementationSelfModel);
+        AnnotationNode metadata = new AnnotationNode(BUILDER_METADATA);
+        metadata.setMember("generator", constX(DSLASTTransformation.class.getName()));
+        metadata.setMember("interfaceName", constX(publicBuilder.redirect().getName()));
+        builderImplementation.addAnnotation(metadata);
+        link(builderImplementation, publicBuilder);
     }
 
     public static GeneratedDslSupport create(ClassNode model, ClassNode builderImplementation) {
@@ -195,6 +205,16 @@ public final class GeneratedDslSupport {
         GeneratedDslSupport support = of(model);
         support.implementations.forEach(support::projectImplementation);
         NamedMapMetadata.complete(model);
+    }
+
+    static boolean isSchemaBuilder(ClassNode type) {
+        return getAnnotation(type, BUILDER_METADATA) != null;
+    }
+
+    static void markBuilderScaffolding(MethodNode method, Class<?> generator, Collection<String> tags) {
+        if (getAnnotation(method, KLUM_GENERATED) != null) return;
+        method.addAnnotation(createGeneratedAnnotation(generator, tags));
+        method.setNodeMetaData(SCAFFOLDING_METADATA_KEY, Boolean.TRUE);
     }
 
     static void markRelationshipCreator(MethodNode method) {
@@ -326,7 +346,8 @@ public final class GeneratedDslSupport {
         implementation.addInterface(publicInterface);
         implementation.setNodeMetaData(PUBLIC_INTERFACE_METADATA_KEY, publicInterface);
         implementations.put(implementation, publicInterface.redirect());
-        appendGeneratedTag(implementation, INTERFACE_LINK_TAG + publicInterface.redirect().getName());
+        if (!isSchemaBuilder(implementation))
+            appendGeneratedTag(implementation, INTERFACE_LINK_TAG + publicInterface.redirect().getName());
     }
 
     private void projectImplementation(ClassNode implementation, ClassNode publicInterface) {
@@ -381,7 +402,10 @@ public final class GeneratedDslSupport {
                 EmptyStatement.INSTANCE
         );
         apiMethod.setGenericsTypes(projectGenericsTypes(implementationMethod.getGenericsTypes()));
-        copyAnnotationsFromSourceToTarget(implementationMethod, apiMethod, Collections.emptyList());
+        // Preserve the public method metadata when exclusions move from the implementation type to its bytecode.
+        copyAnnotationsFromSourceToTarget(implementationMethod, apiMethod,
+                Boolean.TRUE.equals(implementationMethod.getNodeMetaData(SCAFFOLDING_METADATA_KEY))
+                        ? List.of(KLUM_GENERATED) : Collections.emptyList());
         copyProjectedDocumentation(implementationMethod, apiMethod);
         publicInterface.addMethod(apiMethod);
         implementationMethod.setNodeMetaData(API_METHOD_METADATA_KEY, apiMethod);
@@ -598,6 +622,9 @@ public final class GeneratedDslSupport {
     }
 
     private static String generatedLink(ClassNode implementation) {
+        AnnotationNode builder = getAnnotation(implementation, BUILDER_METADATA);
+        if (builder != null && builder.getMember("interfaceName") instanceof ConstantExpression link)
+            return link.getText();
         AnnotationNode generated = getAnnotation(implementation, KLUM_GENERATED);
         if (generated == null) return null;
         Expression tags = generated.getMember("tags");

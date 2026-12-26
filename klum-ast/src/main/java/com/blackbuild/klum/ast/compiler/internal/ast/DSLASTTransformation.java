@@ -36,6 +36,7 @@ import com.blackbuild.klum.ast.runtime.DefaultKlumPhase;
 import com.blackbuild.klum.ast.runtime.internal.InternalKlumBuilder;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedKlumBuilder;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedSchema;
+import com.blackbuild.klum.ast.runtime.generated.SchemaProvenance;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedMaterializationToken;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedModelSupport;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedObjectState;
@@ -269,11 +270,9 @@ public class DSLASTTransformation extends AbstractASTTransformation implements C
     }
 
     private boolean addCompilerProvenance() {
-        ClassNode markerType = make(GeneratedSchema.class);
-        if (!annotatedClass.getAnnotations(markerType).isEmpty()) {
-            addCompileError(sourceUnit, "GeneratedSchema is compiler-owned metadata; remove the handwritten marker.", annotatedClass);
+        ClassNode markerType = make(SchemaProvenance.class);
+        if (!rejectHandwrittenProvenance(make(GeneratedSchema.class)) || !rejectHandwrittenProvenance(markerType))
             return false;
-        }
         try {
             AnnotationNode marker = new AnnotationNode(markerType);
             marker.setMember("format", constX(1));
@@ -284,6 +283,13 @@ public class DSLASTTransformation extends AbstractASTTransformation implements C
             addCompileError(sourceUnit, e.getMessage(), annotatedClass);
             return false;
         }
+    }
+
+    private boolean rejectHandwrittenProvenance(ClassNode markerType) {
+        if (annotatedClass.getAnnotations(markerType).isEmpty()) return true;
+        addCompileError(sourceUnit, markerType.getNameWithoutPackage()
+                + " is compiler-owned metadata; remove the handwritten marker.", annotatedClass);
+        return false;
     }
 
     private void diagnoseCopyFromOverrides() {
@@ -502,7 +508,6 @@ public class DSLASTTransformation extends AbstractASTTransformation implements C
         else
             parentProxy.setRedirect(builderClass);
 
-        builderClass.addAnnotation(createGeneratedAnnotation(DSLASTTransformation.class));
         GeneratedDslSupport.create(annotatedClass, builderClass);
     }
 
@@ -736,14 +741,14 @@ public class DSLASTTransformation extends AbstractASTTransformation implements C
                 params(param(makeClassSafe(Class.class), MODEL_TYPE_PARAMETER), param(STRING_TYPE, "key")),
                 NO_EXCEPTIONS,
                 internalBody
-        );
+        ).addAnnotation(createGeneratedAnnotation(DSLASTTransformation.class));
 
         builderClass.addConstructor(
                 ACC_PROTECTED,
                 params(param(STRING_TYPE, "key")),
                 NO_EXCEPTIONS,
                 block(ctorThisS(args(classX(annotatedClass), varX("key"))))
-        );
+        ).addAnnotation(createGeneratedAnnotation(DSLASTTransformation.class));
     }
 
     private void createModelConstructor() {
@@ -786,7 +791,7 @@ public class DSLASTTransformation extends AbstractASTTransformation implements C
                 ),
                 NO_EXCEPTIONS,
                 body
-        );
+        ).addAnnotation(createGeneratedAnnotation(DSLASTTransformation.class));
     }
 
     private void createModelAllocationHook() {

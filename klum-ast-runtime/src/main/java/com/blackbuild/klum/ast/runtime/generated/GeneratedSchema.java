@@ -23,16 +23,16 @@
  */
 package com.blackbuild.klum.ast.runtime.generated;
 
+import com.blackbuild.klum.ast.runtime.SchemaCompilerProvenance;
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Compiler-emitted provenance of one transformed Schema class, including abstract Schemas.
- * This annotation is generated metadata, not a handwritten Schema option or extension point.
- * Read it with {@link Class#getDeclaredAnnotation(Class)}; generated support classes are not marked.
- * An absent marker conveys no compiler provenance.
+ * Legacy compiler-emitted provenance retained for existing Schema artifacts.
+ * Use {@link SchemaCompilerProvenance#findDeclared(Class)} to read provenance across compiler releases.
  *
  * <p>The compiler version identifies the emitter only. It establishes no minimum runtime,
  * compatibility guarantee, or version comparison policy.</p>

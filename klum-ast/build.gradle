@@ -55,6 +55,11 @@ gradle.projectsEvaluated {
         systemProperty('klumRuntimePom', klumRuntimePom.get().asFile)
         systemProperty('klumBomPom', klumBomPom.get().asFile)
         systemProperty('klumVersion', project.version.toString())
+        if (providers.gradleProperty('legacyProvenanceProducerClasspath').isPresent()) {
+            def legacyProducer = providers.gradleProperty('legacyProvenanceProducerClasspath').get()
+            inputs.files(legacyProducer.split(File.pathSeparator))
+            systemProperty('legacyProvenanceProducerClasspath', legacyProducer)
+        }
         systemProperty('annoDocimalVersion', libs.versions.annodocimal.get())
         systemProperty('klumCompilerClasses', tasks.named('compileJava', JavaCompile).get().destinationDirectory.get().asFile)
         systemProperty('klumJacksonJar', project(':klum-ast-jackson').tasks.named('jar').flatMap { it.archiveFile }.get().asFile)
