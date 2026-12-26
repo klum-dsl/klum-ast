@@ -40,6 +40,7 @@ import org.gradle.api.publish.maven.tasks.AbstractPublishToMaven;
 import org.gradle.plugins.ide.idea.IdeaPlugin;
 import org.gradle.plugins.ide.idea.model.IdeaModel;
 
+import java.util.List;
 import java.util.Set;
 
 @NonNullApi
@@ -77,7 +78,8 @@ public class KlumAstSchemaPlugin extends AbstractKlumPlugin<KlumSchemaExtension>
         jsonSchema.getBodyRootTypes().convention(Set.of());
         jsonSchema.getClasspath().from(main.getRuntimeClasspath(), project.getConfigurations().getByName("groovy"));
         jsonSchema.getOutputDirectory().convention(project.getLayout().getBuildDirectory().dir("generated/klum-json-schema"));
-        project.getTasks().register("generateKlumJsonSchema", GenerateKlumJsonSchema.class, task -> {
+        TaskProvider<GenerateKlumJsonSchema> generateJson = project.getTasks()
+                .register("generateKlumJsonSchema", GenerateKlumJsonSchema.class, task -> {
             task.setGroup("klum");
             task.setDescription("Generates Draft 2020-12 JSON Schema for explicitly selected public Builder contracts.");
             task.getRootTypes().set(jsonSchema.getRootTypes());
@@ -85,6 +87,8 @@ public class KlumAstSchemaPlugin extends AbstractKlumPlugin<KlumSchemaExtension>
             task.getClasspath().from(jsonSchema.getClasspath());
             task.getOutputDirectory().set(jsonSchema.getOutputDirectory());
         });
+        KlumPrepareIde.addDependency(project, jsonSchema.getRootTypes().zip(jsonSchema.getBodyRootTypes(),
+                (roots, bodyRoots) -> roots.isEmpty() && bodyRoots.isEmpty() ? List.of() : List.of(generateJson)));
         TaskProvider<ValidateKlumSchemaModule> validateModule = project.getTasks().register(
                 "validateKlumSchemaModule",
                 ValidateKlumSchemaModule.class,

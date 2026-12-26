@@ -65,6 +65,24 @@ dependency, the convention plugin keeps Groovy core compile-only for production 
 can declare versionless `implementation 'org.apache.groovy:groovy'` (or the Groovy 3 group).
 Spock and dependencies declared only for tests stay off production classpaths, including when Spock is skipped.
 
+## Prepare IDE artifacts with Takt
+
+Apply the optional `com.blackbuild.takt.ide` plugin in the root build script:
+
+```groovy
+plugins {
+    id 'com.blackbuild.takt.ide' version '0.1.1'
+}
+```
+
+Run `./gradlew :prepareIde` after cleaning the build or changing the Schema. KlumAST contributes the existing root
+source-mirror aggregate, which also refreshes the shared GDSL directory. Schema projects contribute JSON Schema
+generation when either [root selection](Json-Schema.md#choose-the-root-shape) contains an entry. Model projects
+contribute GDSL materialization when [binary GDSL consumption](Portable-GDSL.md#consume-a-published-binary-schema)
+is enabled. Each artifact uses its producer's usual output location.
+
+The individual producer tasks remain available for manual refresh. IDE sync and editor activation are separate steps.
+
 ## `com.blackbuild.klum-ast-schema`
 
 This plugin is used in Schema projects (as well as a DSL Object `api` project in a [Layer 3](Layer3.md) layout). It does
@@ -102,7 +120,8 @@ klumSchema.jsonSchema {
 
 `generateKlumJsonSchema` writes human-readable Draft 2020-12 files without executing Schema code. The example produces
 `example.Deployment.schema.json` and `example.Deployment.builder-body.schema.json` below
-`build/generated/klum-json-schema`. The task is selected explicitly and adds no publication wiring. See
+`build/generated/klum-json-schema`. Run the task directly or through [Takt IDE preparation](#prepare-ide-artifacts-with-takt).
+Generation adds no publication wiring. See
 [JSON Schema generation](Json-Schema.md#choose-the-root-shape) for root-key ownership, classpath configuration,
 cache/output behavior and structural limits.
 

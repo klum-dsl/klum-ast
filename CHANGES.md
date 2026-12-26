@@ -2,6 +2,10 @@
 
 ## Features
 
+- Contribute KlumAST's source mirrors, opted-in Model GDSL and configured JSON Schema generation to the root
+  [Takt IDE preparation task](docs/user/Gradle-Plugins.md#prepare-ide-artifacts-with-takt) when the build explicitly
+  applies Takt IDE. Related: [#1196](https://github.com/klum-dsl/klum-ast/issues/1196).
+
 - Add [explicit enum field metadata](docs/user/Advanced-Techniques.md#enum-field-metadata) on ordinary scalar,
   List, and Map fields of concrete standalone Schemas. Set it with a typed `fieldName$` Builder call and read
   the effective value from the completed Model. Successful `ALWAYS_REPLACE` copies from a completed Model of
