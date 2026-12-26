@@ -58,6 +58,7 @@ public abstract class AbstractMethodBuilder<T extends AbstractMethodBuilder<?>> 
     protected final String name;
     protected final List<ClassNode> exceptions = new ArrayList<>();
     protected final Set<String> tags = new HashSet<>();
+    private Class<?> generator = DSLASTTransformation.class;
     protected int modifiers;
     protected ClassNode returnType = ClassHelper.VOID_TYPE;
     protected DeprecationType deprecationType;
@@ -116,6 +117,11 @@ public abstract class AbstractMethodBuilder<T extends AbstractMethodBuilder<?>> 
 
     public T withDocumentation(Consumer<KlumDocumentation> action) {
         action.accept(documentation);
+        return (T) this;
+    }
+
+    T generatedBy(Class<?> generator) {
+        this.generator = generator;
         return (T) this;
     }
 
@@ -202,8 +208,13 @@ public abstract class AbstractMethodBuilder<T extends AbstractMethodBuilder<?>> 
         if (deprecationType != null)
             method.addAnnotation(deprecationType.toNode());
 
-        if (!hasAnnotation(target, KLUM_GENERATED_CLASSNODE))
-            method.addAnnotation(createGeneratedAnnotation(DSLASTTransformation.class, tags));
+        if (!hasAnnotation(target, KLUM_GENERATED_CLASSNODE)) {
+            // Default Builder exclusions replaced the type marker. Explicit generator tags already project to the public API.
+            if (generator == DSLASTTransformation.class && GeneratedDslSupport.isSchemaBuilder(target))
+                GeneratedDslSupport.markBuilderScaffolding(method, generator, tags);
+            else
+                method.addAnnotation(createGeneratedAnnotation(generator, tags));
+        }
         postProcessMethod(method);
         return method;
     }

@@ -8,6 +8,10 @@ Parent decisions: [ADR 0015](../adr/0015-generated-schema-runtime-linkage.md),
 [ADR 0019](../adr/0019-published-showcase-consumer-verification.md), and
 [ADR 0011](../adr/0011-shared-multi-groovy-compatibility-contract.md).
 
+For the 4.3 marker transition and the supported reader of both encodings, see
+[#1227's implementation record](issue-1227-authored-coverage.md) and
+[the consumer migration](../user/Schema-Provenance.md#migrate-direct-annotation-reads-in-43).
+
 ## Maintainer decision and delivery scope
 
 **RF-1, generated compiler provenance, is the primary 4.2 objective.** Provenance records which compiler actually

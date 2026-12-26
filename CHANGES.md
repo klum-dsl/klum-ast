@@ -2,6 +2,12 @@
 
 ## Features
 
+- Report authored Schema and Builder code in standard JaCoCo when Schemas are rebuilt. Use
+  `SchemaCompilerProvenance.findDeclared(Class<?>)` to read compiler provenance across both marker encodings.
+  Direct `GeneratedSchema` reflection returns `null` on newly emitted Schemas. See
+  [migration guidance](docs/user/Schema-Provenance.md#migrate-direct-annotation-reads-in-43) and
+  [#1227](https://github.com/klum-dsl/klum-ast/issues/1227).
+
 - Contribute KlumAST's source mirrors, opted-in Model GDSL and configured JSON Schema generation to the root
   [Takt IDE preparation task](docs/user/Gradle-Plugins.md#prepare-ide-artifacts-with-takt) when the build explicitly
   applies Takt IDE. Related: [#1196](https://github.com/klum-dsl/klum-ast/issues/1196).

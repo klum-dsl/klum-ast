@@ -43,11 +43,12 @@ import java.util.jar.JarEntry
 import java.util.jar.JarFile
 import java.util.jar.JarOutputStream
 
-/** Local artifact qualification, not historical compatibility or published-coordinate evidence. */
-@Issue('896')
+/** Isolated artifact qualification, optionally with a released producer for the binary parent. */
+@Issue(['896', '1227'])
 class GeneratedSchemaProvenanceConsumerTest extends Specification {
     private static final String RESOURCE = 'META-INF/klum-ast/compiler.properties'
-    private static final String MARKER_DESCRIPTOR = 'Lcom/blackbuild/klum/ast/runtime/generated/GeneratedSchema;'
+    private static final String MARKER_DESCRIPTOR = 'Lcom/blackbuild/klum/ast/runtime/generated/SchemaProvenance;'
+    private static final String LEGACY_VERSION = '4.3.0-m.5'
     private static final String DEVELOPMENT = '4.2.0-dev.471+producer'
     private static final String RELEASE_CANDIDATE = '4.2.0-rc.7+producer'
     @Rule TemporaryFolder temporaryFolder = new TemporaryFolder()
@@ -56,55 +57,93 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
         given:
         Path root = temporaryFolder.newFolder().toPath()
         List<Path> dependencies = compilerJars()
-        Path parentCompiler = compilerWithProvenance(root, 'development', 'compilerVersion=' + DEVELOPMENT)
+        String legacyClasspath = System.getProperty('legacyProvenanceProducerClasspath')
+        boolean legacyParent = legacyClasspath != null
+        String parentVersion = legacyParent ? LEGACY_VERSION : DEVELOPMENT
+        List<Path> parentProducer = legacyParent
+                ? legacyProducer(dependencies, legacyClasspath)
+                : withCompiler(dependencies, compilerWithProvenance(root, 'development', 'compilerVersion=' + DEVELOPMENT))
         Path childCompiler = compilerWithProvenance(root, 'candidate', 'compilerVersion=' + RELEASE_CANDIDATE)
         List<Path> runtime = dependencies.findAll { !isCompiler(it) }
-        Path parent = artifact(root, 'parent', withCompiler(dependencies, parentCompiler), named, [
+        Path parent = artifact(root, 'parent', parentProducer, named, [
                 'Service.groovy': '''
                     package fixture.parent
+                    import com.blackbuild.klum.ast.Builder
                     import com.blackbuild.klum.ast.DSL
-                    @DSL abstract class Service { String name }
+                    @DSL abstract class Service {
+                        String name
+                        String region
+
+                        @Builder.Method
+                        @Builder.Assignment
+                        void regions(Map<String, String> values) {
+                            setRegion(values.get('primary'))
+                        }
+                    }
                 '''
-        ], 'module fixture.parent { requires com.blackbuild.klum.ast.runtime; exports fixture.parent; opens fixture.parent to com.blackbuild.klum.ast.runtime; }')
+        ], 'module fixture.parent { requires com.blackbuild.klum.ast.runtime; exports fixture.parent; opens fixture.parent to com.blackbuild.klum.ast.runtime; }', parentVersion, legacyParent)
         Path child = artifact(root, 'child', withCompiler(dependencies, childCompiler) + [parent], named, [
                 'WebService.groovy': '''
                     package fixture.child
+                    import com.blackbuild.klum.ast.Builder
                     import com.blackbuild.klum.ast.DSL
                     import fixture.parent.Service
-                    @DSL class WebService extends Service { int port }
+                    @DSL class WebService extends Service {
+                        int port
+
+                        @Builder.Method
+                        @Builder.Assignment
+                        void regions(Map<String, String> values) {
+                            setRegion(values.get('backup'))
+                        }
+                    }
                 '''
-        ], 'module fixture.child { requires com.blackbuild.klum.ast.runtime; requires fixture.parent; exports fixture.child; opens fixture.child to com.blackbuild.klum.ast.runtime; }')
+        ], 'module fixture.child { requires com.blackbuild.klum.ast.runtime; requires fixture.parent; exports fixture.child; opens fixture.child to com.blackbuild.klum.ast.runtime; }', RELEASE_CANDIDATE)
         List<Path> clients = runtime + [parent, child]
         Path consumer = artifact(root, 'consumer', clients, named, [
-                'GroovyClient.groovy': '''
+                'GroovyClient.groovy': """
                     package fixture.consumer
                     import groovy.transform.CompileStatic
-                    import com.blackbuild.klum.ast.runtime.generated.GeneratedSchema
+                    import com.blackbuild.klum.ast.AssignmentStrategy
+                    import com.blackbuild.klum.ast.runtime.SchemaCompilerProvenance
                     import fixture.parent.Service
                     import fixture.child.WebService
                     @CompileStatic class GroovyClient {
                         static String compilerVersion(Class<?> type) {
-                            type.getDeclaredAnnotation(GeneratedSchema).compilerVersion()
+                            SchemaCompilerProvenance.findDeclared(type).orElseThrow().compilerVersion()
                         }
                         static void verify() {
-                            assert compilerVersion(Service) == '4.2.0-dev.471+producer'
+                            assert compilerVersion(Service) == '$parentVersion'
                             assert compilerVersion(WebService) == '4.2.0-rc.7+producer'
-                            assert WebService.Create.With { name 'web'; port 8080 }.port == 8080
+                            def web = WebService.Create.With {
+                                name 'web'
+                                port 8080
+                                regions(AssignmentStrategy.SET, [primary: 'parent', backup: 'child'])
+                                regions(AssignmentStrategy.SKIP_NULL_OR_NEUTRAL, [:])
+                            }
+                            assert web.name == 'web' && web.port == 8080 && web.region == 'child'
                         }
                     }
-                ''',
-                'Main.java': '''
+                """,
+                'Main.java': """
                     package fixture.consumer;
+                    import com.blackbuild.klum.ast.runtime.SchemaCompilerProvenance;
                     import com.blackbuild.klum.ast.runtime.generated.GeneratedSchema;
+                    import com.blackbuild.klum.ast.KlumGenerated;
+                    import com.blackbuild.klum.ast.runtime.generated.SchemaBuilderMetadata;
                     import fixture.parent.Service;
                     import fixture.child.WebService;
                     public class Main {
                         public static void main(String[] args) throws Exception {
                             for (Class<?> type : new Class<?>[]{Service.class, WebService.class}) {
-                                GeneratedSchema marker = type.getDeclaredAnnotation(GeneratedSchema.class);
-                                String expected = type == Service.class ? "4.2.0-dev.471+producer" : "4.2.0-rc.7+producer";
+                                SchemaCompilerProvenance marker = SchemaCompilerProvenance.findDeclared(type).orElseThrow();
+                                String expected = type == Service.class ? "$parentVersion" : "$RELEASE_CANDIDATE";
                                 if (marker.format() != 1 || !marker.compilerVersion().equals(expected)) throw new AssertionError(type);
-                                if (type.getDeclaredAnnotationsByType(GeneratedSchema.class).length != 1) throw new AssertionError(type);
+                                boolean old = type == Service.class && $legacyParent;
+                                if ((type.getDeclaredAnnotation(GeneratedSchema.class) != null) != old) throw new AssertionError(type);
+                                Class<?> builder = Class.forName(type.getName() + "\$Builder");
+                                if ((builder.getDeclaredAnnotation(KlumGenerated.class) != null) != old) throw new AssertionError(builder);
+                                if ((builder.getDeclaredAnnotation(SchemaBuilderMetadata.class) == null) != old) throw new AssertionError(builder);
                             }
                             if (GeneratedSchema.class.getDeclaredMethods().length != 2) throw new AssertionError("marker members");
                             try { Class.forName("com.blackbuild.klum.ast.compiler.internal.ast.DSLASTTransformation");
@@ -114,7 +153,7 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
                             System.out.println("provenance-consumers=true");
                         }
                     }
-                '''
+                """
         ], 'module fixture.consumer { requires com.blackbuild.klum.ast.runtime; requires fixture.parent; requires fixture.child; opens fixture.consumer to org.apache.groovy; }')
 
         when:
@@ -123,19 +162,18 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
         then:
         output.trim() == 'provenance-consumers=true'
 
-        when: 'unmarked binary producers remain usable without any provenance check'
-        Path unmarkedParent = withoutMarkers(root, parent)
+        when: 'an unmarked child of a marked parent remains usable'
         Path unmarkedChild = withoutMarkers(root, child)
-        List<Path> unmarked = runtime + [unmarkedParent, unmarkedChild]
+        List<Path> unmarked = runtime + [parent, unmarkedChild]
         Path legacy = artifact(root, 'legacy', unmarked, named, [
                 'Legacy.groovy': '''
                     package fixture.legacy
                     import fixture.child.WebService
-                    import com.blackbuild.klum.ast.runtime.generated.GeneratedSchema
+                    import com.blackbuild.klum.ast.runtime.SchemaCompilerProvenance
                     class Legacy {
                         static void main(String[] args) {
-                            assert WebService.getDeclaredAnnotation(GeneratedSchema) == null
-                            assert WebService.superclass.getDeclaredAnnotation(GeneratedSchema) == null
+                            assert SchemaCompilerProvenance.findDeclared(WebService).isEmpty()
+                            assert SchemaCompilerProvenance.findDeclared(WebService.superclass).isPresent()
                             assert WebService.Create.With { name 'legacy'; port 80 }.port == 80
                             println 'unmarked-consumers=true'
                         }
@@ -183,7 +221,8 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
     }
 
     private static Path artifact(Path root, String name, List<Path> inputs, boolean named,
-                                 Map<String, String> sources, String descriptor) {
+                                 Map<String, String> sources, String descriptor, String emitter = null,
+                                 boolean legacyMarker = false) {
         Path sourceDir = Files.createDirectories(root.resolve(name + '-sources'))
         Path classes = Files.createDirectories(root.resolve(name + '-classes'))
         sources.each { file, text -> Files.writeString(sourceDir.resolve(file), text.stripIndent()) }
@@ -200,7 +239,7 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
         } else if (java) {
             execute([tool('javac'), '-cp', paths(inputs + [classes]), '-d', classes.toString()] + java)
         }
-        if (name in ['parent', 'child']) {
+        if (emitter != null) {
             Path modelClass = classes.resolve(name == 'parent' ? 'fixture/parent/Service.class' : 'fixture/child/WebService.class')
             Path mirrors = Files.createDirectories(root.resolve(name + '-mirrors'))
             ClassLoader original = Thread.currentThread().contextClassLoader
@@ -213,9 +252,10 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
                 }
             }
             String mirror = Files.readString(mirrors.resolve(name == 'parent' ? 'fixture/parent/Service.java' : 'fixture/child/WebService.java'))
-            assert mirror.contains('@GeneratedSchema(')
+            String marker = legacyMarker ? 'GeneratedSchema' : 'SchemaProvenance'
+            assert mirror.contains("@${marker}(")
             assert mirror.contains('format = 1')
-            assert mirror.contains(name == 'parent' ? DEVELOPMENT : RELEASE_CANDIDATE)
+            assert mirror.contains(emitter)
             mirrors.toFile().deleteDir()
         }
         Path jar = root.resolve('fixture.' + name + '.jar')
@@ -240,11 +280,12 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
 
     private static byte[] withoutProvenance(byte[] bytes) {
         String markerDescriptor = MARKER_DESCRIPTOR
+        String legacyDescriptor = 'Lcom/blackbuild/klum/ast/runtime/generated/GeneratedSchema;'
         ClassWriter writer = new ClassWriter(0)
         new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9, writer) {
             @Override
             AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
-                descriptor == markerDescriptor ? null : super.visitAnnotation(descriptor, visible)
+                descriptor in [markerDescriptor, legacyDescriptor] ? null : super.visitAnnotation(descriptor, visible)
             }
         }, 0)
         writer.toByteArray()
@@ -271,6 +312,14 @@ class GeneratedSchemaProvenanceConsumerTest extends Specification {
 
     private static List<Path> withCompiler(List<Path> inputs, Path compiler) {
         inputs.collect { it == Path.of(System.getProperty('klumCompilerJar')) ? compiler : it }
+    }
+
+    private static List<Path> legacyProducer(List<Path> current, String classpath) {
+        List<Path> legacy = classpath.split(File.pathSeparator).collect { Path.of(it) }
+        assert legacy*.fileName*.toString().sort() ==
+                ['klum-ast', 'klum-ast-annotations', 'klum-ast-runtime'].collect { "${it}-${LEGACY_VERSION}.jar".toString() }.sort()
+        List<Path> candidate = ['klumCompilerJar', 'klumAnnotationsJar', 'klumRuntimeJar'].collect { Path.of(System.getProperty(it)) }
+        current - candidate + legacy
     }
 
     private static boolean isCompiler(Path path) {

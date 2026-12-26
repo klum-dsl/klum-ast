@@ -42,6 +42,8 @@ import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.KLUM_GENERATED_CLASSNODE;
+import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.createGeneratedAnnotation;
 import static groovyjarjarasm.asm.Opcodes.ACC_ABSTRACT;
 import static groovyjarjarasm.asm.Opcodes.ACC_FINAL;
 import static org.codehaus.groovy.ast.ClassHelper.*;
@@ -257,6 +259,7 @@ public class CommonAstHelper {
 
     // from Verifier
     static void addPropertyMethod(ClassNode classNode, MethodNode method) {
+        method.addAnnotation(createGeneratedAnnotation(CommonAstHelper.class));
         classNode.addMethod(method);
         // GROOVY-4415 / GROOVY-4645: check that there's no abstract method which corresponds to this one
         List<MethodNode> abstractMethods = classNode.getAbstractMethods();
@@ -274,6 +277,8 @@ public class CommonAstHelper {
                 .ifPresent(node -> {
                     node.setModifiers(node.getModifiers() ^ ACC_ABSTRACT);
                     node.setCode(method.getCode());
+                    if (getAnnotation(node, KLUM_GENERATED_CLASSNODE) == null)
+                        node.addAnnotation(createGeneratedAnnotation(CommonAstHelper.class));
                 });
     }
 
