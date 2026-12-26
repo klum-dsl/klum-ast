@@ -67,6 +67,7 @@ import java.util.stream.Collectors;
 
 import static com.blackbuild.klum.ast.compiler.internal.ast.DslAstHelper.createGeneratedAnnotation;
 import static com.blackbuild.klum.ast.compiler.internal.ast.GeneratedDslSupport.hasGeneratedTag;
+import static com.blackbuild.klum.ast.compiler.internal.ast.GeneratedDslSupport.markBuilderScaffolding;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.addCompileError;
 import static com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper.findDefaultArgumentSignature;
 import static org.codehaus.groovy.control.CompilePhase.CANONICALIZATION;
@@ -196,7 +197,7 @@ final class BuilderAssignment {
                 || hasConflictingCall(builder, source, setter)) return;
 
         AssignmentStrategy strategy = declarationStrategy(declarations.get(0), classStrategy);
-        MethodNode target = addDispatchMethod(builder, setter, wrapSetter(builder, source, setter, strategy, Runnable::run));
+        MethodNode target = addDispatchMethod(builder, setter, wrapSetter(builder, source, setter, strategy, true, Runnable::run));
         addStrategyOverload(builder, setter, target);
     }
 
@@ -259,7 +260,7 @@ final class BuilderAssignment {
         Consumer<Runnable> installPolicy = setter.getAnnotations().stream()
                 .anyMatch(annotation -> registeredTransformAt(model, annotation, CANONICALIZATION))
                 ? afterCanonicalization : Runnable::run;
-        MethodNode target = optedIn ? wrapSetter(builder, source, setter, strategy, installPolicy) : setter;
+        MethodNode target = optedIn ? wrapSetter(builder, source, setter, strategy, false, installPolicy) : setter;
         // An explicitly opted-in parent must let a descendant replace the policy-free behavior.
         MethodNode dispatch = addDispatchMethod(builder, setter, target);
         if (inheritedDispatch == null) {
@@ -326,15 +327,18 @@ final class BuilderAssignment {
     }
 
     private static MethodNode wrapSetter(ClassNode builder, SourceUnit source, MethodNode setter, AssignmentStrategy strategy,
-                                         Consumer<Runnable> installPolicy) {
+                                         boolean generatedBody, Consumer<Runnable> installPolicy) {
         Parameter original = setter.getParameters()[0];
         Parameter publicParameter = param(original.getOriginType(), original.getName());
         publicParameter.addAnnotations(original.getAnnotations());
 
+        // The String path moves a generated setter. An opted-in Map operation moves authored code.
+        int bodyModifiers = ACC_PRIVATE | (setter.getModifiers() & ACC_SYNCHRONIZED);
         MethodNode body = builder.addMethod(BODY_PREFIX + setter.getName(),
-                ACC_PRIVATE | ACC_SYNTHETIC | (setter.getModifiers() & ACC_SYNCHRONIZED),
+                generatedBody ? bodyModifiers | ACC_SYNTHETIC : bodyModifiers,
                 setter.getReturnType(), new Parameter[]{original}, ClassNode.EMPTY_ARRAY, EmptyStatement.INSTANCE);
-        body.setSynthetic(true);
+        if (generatedBody) body.setSynthetic(true);
+        markBuilderScaffolding(setter, BuilderAssignment.class, List.of());
         body.setSourcePosition(setter);
         body.setGenericsTypes(setter.getGenericsTypes());
         setter.getAnnotations().stream()
