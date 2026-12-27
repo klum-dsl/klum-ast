@@ -23,14 +23,16 @@
  */
 package com.blackbuild.klum.ast
 
+import com.blackbuild.klum.ast.runtime.SchemaCompilerProvenance
+import com.blackbuild.klum.ast.runtime.generated.GeneratedSchema
+import com.blackbuild.klum.ast.runtime.generated.SchemaProvenance
 import org.codehaus.groovy.control.MultipleCompilationErrorsException
 import spock.lang.Issue
 import spock.lang.See
 import spock.lang.Tag
 
-@Issue('896')
+@Issue('1227')
 class GeneratedSchemaProvenanceTest extends AbstractDSLSpec {
-    private static final String MARKER = 'com.blackbuild.klum.ast.runtime.generated.GeneratedSchema'
 
     @Tag('documentary')
     @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Schema-Provenance.md#generated-compiler-provenance')
@@ -47,42 +49,50 @@ class GeneratedSchemaProvenanceTest extends AbstractDSLSpec {
 
         then:
         ['Service', 'WebService', 'Catalog'].every { name ->
-            def markers = getClass('provenance.' + name).declaredAnnotations.findAll { it.annotationType().name == MARKER }
-            markers.size() == 1 && markers[0].format() == 1 &&
-                    markers[0].compilerVersion() == System.getProperty('klumVersion')
+            Class<?> type = getClass('provenance.' + name)
+            def provenance = SchemaCompilerProvenance.findDeclared(type).orElseThrow()
+            type.getDeclaredAnnotationsByType(SchemaProvenance).size() == 1 &&
+                    type.getDeclaredAnnotation(GeneratedSchema) == null && provenance.format() == 1 &&
+                    provenance.compilerVersion() == System.getProperty('klumVersion')
         }
         loader.loadedClasses.findAll { !(it.name in ['provenance.Service', 'provenance.WebService', 'provenance.Catalog']) }.every { type ->
-            !type.annotations.any { it.annotationType().name == MARKER }
+            SchemaCompilerProvenance.findDeclared(type).isEmpty()
         }
         getClass('provenance.WebService').Create.With { name 'web'; port 8080 }.port == 8080
     }
 
-    def 'a handwritten marker cannot replace compiler-owned provenance'() {
+    def 'handwritten #marker cannot replace compiler-owned provenance'() {
         when:
-        createClass('''
-            import com.blackbuild.klum.ast.runtime.generated.GeneratedSchema
-            @DSL @GeneratedSchema(format = 1, compilerVersion = 'consumer-project')
+        createClass("""
+            import com.blackbuild.klum.ast.runtime.generated.$marker
+            @DSL @$marker(format = 1, compilerVersion = 'consumer-project')
             class Service { }
-        ''')
+        """)
 
         then:
         MultipleCompilationErrorsException error = thrown()
-        error.message.contains('GeneratedSchema is compiler-owned metadata; remove the handwritten marker')
+        error.message.contains("$marker is compiler-owned metadata; remove the handwritten marker")
+
+        where:
+        marker << ['GeneratedSchema', 'SchemaProvenance']
     }
 
-    def 'annotation propagation cannot fabricate compiler provenance'() {
+    def 'annotation propagation cannot fabricate #marker'() {
         when:
-        createClass('''
-            import com.blackbuild.klum.ast.runtime.generated.GeneratedSchema
+        createClass("""
+            import com.blackbuild.klum.ast.runtime.generated.$marker
             import java.lang.annotation.*
             @Target(ElementType.TYPE)
-            @PropagateAnnotation(GeneratedSchema)
+            @PropagateAnnotation($marker)
             @interface Domain { }
             @DSL @Domain class Service { }
-        ''')
+        """)
 
         then:
         MultipleCompilationErrorsException error = thrown()
         error.message.contains('has no default')
+
+        where:
+        marker << ['GeneratedSchema', 'SchemaProvenance']
     }
 }

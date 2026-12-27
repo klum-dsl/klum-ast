@@ -28,6 +28,7 @@ import com.blackbuild.klum.ast.FieldType;
 import com.blackbuild.klum.ast.KlumGenerated;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedBreadcrumbs;
 import com.blackbuild.klum.ast.runtime.generated.GeneratedKlumBuilder;
+import com.blackbuild.klum.ast.runtime.generated.SchemaBuilderMetadata;
 import com.blackbuild.klum.ast.runtime.internal.LanguageHelper;
 import com.blackbuild.klum.ast.layer3.LinkTo;
 import com.blackbuild.klum.ast.compiler.internal.common.CommonAstHelper;
@@ -57,6 +58,7 @@ public class DslAstHelper {
     private static final String ELEMENT_NAME_METADATA_KEY = DSLASTTransformation.class.getName() + ".elementName";
     private static final String MODEL_CLASS_METADATA_KEY = DSLASTTransformation.class.getName() + ".modelclass";
     public static final ClassNode KLUM_GENERATED_CLASSNODE = ClassHelper.make(KlumGenerated.class);
+    static final ClassNode SCHEMA_BUILDER_METADATA = ClassHelper.make(SchemaBuilderMetadata.class);
 
     private static final String DELAYED_ACTIONS_METADATA_KEY = DSLASTTransformation.class.getName() + ".delayedActions";
     private static final ClassNode GENERATED_BREADCRUMBS = ClassHelper.make(GeneratedBreadcrumbs.class);
@@ -66,15 +68,17 @@ public class DslAstHelper {
     /**
      * Checks only the exact binary name a generator is about to emit. Other nested
      * names, including underscore-prefixed helpers, remain available to schemas.
-     * Generator-added KlumGenerated annotations have no source position; their
-     * types retain existing generator-interaction checks rather than a source
-     * rename diagnostic. A source-written annotation does not exempt a declaration.
+     * Compiler-added metadata has no source position. Keep the existing compiler checks
+     * for conflicts between generated types, and report a rename for source declarations.
      */
     public static String checkedGeneratedInnerClassName(ClassNode owner, String binaryName, String purpose) {
         owner.getInnerClasses().forEachRemaining(inner -> {
             if (!inner.getName().equals(binaryName)) return;
-            AnnotationNode generated = getAnnotation(inner, KLUM_GENERATED_CLASSNODE);
-            if (generated != null && generated.getLineNumber() < 0) return;
+            boolean generated = inner.getAnnotations().stream()
+                    .filter(annotation -> annotation.getLineNumber() < 0)
+                    .map(AnnotationNode::getClassNode)
+                    .anyMatch(type -> type.equals(KLUM_GENERATED_CLASSNODE) || type.equals(SCHEMA_BUILDER_METADATA));
+            if (generated) return;
             addCompileError("Nested type '" + binaryName + "' is reserved for generated KlumAST "
                     + purpose + ". Rename this nested type.", inner);
         });

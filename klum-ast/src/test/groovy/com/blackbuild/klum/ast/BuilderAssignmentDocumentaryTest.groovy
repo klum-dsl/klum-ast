@@ -31,6 +31,7 @@ import spock.lang.See
 import spock.lang.Tag
 
 import javax.tools.ToolProvider
+import java.lang.reflect.Modifier
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
 
@@ -38,6 +39,28 @@ import java.util.jar.JarOutputStream
 @Tag('documentary')
 @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Builder-First-Migration.md#explicit-assignment-strategies')
 class BuilderAssignmentDocumentaryTest extends AbstractDSLSpec {
+
+    @Issue('1227')
+    @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Schema-Provenance.md#migrate-direct-annotation-reads-in-43')
+    def 'the authored assignment body is private and dispatch retains its synthetic marker'() {
+        given:
+        createClass(SCHEMA)
+        def implementation = loader.loadClass('Metadata$Builder')
+
+        when:
+        def body = implementation.getDeclaredMethod('$klum$assignmentBody$annotations', Map)
+        def dispatch = implementation.getDeclaredMethod('$klum$assignmentDispatch$annotations', Map)
+
+        then:
+        Modifier.isPrivate(body.modifiers)
+        !body.synthetic
+        body.returnType == Void.TYPE
+        body.getDeclaredAnnotation(KlumGenerated) == null
+        Modifier.isProtected(dispatch.modifiers)
+        dispatch.synthetic
+        dispatch.returnType == Void.TYPE
+        dispatch.getDeclaredAnnotation(KlumGenerated).tags().contains('assignment-dispatch')
+    }
 
     def 'an explicit assignment strategy controls an existing typed Map replacement setter'() {
         given:

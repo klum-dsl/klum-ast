@@ -26,6 +26,7 @@ package com.blackbuild.klum.ast
 import com.blackbuild.annodocimal.generator.ProjectionPolicy
 import com.blackbuild.annodocimal.generator.SourceProjector
 import com.blackbuild.klum.ast.layer3.Cluster
+import com.blackbuild.klum.ast.runtime.generated.SchemaBuilderMetadata
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
 import org.codehaus.groovy.control.MultipleCompilationErrorsException
 import spock.lang.Issue
@@ -148,6 +149,7 @@ class AnnotationPropagationContractTest extends AbstractDSLSpec {
         'Cluster'       | 'Group'    | '@Selected Map<String, String> getValues() { [a:"b"] }'        | 'abstract, empty'
     }
 
+    @Issue(['890', '1227'])
     @Tag('documentary')
     @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Annotation-Propagation.md#inherited-and-generated-contracts')
     def 'abstract bases retain public Query and Cluster contracts through #binary inheritance'() {
@@ -224,8 +226,8 @@ class AnnotationPropagationContractTest extends AbstractDSLSpec {
         Direct.Create.With { name 'changed'; enabled false; services { secondary { name 'typed' } } }.summary() == application.summary()
         Application.getField('Create').type == loader.loadClass('Application_DSL$Factory')
         publicContracts('Application') == publicContracts('Direct')
-        loader.loadClass('Application$Builder').getAnnotation(KlumGenerated).tags().contains(
-                'dsl-support-interface:Application_DSL$Builder')
+        loader.loadClass('Application$Builder').getAnnotation(KlumGenerated) == null
+        loader.loadClass('Application$Builder').getAnnotation(SchemaBuilderMetadata).interfaceName() == 'Application_DSL$Builder'
         loader.loadClass('Application$_Factory').getAnnotation(KlumGenerated).tags().contains(
                 'dsl-support-interface:Application_DSL$Factory')
         loader.loadClass('Application_DSL$Builder').isAssignableFrom(loader.loadClass('Application$Builder'))

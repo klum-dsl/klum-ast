@@ -1,5 +1,11 @@
 # Migration
 
+## Schema provenance and coverage in 4.3
+
+Move tools that read `GeneratedSchema` directly to the supported runtime reader before replacing Schema JARs.
+The reader works with legacy and new marker encodings. Recompiled Schemas expose authored methods to standard JaCoCo.
+See the [migration order and Java and Groovy examples](Schema-Provenance.md#migrate-direct-annotation-reads-in-43).
+
 ## Assignment strategy name after 4.3.0-m.3
 
 Replace `AssignmentStrategy.SKIP_NULL_OR_EMPTY` with `AssignmentStrategy.SKIP_NULL_OR_NEUTRAL` in Schema and
@@ -101,11 +107,9 @@ follow-up work. See [Template copying](Templates.md#copyfrom).
 
 ### Generated compiler provenance (4.2)
 
-Recompile Schema artifacts to record the exact emitting compiler version on each abstract and concrete Schema class.
-Existing unmarked binaries remain usable; reflection returns no provenance for them. The runtime-retained
-`GeneratedSchema` marker is generated automatically and requires no handwritten annotation or Model changes.
-It adds no runtime compatibility check or minimum-runtime requirement. See
-[Schema Compiler Provenance](Schema-Provenance.md#generated-compiler-provenance).
+The 4.2 compiler records its exact version on each abstract and concrete Schema class using the
+runtime-retained `GeneratedSchema` marker. Existing unmarked binaries remain usable. Tooling that also reads
+Schemas rebuilt with 4.3 should follow the [provenance reader migration](#schema-provenance-and-coverage-in-43).
 
 ### Compiled root recipe overlays
 

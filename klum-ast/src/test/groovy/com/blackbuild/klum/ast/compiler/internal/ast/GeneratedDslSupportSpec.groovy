@@ -29,6 +29,7 @@ import com.blackbuild.annodocimal.generator.SourceProjector
 import com.blackbuild.klum.ast.AbstractDSLSpec
 import com.blackbuild.klum.ast.Builder
 import com.blackbuild.klum.ast.KlumGenerated
+import com.blackbuild.klum.ast.runtime.generated.SchemaBuilderMetadata
 import com.blackbuild.klum.ast.runtime.KlumBuilder
 import com.blackbuild.klum.ast.runtime.KlumFactory
 import com.blackbuild.klum.ast.runtime.KlumFactory.BuilderFactoryProvider
@@ -64,6 +65,7 @@ class GeneratedDslSupportSpec extends AbstractDSLSpec {
         createRepresentativeSchema()
     }
 
+    @Issue('1227')
     def "generates the complete public namespace and explicitly links hidden implementations"() {
         given:
         Class<?> foo = getClass('sample.Foo')
@@ -83,7 +85,10 @@ class GeneratedDslSupportSpec extends AbstractDSLSpec {
         builder.isAssignableFrom(getClass('sample.Foo$Builder'))
         collectionFactory.isAssignableFrom(getClass('sample.Foo$_kids'))
         clusterFactory.isAssignableFrom(getClass('sample.Foo$_services'))
-        generatedLink(getClass('sample.Foo$Builder')) == builder.name
+        def implementation = getClass('sample.Foo$Builder')
+        implementation.getAnnotation(KlumGenerated) == null
+        implementation.getAnnotation(SchemaBuilderMetadata).generator() == DSLASTTransformation.name
+        implementation.getAnnotation(SchemaBuilderMetadata).interfaceName() == builder.name
         generatedLink(getClass('sample.Foo$_Factory')) == factory.name
     }
 

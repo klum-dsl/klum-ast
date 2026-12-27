@@ -149,12 +149,14 @@ class GeneratedInnerNameCollisionTest extends AbstractDSLSpec {
         'two Cluster methods'            | '_services'                | ''         | 'Service primary; @Cluster Map<String, Service> services() { null }; @Cluster Map<String, Service> getServices() { null }'
     }
 
-    def "source-written generated annotation does not exempt a nested declaration"() {
+    @Issue(['837', '1227'])
+    def "source-written #marker does not exempt a nested declaration"() {
         when:
         createClass("""
             package pk
+            import com.blackbuild.klum.ast.runtime.generated.SchemaBuilderMetadata
             @DSL class Application {
-                @KlumGenerated(generator = 'schema')
+                $marker
                 static class _services { }
                 List<Service> services
             }
@@ -166,8 +168,14 @@ class GeneratedInnerNameCollisionTest extends AbstractDSLSpec {
         error.errorCollector.errorCount == 1
         error.message.contains('pk.Application$_services')
         error.message.contains('Rename this nested type')
-        error.message.contains('@ line 4, column 17')
+        error.message.contains('@ line 5, column 17')
         !error.message.contains('Invalid duplicate class definition')
+
+        where:
+        marker << [
+                "@KlumGenerated(generator = 'schema')",
+                "@SchemaBuilderMetadata(generator = 'schema', interfaceName = 'ApplicationBuilder')"
+        ]
     }
 
     def "collection and Cluster factories coexist under different binary names"() {
