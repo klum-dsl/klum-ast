@@ -51,7 +51,7 @@ class YamlArtifactDocumentaryTest extends Specification {
         Path schema = packageArtifact('schema', compiler, runtime, ['Service.groovy'], [], null)
         def project = ProjectBuilder.builder().withProjectDir(root.toFile()).build()
         def projectSchema = project.tasks.create('generateKlumJsonSchema', GenerateKlumJsonSchema)
-        projectSchema.toolClasspath.setFrom(System.getProperty('schemaPluginJar'))
+        projectSchema.toolClasspath.setFrom(System.getProperty('schemaToolJar'))
         projectSchema.classpath.from((runtime + [schema])*.toFile())
         projectSchema.rootTypes.set([] as Set)
         projectSchema.bodyRootTypes.set(['fixture.yaml.schema.Service'] as Set)

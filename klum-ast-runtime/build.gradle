@@ -55,6 +55,11 @@ tasks.withType(GroovyCompile).configureEach {
 }
 
 
+// Read by the optional projection tool on its isolated classpath.
+tasks.named('jar', Jar) {
+    manifest.attributes('Implementation-Version': project.version.toString())
+}
+
 publishing {
     publications {
         mavenJava(MavenPublication) {

@@ -1,0 +1,29 @@
+plugins {
+    id 'klum-ast.java-conventions'
+    id 'klum-ast.jacoco-conventions'
+}
+
+description = 'Optional KlumAST JSON Schema projection tool'
+
+dependencies {
+    // The caller supplies the matching Runtime and its Groovy generation on the isolated classpath.
+    compileOnly project(':klum-ast-runtime')
+    testImplementation libs.bundles.spock.groovy.v3
+    testRuntimeOnly project(':klum-ast-runtime')
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+
+tasks.named('jar', Jar) {
+    manifest.attributes('Implementation-Version': project.version.toString())
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
+    }
+}

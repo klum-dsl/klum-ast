@@ -564,6 +564,7 @@ class CreatorIndependentConsumer {
         new File(consumer, 'build.gradle').text = """
 plugins { id 'com.blackbuild.klum-ast-schema' }
 ['api', 'implementation', 'compileOnly', 'testImplementation', 'groovy'].each { configurations[it].dependencies.clear() }
+repositories { maven { url = '${System.getProperty('schemaToolRepository')}' } }
 repositories { maven { url = '${repository.toURI()}' } }
 configurations { schemaBinary; clientBinary }
 dependencies {

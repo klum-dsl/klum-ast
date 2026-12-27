@@ -107,8 +107,8 @@ class BuiltinConstraintCatalogTest extends Specification {
         'NotBlank'   | String     | [:]                     | [:]                        | true           | 'NotBlank not a direct singleton, nonempty groups/payload or group redefinition/sequence'
     }
 
-    // Runtime is intentionally testRuntimeOnly in this plugin. Build inert internal facts dynamically rather than
-    // adding a production/test dependency or compiling synthetic Schema code for these catalog-seam cases.
+    // Runtime is a test runtime dependency. Construct inert facts for these catalog cases without compiling
+    // synthetic Schema classes.
     private static Object entry(Class type, Map site = [:]) {
         def payload = fact('Payload', [choice('Kind', site.kind ?: 'SCALAR'), type, null, null, null])
         fact('Entry', ['renamed-capacity', choice('Role', site.role ?: 'PROPERTY'), 'example.Model#capacity',

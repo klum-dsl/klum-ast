@@ -47,9 +47,6 @@ gradlePlugin {
 
 dependencies {
     api libs.annodocimal.gradle.plugin
-    // The private projector links to the facade only in the isolated consumer contract loader.
-    // No runtime artifact enters the plugin's published dependency graph.
-    compileOnly project(':klum-ast-runtime')
     // all dependencies are compile time dependencies (for AST "runtime" is compile time of a client project")
     testImplementation libs.spock.g3
     testImplementation 'org.yaml:snakeyaml:2.6'
@@ -114,6 +111,20 @@ publishing {
 
 // Independent binary GDSL fixtures use real transformed contracts and one Groovy runtime per generation.
 gradle.projectsEvaluated {
+    def projectionTool = project(':klum-ast-json-schema-tool')
+    def projectionJar = projectionTool.tasks.named('jar', Jar).flatMap { it.archiveFile }
+    def projectionPom = projectionTool.tasks.named('generatePomFileForMavenJavaPublication')
+    def toolRepository = layout.buildDirectory.dir('projection-test-repository')
+    def stageProjectionTool = tasks.register('stageProjectionToolForTest', Sync) {
+        into(toolRepository)
+        into("com/blackbuild/klum/ast/${projectionTool.name}/${projectionTool.version}") {
+            from(projectionJar)
+            from(projectionPom) {
+                rename { "${projectionTool.name}-${projectionTool.version}.pom" }
+            }
+        }
+    }
+
     def compiler = project(':klum-ast')
     def runtime = project(':klum-ast-runtime')
     def compilerFiles = files(compiler.tasks.named('jar'), compiler.configurations.runtimeClasspath)
@@ -126,7 +137,9 @@ gradle.projectsEvaluated {
     def jacksonFiles = files(jackson.tasks.named('jar'), jackson.configurations.runtimeClasspath)
             .filter { it.name.startsWith('klum-ast-jackson-') || it.name.startsWith('jackson-') }
     tasks.named('test', Test) {
-        inputs.files(compilerFiles, runtimeFiles, yamlFiles, jacksonFiles)
+        inputs.files(compilerFiles, runtimeFiles, yamlFiles, jacksonFiles, stageProjectionTool)
+        systemProperty 'schemaToolJar', projectionJar.get().asFile.absolutePath
+        systemProperty 'schemaToolRepository', toolRepository.get().asFile.toURI().toASCIIString()
         systemProperty 'yamlConsumerClasspath', yamlFiles.asPath
         systemProperty 'yamlJacksonClasspath', jacksonFiles.asPath
         systemProperty 'yamlClassicReaderJar', configurations.testRuntimeClasspath.files.find { it.name == 'snakeyaml-2.6.jar' }.absolutePath

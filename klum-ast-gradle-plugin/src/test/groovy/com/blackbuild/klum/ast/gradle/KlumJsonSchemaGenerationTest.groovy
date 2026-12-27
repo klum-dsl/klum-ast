@@ -1463,7 +1463,7 @@ klumSchema.jsonSchema {
     }
 
     private URL[] projectionClasspath(File schemaJar, String generation) {
-        List<File> classpath = [new File(System.getProperty('schemaPluginJar')),
+        List<File> classpath = [new File(System.getProperty('schemaToolJar')),
                                new File(repository, 'fixture/api/1.0/api-1.0.jar'),
                                schemaJar,
                                new File(System.getProperty("gdslGroovy$generation"))]
@@ -1473,9 +1473,7 @@ klumSchema.jsonSchema {
 
     private static Map<String, String> projectWithLoader(URLClassLoader loader, List<String> roots, List<String> bodyRoots) {
         Class<?> implementation = Class.forName('com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection', true, loader)
-        def constructor = implementation.getDeclaredConstructor()
-        constructor.setAccessible(true)
-        def projector = (BiFunction<List<String>, List<String>, Map<String, String>>) constructor.newInstance()
+        def projector = (BiFunction<List<String>, List<String>, Map<String, String>>) implementation.getConstructor().newInstance()
         projector.apply(roots, bodyRoots)
     }
 
@@ -2895,7 +2893,7 @@ klumSchema.jsonSchema { rootTypes.set(['example.Capacity']) }
         !output('example.Misdirected').exists()
     }
 
-    @Issue('959')
+    @Issue(['959', '1122'])
     def 'missing isolated runtime cannot fall back to plugin or daemon runtime classes'() {
         given:
         fixture('3')
@@ -2906,13 +2904,17 @@ klumSchema.jsonSchema { rootTypes.set(['example.Capacity']) }
 
         then:
         result.output.contains('Schema/API/runtime/annotation classpath')
-        result.output.contains("Cannot generate JSON Schema for root 'example.Deployment'")
+        result.output.contains('explicit roots [example.Deployment, example.Service]')
+        result.output.contains('cannot load klum-ast-runtime from the isolated classpath')
         !trap.exists()
     }
 
-    def 'ordinary build graph does not select generation'() {
+    @Issue('1122')
+    def 'ordinary build does not resolve a missing projection tool'() {
         given:
         fixture('3')
+        File build = new File(consumer, 'build.gradle')
+        build.text = build.text.readLines().findAll { !it.contains(System.getProperty('schemaToolRepository')) }.join('\n')
 
         when:
         def result = run('assemble')
@@ -2920,6 +2922,49 @@ klumSchema.jsonSchema { rootTypes.set(['example.Capacity']) }
         then:
         result.task(':generateKlumJsonSchema') == null
         !output('example.Deployment').exists()
+
+        when:
+        def generation = runner(consumer, 'generateKlumJsonSchema', '--offline').buildAndFail()
+
+        then:
+        generation.output.contains('Could not find com.blackbuild.klum.ast:klum-ast-json-schema-tool:')
+        !output('example.Deployment').exists()
+    }
+
+    @Issue('1122')
+    def 'mismatched Runtime is rejected before changing generated files'() {
+        given:
+        fixture('3')
+        run('generateKlumJsonSchema')
+        File root = output('example.Deployment')
+        File manifest = new File(root.parentFile, '.klum-json-schema-outputs')
+        String oldRoot = root.text
+        String oldManifest = manifest.text
+        List<File> runtime = System.getProperty('gdslRuntimeClasspath').split(File.pathSeparator).collect { new File(it) }
+        File original = runtime.find { it.name.startsWith('klum-ast-runtime-') }
+        File mismatch = new File(directory, 'other-runtime.jar')
+        new JarFile(original).withCloseable { jar ->
+            def metadata = jar.manifest
+            metadata.mainAttributes.putValue('Implementation-Version', '0.0.0-other')
+            new JarOutputStream(mismatch.newOutputStream(), metadata).withCloseable { output ->
+                jar.entries().findAll { it.name != JarFile.MANIFEST_NAME }.each { entry ->
+                    output.putNextEntry(new JarEntry(entry.name))
+                    jar.getInputStream(entry).withCloseable { it.transferTo(output) }
+                    output.closeEntry()
+                }
+            }
+        }
+        File build = new File(consumer, 'build.gradle')
+        build.text = build.text.replace(notation(original.path), notation(mismatch.path))
+
+        when:
+        def generation = runner(consumer, 'generateKlumJsonSchema').buildAndFail()
+
+        then:
+        generation.output.contains('requires klum-ast-runtime of the same version; found 0.0.0-other')
+        root.text == oldRoot
+        manifest.text == oldManifest
+        !trap.exists()
     }
 
     @Issue(['529', '953'])
@@ -3584,6 +3629,7 @@ interface Later {}
         new File(consumer, 'build.gradle').text = """
 plugins { id 'com.blackbuild.klum-ast-schema' }
 ['api', 'implementation', 'compileOnly', 'testImplementation', 'groovy'].each { configurations[it].dependencies.clear() }
+repositories { maven { url = '${System.getProperty('schemaToolRepository')}' } }
 repositories { maven { url = '${repository.toURI()}' } }
 configurations { schemaBinary }
 dependencies { schemaBinary 'fixture:schema:1.0' }

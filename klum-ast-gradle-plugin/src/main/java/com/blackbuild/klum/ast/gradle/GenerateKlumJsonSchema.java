@@ -36,7 +36,7 @@ import org.gradle.api.tasks.TaskAction;
 
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.net.URISyntaxException;
 import java.net.URLClassLoader;
@@ -83,11 +83,6 @@ public abstract class GenerateKlumJsonSchema extends DefaultTask {
     @SuppressWarnings("java:S5993")
     public GenerateKlumJsonSchema() {
         getBodyRootTypes().convention(Set.of());
-        try {
-            getToolClasspath().from(new File(GenerateKlumJsonSchema.class.getProtectionDomain().getCodeSource().getLocation().toURI()));
-        } catch (URISyntaxException failure) {
-            throw new GradleException("Cannot locate private JSON Schema tool implementation", failure);
-        }
     }
 
     @TaskAction
@@ -116,27 +111,47 @@ public abstract class GenerateKlumJsonSchema extends DefaultTask {
         Files.move(manifest, output.resolve(MANIFEST), StandardCopyOption.REPLACE_EXISTING);
     }
 
-    // Only our private plugin constructor is opened (S3011); keeping it private avoids a public generator API.
-    // Consumer Schema contracts retain public-only access. Only JDK Strings/collections cross the loader boundary.
-    @SuppressWarnings({"unchecked", "java:S3011"})
+    // Only JDK Strings and collections cross the loader boundary.
+    @SuppressWarnings("unchecked")
     private Map<String, String> project(List<String> roots, List<String> bodyRoots) throws IOException {
-        Set<File> files = new LinkedHashSet<>(getToolClasspath().getFiles());
+        Set<File> toolFiles = getToolClasspath().getFiles();
+        Set<File> files = new LinkedHashSet<>(toolFiles);
         files.addAll(getClasspath().getFiles());
         List<URL> urls = new ArrayList<>();
         for (File file : files) urls.add(file.toURI().toURL());
         try (URLClassLoader loader = new ContractLoader(urls.toArray(URL[]::new))) {
-            Class<?> implementation = Class.forName(PROJECTOR, true, loader);
-            Constructor<?> constructor = implementation.getDeclaredConstructor();
-            // Access only our own private plugin class; Schema contracts always use public reflection through the facade.
-            constructor.setAccessible(true);
+            Class<?> implementation = loadProjector(loader, toolFiles);
             BiFunction<List<String>, List<String>, Map<String, String>> projection =
-                    (BiFunction<List<String>, List<String>, Map<String, String>>) constructor.newInstance();
+                    (BiFunction<List<String>, List<String>, Map<String, String>>) implementation.getConstructor().newInstance();
             return projection.apply(roots, bodyRoots);
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
-            throw new GradleException("JSON Schema generation failed for explicit roots " + roots
-                    + " and Builder-body roots " + bodyRoots
-                    + "; check the configured Schema/API/runtime/annotation classpath: " + failure.getMessage(), failure);
+        } catch (InvocationTargetException failure) {
+            throw projectionFailure(roots, bodyRoots, failure.getCause());
+        } catch (ReflectiveOperationException | URISyntaxException | LinkageError | RuntimeException failure) {
+            throw projectionFailure(roots, bodyRoots, failure);
         }
+    }
+
+    private Class<?> loadProjector(URLClassLoader loader, Set<File> toolFiles)
+            throws ClassNotFoundException, URISyntaxException {
+        Class<?> implementation;
+        try {
+            implementation = Class.forName(PROJECTOR, false, loader);
+        } catch (ClassNotFoundException failure) {
+            throw new GradleException("Missing klum-ast-json-schema-tool:" + getToolVersion() + " on the tool classpath", failure);
+        }
+        File origin = new File(implementation.getProtectionDomain().getCodeSource().getLocation().toURI());
+        // The projector is the first class loaded in its package in this fresh loader.
+        String version = implementation.getPackage().getImplementationVersion();
+        if (!toolFiles.contains(origin) || !getToolVersion().equals(version))
+            throw new GradleException("Expected klum-ast-json-schema-tool:" + getToolVersion()
+                    + " on the tool classpath but loaded the projector from " + origin + " (version " + version + ")");
+        return implementation;
+    }
+
+    private static GradleException projectionFailure(List<String> roots, List<String> bodyRoots, Throwable failure) {
+        return new GradleException("JSON Schema generation failed for explicit roots " + roots
+                + " and Builder-body roots " + bodyRoots
+                + "; check the configured Schema/API/runtime/annotation classpath: " + failure.getMessage(), failure);
     }
 
     /** Exact annotation-resource reads must avoid the JVM-wide JAR cache when dependency bytes change. */

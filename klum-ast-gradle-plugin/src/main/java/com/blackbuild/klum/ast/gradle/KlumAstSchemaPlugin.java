@@ -28,6 +28,8 @@ import com.blackbuild.annodocimal.plugin.SourceProjectionTask;
 import com.blackbuild.klum.ast.gradle.convention.GroovyDependenciesExtension;
 import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.artifacts.Dependency;
+import org.gradle.api.artifacts.ExternalModuleDependency;
+import org.gradle.api.attributes.Usage;
 import org.gradle.api.NonNullApi;
 import org.gradle.api.file.Directory;
 import org.gradle.api.plugins.JavaPluginExtension;
@@ -85,6 +87,7 @@ public class KlumAstSchemaPlugin extends AbstractKlumPlugin<KlumSchemaExtension>
             task.getRootTypes().set(jsonSchema.getRootTypes());
             task.getBodyRootTypes().set(jsonSchema.getBodyRootTypes());
             task.getClasspath().from(jsonSchema.getClasspath());
+            task.getToolClasspath().from(jsonSchemaTool());
             task.getOutputDirectory().set(jsonSchema.getOutputDirectory());
         });
         KlumPrepareIde.addDependency(project, jsonSchema.getRootTypes().zip(jsonSchema.getBodyRootTypes(),
@@ -137,6 +140,17 @@ public class KlumAstSchemaPlugin extends AbstractKlumPlugin<KlumSchemaExtension>
         moduleIdea.getModule().getGeneratedSourceDirs().add(gdslDirectory.get().getAsFile());
 
         project.getTasks().named("javadoc", Javadoc.class, task -> task.exclude("**/*_DSL.java"));
+    }
+
+    private Configuration jsonSchemaTool() {
+        ExternalModuleDependency tool = (ExternalModuleDependency) project.getDependencies()
+                .create("com.blackbuild.klum.ast:klum-ast-json-schema-tool:" + version);
+        tool.version(constraint -> constraint.strictly(version));
+        Configuration classpath = project.getConfigurations().detachedConfiguration(tool);
+        classpath.setTransitive(false);
+        classpath.attributes(attributes -> attributes.attribute(Usage.USAGE_ATTRIBUTE,
+                project.getObjects().named(Usage.class, Usage.JAVA_RUNTIME)));
+        return classpath;
     }
 
     private Set<String> optionalAdapterModules() {
