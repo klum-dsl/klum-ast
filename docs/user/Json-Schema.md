@@ -137,6 +137,11 @@ klumSchema.jsonSchema {
 }
 ```
 
+When generation is selected, Gradle resolves `com.blackbuild.klum.ast:klum-ast-json-schema-tool` at the plugin's
+exact version from the project's dependency repositories. Include Maven Central or a mirror with this artifact, even
+when supplying Schema and Runtime JARs explicitly. Use the same version of `klum-ast-runtime` on the projection
+classpath. Builds that skip generation do not resolve the tool.
+
 The isolated loader uses only the tool implementation and configured classpath. Missing roots, runtime dependencies or
 generated enrichment fail with root/classpath and recompile guidance; the Gradle daemon supplies no fallback classes.
 Use a dedicated output directory. Gradle fingerprints roots by purpose, full classpath bytes (including annotation/documentation
@@ -145,6 +150,32 @@ Successful regeneration removes files for deleted roots using its `.klum-json-sc
 unrelated files. It also removes earlier Builder-named files recorded in that manifest when Model-named files replace them;
 untracked files are preserved. Keep that manifest with the output directory. Contract/projection failure preserves the
 previous successful output; it must not be mistaken for a successful fresh generation. An empty selection across both root sets fails explicitly.
+
+## Version-pinned Java adapters
+
+A build-tool adapter can resolve the optional JAR using the coordinate above at the same exact KlumAST version as
+Runtime and Annotations. Supply the compiled Schema/API JARs, their resolved dependencies and the selected Groovy
+generation on a dedicated, platform-parented, closeable classloader. The tool and Runtime must share that loader's
+unnamed module because they share an internal package. Keep both JARs off any common JPMS module path. For defining
+resources opened via the module, disable JAR URL connection caching in the loader, as the Gradle task does.
+
+With that loader, the pinned internal invocation uses only JDK types:
+
+```java
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
+
+var type = loader.loadClass("com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection");
+@SuppressWarnings("unchecked")
+var project = (BiFunction<List<String>, List<String>, Map<String, String>>)
+        type.getConstructor().newInstance();
+var documents = project.apply(List.of("example.Service"), List.of("example.Service"));
+```
+
+The two lists select self-contained and keyless body roots, respectively. The returned map contains filenames and JSON
+text. The adapter owns Maven lifecycle integration and file output. Pin and requalify this internal entry with each
+KlumAST upgrade. Resolve the tool only for projection in the adapter's own classpath.
 
 ## Authoring structured YAML in an editor
 

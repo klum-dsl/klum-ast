@@ -14,6 +14,7 @@ dependencies {
     publicProduct "com.blackbuild.klum.ast:klum-ast-annotations:$releaseVersion"
     publicProduct "com.blackbuild.klum.ast:klum-ast:$releaseVersion"
     publicProduct "com.blackbuild.klum.ast:klum-ast-runtime:$releaseVersion"
+    publicProduct "com.blackbuild.klum.ast:klum-ast-json-schema-tool:$releaseVersion"
     publicProduct "com.blackbuild.klum.ast:klum-ast-test-support:$releaseVersion"
     publicProduct "com.blackbuild.klum.ast:klum-ast-jackson:$releaseVersion"
     publicProduct "com.blackbuild.klum.ast:klum-ast-yaml:$releaseVersion"

@@ -1008,6 +1008,15 @@ G3/G4/G5 collector regression and existing propagation/JPMS qualification protec
 activation boundaries.
 
 
+### Optional tool placement — #1122
+
+The Schema Gradle plugin resolves the existing projector and its constraint catalog from the optional
+`klum-ast-json-schema-tool` artifact only when projection is selected. Gradle and version-pinned Java adapters
+load the tool and the matching Runtime in the same isolated unnamed module. Package-private contract access
+relies on that arrangement. A common JPMS module path cannot host the two JARs. The tool stays outside
+the interpreter and normal Schema, compiler and Runtime dependency graphs. The internal entry uses JDK types.
+Gradle retains output ownership and cache inputs. See [the adapter boundary](../user/Json-Schema.md#version-pinned-java-adapters).
+
 ## Proposed contract and projection separation — #959
 
 Date: 2026-10-28. Status: **P1/P2 accepted; P1/S1 and P2/S2 implemented under separate assignments below; P3 custom-handler proposal superseded by the bounded built-in composition decision below.**

@@ -2,6 +2,11 @@
 
 ## Features
 
+- Publish the existing JSON Schema projector as the optional `klum-ast-json-schema-tool` artifact. Gradle resolves it
+  on demand. Version-pinned adapters can use it from an isolated classpath without Gradle.
+  See [JSON Schema generation](docs/user/Json-Schema.md#version-pinned-java-adapters) and
+  [#1122](https://github.com/klum-dsl/klum-ast/issues/1122).
+
 - Report authored Schema and Builder code in standard JaCoCo when Schemas are rebuilt. Use
   `SchemaCompilerProvenance.findDeclared(Class<?>)` to read compiler provenance across both marker encodings.
   Direct `GeneratedSchema` reflection returns `null` on newly emitted Schemas. See
