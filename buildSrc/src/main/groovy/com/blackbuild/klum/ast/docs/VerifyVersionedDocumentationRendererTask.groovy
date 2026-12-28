@@ -98,19 +98,33 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
         outputs.mkdirs()
         initializeFixture(fixture)
         Map<String, File> moduleJavadocs = initializeModuleJavadocs(fixture)
+        String beforeGdslMetadata = git(fixture, ['rev-parse', 'HEAD']).trim()
+        File gdslMetadataBuild = new File(fixture, 'klum-ast-gdsl-metadata/build.gradle')
+        gdslMetadataBuild.parentFile.mkdirs()
+        gdslMetadataBuild.text = '// GDSL metadata module in this source revision\n'
+        git(fixture, ['add', 'klum-ast-gdsl-metadata/build.gradle'])
+        git(fixture, ['commit', '-m', 'fixture GDSL metadata module'])
         String beforeYaml = git(fixture, ['rev-parse', 'HEAD']).trim()
         new File(fixture, 'klum-ast-yaml/build.gradle').text = '// YAML module in this source revision\n'
         git(fixture, ['add', 'klum-ast-yaml/build.gradle'])
         git(fixture, ['commit', '-m', 'fixture YAML module'])
         String revision = git(fixture, ['rev-parse', 'HEAD']).trim()
 
-        File previous = new File(outputs, 'before-yaml')
+        File beforeGdslOutput = new File(outputs, 'before-gdsl-metadata')
+        git(fixture, ['checkout', '--detach', beforeGdslMetadata])
+        render(fixture, beforeGdslOutput, beforeGdslMetadata, '4.0.0-rc.1', 'public-rc', moduleJavadocs)
+        assertTrue(!new File(beforeGdslOutput, '4.0.0-rc.1/api/klum-ast-gdsl-metadata').exists(),
+                'a pre-GDSL-metadata revision must omit the GDSL metadata API files even when their build output is present')
+        assertTrue(!new File(beforeGdslOutput, '4.0.0-rc.1/api/index.html').text.contains('klum-ast-gdsl-metadata'),
+                'a pre-GDSL-metadata revision must omit the GDSL metadata API index link')
+
+        File beforeYamlOutput = new File(outputs, 'before-yaml')
         git(fixture, ['checkout', '--detach', beforeYaml])
-        render(fixture, previous, beforeYaml, '4.0.0-rc.1', 'public-rc', moduleJavadocs)
+        render(fixture, beforeYamlOutput, beforeYaml, '4.0.0-rc.1', 'public-rc', moduleJavadocs)
         git(fixture, ['checkout', '--detach', revision])
-        assertTrue(!new File(previous, '4.0.0-rc.1/api/klum-ast-yaml').exists(),
+        assertTrue(!new File(beforeYamlOutput, '4.0.0-rc.1/api/klum-ast-yaml').exists(),
                 'a pre-YAML revision must omit the YAML API files even when their build output is present')
-        assertTrue(!new File(previous, '4.0.0-rc.1/api/index.html').text.contains('klum-ast-yaml'),
+        assertTrue(!new File(beforeYamlOutput, '4.0.0-rc.1/api/index.html').text.contains('klum-ast-yaml'),
                 'a pre-YAML revision must omit the YAML API index link')
 
         File currentOne = new File(outputs, 'output-one')
@@ -816,9 +830,6 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
         new File(repository, 'docs/user/Guide').mkdirs()
         new File(repository, 'docs/branding').mkdirs()
         new File(repository, 'wiki').mkdirs()
-        File gdslMetadataBuild = new File(repository, 'klum-ast-gdsl-metadata/build.gradle')
-        gdslMetadataBuild.parentFile.mkdirs()
-        gdslMetadataBuild.text = '// GDSL metadata module in this source revision\n'
         new File(repository, '.gitignore').text = '*/build/\n'
         new File(repository, 'docs/user/Home.md').text = '''# Current documentation
 
