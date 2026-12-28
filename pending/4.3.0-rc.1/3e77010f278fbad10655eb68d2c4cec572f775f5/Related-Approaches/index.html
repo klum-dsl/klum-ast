@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KlumAST alongside Sundrio and related approaches — KlumAST 4.3.0-rc.1</title>
+  <link rel="stylesheet" href="../assets/site.css">
+  <link rel="icon" type="image/svg+xml" href="../assets/branding/klumast-season-4-favicon.svg">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header"><div class="site-header__inner">
+    <a class="brand" href="../"><img src="../assets/branding/klumast-season-4-header.svg" alt="KlumAST"></a>
+    <span class="version-badge">4.3.0-rc.1 · Pending release evidence</span>
+  </div></header>
+  <div class="layout">
+    <aside class="sidebar">
+      <nav class="sidebar__wide" aria-label="Documentation"><ul>
+<li><a rel="nofollow" href="../">Home</a></li>
+<li>Introduction
+<ul>
+<li><a rel="nofollow" href="../Why-aC-is-not-enough/">Why <em>*aC</em> is not enough</a></li>
+<li><a rel="nofollow" href="./">KlumAST and related approaches</a></li>
+<li><a rel="nofollow" href="../Terms/">Terms</a></li>
+</ul>
+</li>
+<li>Fundamentals
+<ul>
+<li><a rel="nofollow" href="../Basics/">Basics</a></li>
+<li><a rel="nofollow" href="../Structured-Input/#adopt-yaml-for-a-schema">YAML adoption</a></li>
+<li><a rel="nofollow" href="../Model-Phases/">Model Phases</a></li>
+<li><a rel="nofollow" href="../Exception-Handling/">Exception Handling</a></li>
+<li><a rel="nofollow" href="../Static-Models/">Static Models</a></li>
+<li><a rel="nofollow" href="../Javadoc/">Javadoc for models</a></li>
+</ul>
+</li>
+<li>Project setup
+<ul>
+<li><a rel="nofollow" href="../Usage/">Usage</a></li>
+<li><a rel="nofollow" href="../Gradle-Plugins/">Gradle Plugins</a></li>
+<li><a rel="nofollow" href="../Json-Schema/">JSON Schema generation</a></li>
+<li><a rel="nofollow" href="../Gradle-Onboarding/">Gradle Onboarding</a></li>
+<li><a rel="nofollow" href="../Schema-Style-Guide/">Schema Style Guide</a></li>
+<li><a rel="nofollow" href="../Portable-GDSL/">IntelliJ completion for DelegatingScripts</a></li>
+<li><a rel="nofollow" href="../Testing-Models-and-Schemas/">Testing Models and Schemas</a></li>
+<li><a rel="nofollow" href="../Grab-Model-Scripts/">Standalone Model scripts with <code>@Grab</code></a></li>
+<li><a rel="nofollow" href="../Domain-First-Modeling/">Domain First Modeling</a></li>
+<li><a rel="nofollow" href="../Target-Contract-Modeling/">Target Contract Modeling</a></li>
+</ul>
+</li>
+<li>Advanced Features
+<ul>
+<li><a rel="nofollow" href="../Completed-Object-Support/">Completed Object Support</a></li>
+<li><a rel="nofollow" href="../Convenience-Factories/">Convenience Factories</a></li>
+<li><a rel="nofollow" href="../Factory-Classes/">Factory Classes</a></li>
+<li><a rel="nofollow" href="../Templates/">Templates</a></li>
+<li><a rel="nofollow" href="../Copy-Strategies/">Copy Strategies</a></li>
+<li><a rel="nofollow" href="../Validation/">Validation</a></li>
+<li><a rel="nofollow" href="../Default-Values/">Default Values</a></li>
+<li><a rel="nofollow" href="../Annotation-Propagation/">Annotation Propagation</a></li>
+<li><a rel="nofollow" href="../Inheritance/">Inheritance</a></li>
+<li><a rel="nofollow" href="../Converters/">Converters</a></li>
+<li><a rel="nofollow" href="../Alternatives-Syntax/">Alternatives Syntax</a></li>
+<li><a rel="nofollow" href="../Advanced-Techniques/">Advanced Builder Contracts</a></li>
+<li><a rel="nofollow" href="../Tips-and-Tricks/">Recipes and Patterns</a></li>
+<li><a rel="nofollow" href="../Layer3/">Layer 3</a></li>
+<li><a rel="nofollow" href="../Structured-Input/">Structured Input</a></li>
+<li><a rel="nofollow" href="../Yaml-Parsing/">Optional YAML codec</a></li>
+<li><a rel="nofollow" href="../Jackson-Integration/">Jackson Integration</a></li>
+</ul>
+</li>
+<li>Behind the Curtain
+<ul>
+<li><a rel="nofollow" href="../Behind-the-Curtain/">Implementation mechanics</a></li>
+<li><a rel="nofollow" href="../Lifecycle-Participants/">Lifecycle Participants</a></li>
+<li><a rel="nofollow" href="../Schema-Provenance/">Schema Compiler Provenance</a></li>
+</ul>
+</li>
+<li>More
+<ul>
+<li><a rel="nofollow" href="../FAQ/">FAQ</a></li>
+<li><a rel="nofollow" href="../Changelog/">Changelog</a></li>
+<li><a rel="nofollow" href="../Migration/#schema-provenance-and-coverage-in-43">Schema provenance in 4.3</a></li>
+<li><a rel="nofollow" href="../Migration/#to-42">Upgrade to 4.2</a></li>
+<li><a rel="nofollow" href="../Migration/">Migration</a></li>
+<li><a rel="nofollow" href="../Builder-First-Migration/">Builder First Migration</a></li>
+<li><a rel="nofollow" href="../Roadmap/">Roadmap</a></li>
+</ul>
+</li>
+</ul>
+<p><a href="../api/">API reference</a></p></nav>
+      <details class="sidebar__compact">
+        <summary>Documentation navigation</summary>
+        <nav aria-label="Documentation"><ul>
+<li><a rel="nofollow" href="../">Home</a></li>
+<li>Introduction
+<ul>
+<li><a rel="nofollow" href="../Why-aC-is-not-enough/">Why <em>*aC</em> is not enough</a></li>
+<li><a rel="nofollow" href="./">KlumAST and related approaches</a></li>
+<li><a rel="nofollow" href="../Terms/">Terms</a></li>
+</ul>
+</li>
+<li>Fundamentals
+<ul>
+<li><a rel="nofollow" href="../Basics/">Basics</a></li>
+<li><a rel="nofollow" href="../Structured-Input/#adopt-yaml-for-a-schema">YAML adoption</a></li>
+<li><a rel="nofollow" href="../Model-Phases/">Model Phases</a></li>
+<li><a rel="nofollow" href="../Exception-Handling/">Exception Handling</a></li>
+<li><a rel="nofollow" href="../Static-Models/">Static Models</a></li>
+<li><a rel="nofollow" href="../Javadoc/">Javadoc for models</a></li>
+</ul>
+</li>
+<li>Project setup
+<ul>
+<li><a rel="nofollow" href="../Usage/">Usage</a></li>
+<li><a rel="nofollow" href="../Gradle-Plugins/">Gradle Plugins</a></li>
+<li><a rel="nofollow" href="../Json-Schema/">JSON Schema generation</a></li>
+<li><a rel="nofollow" href="../Gradle-Onboarding/">Gradle Onboarding</a></li>
+<li><a rel="nofollow" href="../Schema-Style-Guide/">Schema Style Guide</a></li>
+<li><a rel="nofollow" href="../Portable-GDSL/">IntelliJ completion for DelegatingScripts</a></li>
+<li><a rel="nofollow" href="../Testing-Models-and-Schemas/">Testing Models and Schemas</a></li>
+<li><a rel="nofollow" href="../Grab-Model-Scripts/">Standalone Model scripts with <code>@Grab</code></a></li>
+<li><a rel="nofollow" href="../Domain-First-Modeling/">Domain First Modeling</a></li>
+<li><a rel="nofollow" href="../Target-Contract-Modeling/">Target Contract Modeling</a></li>
+</ul>
+</li>
+<li>Advanced Features
+<ul>
+<li><a rel="nofollow" href="../Completed-Object-Support/">Completed Object Support</a></li>
+<li><a rel="nofollow" href="../Convenience-Factories/">Convenience Factories</a></li>
+<li><a rel="nofollow" href="../Factory-Classes/">Factory Classes</a></li>
+<li><a rel="nofollow" href="../Templates/">Templates</a></li>
+<li><a rel="nofollow" href="../Copy-Strategies/">Copy Strategies</a></li>
+<li><a rel="nofollow" href="../Validation/">Validation</a></li>
+<li><a rel="nofollow" href="../Default-Values/">Default Values</a></li>
+<li><a rel="nofollow" href="../Annotation-Propagation/">Annotation Propagation</a></li>
+<li><a rel="nofollow" href="../Inheritance/">Inheritance</a></li>
+<li><a rel="nofollow" href="../Converters/">Converters</a></li>
+<li><a rel="nofollow" href="../Alternatives-Syntax/">Alternatives Syntax</a></li>
+<li><a rel="nofollow" href="../Advanced-Techniques/">Advanced Builder Contracts</a></li>
+<li><a rel="nofollow" href="../Tips-and-Tricks/">Recipes and Patterns</a></li>
+<li><a rel="nofollow" href="../Layer3/">Layer 3</a></li>
+<li><a rel="nofollow" href="../Structured-Input/">Structured Input</a></li>
+<li><a rel="nofollow" href="../Yaml-Parsing/">Optional YAML codec</a></li>
+<li><a rel="nofollow" href="../Jackson-Integration/">Jackson Integration</a></li>
+</ul>
+</li>
+<li>Behind the Curtain
+<ul>
+<li><a rel="nofollow" href="../Behind-the-Curtain/">Implementation mechanics</a></li>
+<li><a rel="nofollow" href="../Lifecycle-Participants/">Lifecycle Participants</a></li>
+<li><a rel="nofollow" href="../Schema-Provenance/">Schema Compiler Provenance</a></li>
+</ul>
+</li>
+<li>More
+<ul>
+<li><a rel="nofollow" href="../FAQ/">FAQ</a></li>
+<li><a rel="nofollow" href="../Changelog/">Changelog</a></li>
+<li><a rel="nofollow" href="../Migration/#schema-provenance-and-coverage-in-43">Schema provenance in 4.3</a></li>
+<li><a rel="nofollow" href="../Migration/#to-42">Upgrade to 4.2</a></li>
+<li><a rel="nofollow" href="../Migration/">Migration</a></li>
+<li><a rel="nofollow" href="../Builder-First-Migration/">Builder First Migration</a></li>
+<li><a rel="nofollow" href="../Roadmap/">Roadmap</a></li>
+</ul>
+</li>
+</ul>
+<p><a href="../api/">API reference</a></p></nav>
+      </details>
+    </aside>
+    <main id="main-content" class="content" tabindex="-1">
+      <aside class="status-banner" data-status="pending">Pending release evidence. This unlisted snapshot is a protected publication gate, not a public release or alias. <a href="../status/">Version status</a>.</aside>
+      <h1 id="klumast-alongside-sundrio-and-related-approaches">KlumAST alongside Sundrio and related approaches</h1>
+<p>KlumAST, <a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md">Sundrio</a>,
+and <a rel="nofollow" href="https://projectlombok.org/features/Builder">Lombok's builder annotations</a> generate construction APIs. For a Model
+Writer, the immediate difference is the code used to describe a graph: nested Groovy closures or fluent Java builder
+calls. Deep object nesting, Model composition across scripts, and locating construction errors make that authoring experience
+the main comparison; the main adoption cost is the additional Groovy dependency.</p>
+<p>Overlapping tools are not automatically substitutes. Similar construction syntax can carry different runtime contracts;
+this page compares the authoring forms and their boundaries without ranking products or promising equivalent features.</p>
+<p>External sources were retrieved on <strong>2026-11-23</strong>. The main comparison is the generated Model-authoring surface:
+KlumAST's Groovy closure DSL alongside Sundrio and Lombok's fluent Java APIs. Validation, YAML, and the related Pkl
+configuration-language approach are supporting considerations. Follow the linked product contracts when adopting a
+particular version. KlumAST terminology follows the <a rel="nofollow" href="../Terms/">Terms and role guide</a>.</p>
+<h2 id="deeply-nested-objects-does-the-source-show-the-tree">Deeply nested objects: does the source show the tree?</h2>
+<p>The difference becomes clearer with five object levels: Campaign → Region → Site → Service → Endpoint. Each example
+sets a name at every level and a port on the Endpoint. The declarations belong to each tool; the examples compare
+authoring, not source-compatible types or equivalent runtime behavior.</p>
+<h3 id="klumast-object-nesting-becomes-closure-block-nesting">KlumAST: object nesting becomes closure-block nesting</h3>
+<p>A Schema Developer declares the structure with <code>@DSL</code> (<a rel="nofollow" href="../Basics/">Basics</a>):</p>
+<pre><code class="language-groovy">import com.blackbuild.klum.ast.DSL
+
+@DSL class Campaign {
+    String name
+    Region region
+}
+@DSL class Region {
+    String name
+    Site site
+}
+@DSL class Site {
+    String name
+    Service service
+}
+@DSL class Service {
+    String name
+    Endpoint endpoint
+}
+@DSL class Endpoint {
+    String name
+    int port
+}
+</code></pre>
+<p>The Model Writer uses the generated DSL:</p>
+<pre><code class="language-groovy">def campaign = Campaign.Create.With {
+    name 'autumn'
+    region {
+        name 'europe'
+        site {
+            name 'central'
+            service {
+                name 'orders'
+                endpoint {
+                    name 'public'
+                    port 8443
+                }
+            }
+        }
+    }
+}
+</code></pre>
+<p>Each owned child has its own closure block. Both the source structure and ordinary block indentation follow the
+object hierarchy: the braces delimit where Endpoint configuration ends and Service configuration resumes.
+Calls such as <code>name 'public'</code> configure the receiving Builder. The root factory completes the graph without a
+separate child <code>build()</code> call. See <a rel="nofollow" href="../Basics/#factory-construction">factory construction</a> and <a rel="nofollow" href="../Model-Phases/">Model Phases</a>.</p>
+<h3 id="sundrio-nested-builders-inside-one-fluent-chain">Sundrio: nested builders inside one fluent chain</h3>
+<p>For corresponding Java POJOs, <code>@Buildable</code> on a class or constructor generates Builder/Fluent APIs. Properties need
+getters and either setters or matching constructor arguments, and every type in this example needs builder generation
+(<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md">builder guide</a>).
+Using its documented <a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md#nested-builders">nested-builder pattern</a>:</p>
+<pre><code class="language-java">Campaign campaign = new CampaignBuilder()
+    .withName(&quot;autumn&quot;)
+    .withNewRegion()
+    .withName(&quot;europe&quot;)
+    .withNewSite()
+    .withName(&quot;central&quot;)
+    .withNewService()
+    .withName(&quot;orders&quot;)
+    .withNewEndpoint()
+    .withName(&quot;public&quot;)
+    .withPort(8443)
+    .and()
+    .and()
+    .and()
+    .and()
+    .build();
+</code></pre>
+<p><code>withNewRegion()</code> changes the receiving builder, and each <code>and()</code> returns to its parent. Those transitions create
+nested objects, but they do not create corresponding source blocks or nested child argument expressions. Extra
+indentation of the inner calls in a hand-formatted example is added manually; Sundrio does not generate that layout
+in the author's source. Compare the <a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md#nested-builders">builder pattern</a>
+with Java's <a rel="nofollow" href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-15.html#jls-15.12">method-invocation syntax</a>.</p>
+<p>A formatter can therefore remove the manually stepped indentation. In the bounded
+<a rel="nofollow" href="https://github.com/google/google-java-format/releases/tag/v2.0.0">google-java-format 2.0.0</a> probe recorded in the
+<a rel="nofollow" href="https://github.com/klum-dsl/klum-ast/blob/3e77010f278fbad10655eb68d2c4cec572f775f5/docs/implementation/evidence/issue-1108-related-approaches-research.md#formatting-probe">research receipt</a>, all calls in
+this chain received the same continuation indentation. Other formatter settings may differ; the important distinction
+is that graph depth is encoded in the method transitions, not in graph-shaped blocks that a formatter can indent.
+At this depth, the reader must track the current receiver and count the returns to containing builders.</p>
+<h3 id="lombok-real-expression-nesting-with-repeated-child-builders">Lombok: real expression nesting, with repeated child builders</h3>
+<p>With <code>@Builder</code> on each corresponding Java class, the parent accepts the child object produced by a nested expression
+(<a rel="nofollow" href="https://projectlombok.org/features/Builder">builder guide</a>):</p>
+<pre><code class="language-java">Campaign campaign = Campaign.builder()
+    .name(&quot;autumn&quot;)
+    .region(Region.builder()
+        .name(&quot;europe&quot;)
+        .site(Site.builder()
+            .name(&quot;central&quot;)
+            .service(Service.builder()
+                .name(&quot;orders&quot;)
+                .endpoint(Endpoint.builder()
+                    .name(&quot;public&quot;)
+                    .port(8443)
+                    .build())
+                .build())
+            .build())
+        .build())
+    .build();
+</code></pre>
+<p>This preserves more of the tree in the source than Sundrio's single chain: child construction is nested inside the
+parent's argument expression (<a rel="nofollow" href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-15.html#jls-15.12">Java invocation syntax</a>).
+The same formatter probe retained that expression nesting, although it compacted the short Endpoint expression.
+At four or five levels, the repeated class names, <code>builder()</code> calls, and closing <code>build())</code> sequences become a
+substantial part of the text an author must follow. Extracting child expressions into variables or helper methods can
+shorten it; that is an application-authored refactoring of the builder composition
+(<a rel="nofollow" href="https://projectlombok.org/features/Builder">Lombok construction contract</a>).</p>
+<h3 id="authoring-comparison">Authoring comparison</h3>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>KlumAST</th>
+<th>Sundrio nested builders</th>
+<th>Lombok builders</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Represent a child</td>
+<td>A child closure block (<a rel="nofollow" href="../Basics/">Basics</a>).</td>
+<td>Child-entry and parent-return calls in a chain (<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md#nested-builders">nested builders</a>).</td>
+<td>A child builder expression passed as an argument (<a rel="nofollow" href="https://projectlombok.org/features/Builder">Builder</a>).</td>
+</tr>
+<tr>
+<td>Source nesting</td>
+<td>Blocks follow the owned object tree.</td>
+<td>Any tree-shaped indentation of the chain is manual.</td>
+<td>Argument expressions follow the composed tree.</td>
+</tr>
+<tr>
+<td>Deep models</td>
+<td>Additional closure blocks.</td>
+<td>More receiver transitions and matching parent-return calls.</td>
+<td>More nested builder expressions and <code>build())</code> endings.</td>
+</tr>
+<tr>
+<td>Split configuration</td>
+<td>Script recipes can retain Model notation (<a rel="nofollow" href="../Convenience-Factories/">factories</a>).</td>
+<td>Java methods/classes can compose the generated API (<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md">builder guide</a>).</td>
+<td>Java methods/classes can compose the generated API (<a rel="nofollow" href="https://projectlombok.org/features/Builder">Builder</a>).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="splitting-a-model-across-files-and-scripts">Splitting a Model across files and scripts</h2>
+<p>KlumAST provides Model-loading and recipe composition as part of its authoring surface. A <code>DelegatingScript</code> contains
+the same calls as a configuration closure; generated list/map relationship methods can apply separately compiled
+recipe classes to child Builders in the active Construction session
+(<a rel="nofollow" href="../Convenience-Factories/#script-and-delegating-script-for-collections-and-maps">script composition</a>).</p>
+<p>For example, assume a Deployment Schema with <code>List&lt;Service&gt; services</code> and a Service with <code>String endpoint</code>.
+Keep a child recipe in <code>CatalogService.groovy</code>; <code>BillingService.groovy</code> uses the same header and its own endpoint:</p>
+<pre><code class="language-groovy">// CatalogService.groovy
+import groovy.transform.BaseScript
+import groovy.util.DelegatingScript
+
+@BaseScript DelegatingScript base
+
+endpoint 'https://catalog.example.test'
+</code></pre>
+<p>With both recipe classes compiled and available to the Model, the parent script reads:</p>
+<p>(See: <code>ConvenienceFactoriesDocumentaryTest#'applies DelegatingScript recipes to list and map relationship factories'</code>.)</p>
+<pre><code class="language-groovy">// DeploymentModel.groovy
+Deployment.Create.With {
+    services(CatalogService, BillingService)
+}
+</code></pre>
+<p>This keeps the configuration language while moving a subtree into its own source file. Root factories also load text,
+Files, URLs, and classpath-selected scripts (<a rel="nofollow" href="../Convenience-Factories/">convenience factories</a>).
+<a rel="nofollow" href="../Templates/">Templates</a> provide a separate reusable-recipe mechanism. Owned recipe composition must stay inside the active session: a regular script
+returning a completed Model is not a replacement for a child Builder recipe.</p>
+<p>Java code using either fluent API can also be split across methods and classes. Java supports separate method
+declarations (<a rel="nofollow" href="https://docs.oracle.com/javase/specs/jls/se25/html/jls-8.html#jls-8.4">JLS methods</a>); those helpers can return
+child objects or accept builder parameters using the respective <a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md">Sundrio</a>
+or <a rel="nofollow" href="https://projectlombok.org/features/Builder">Lombok</a> APIs. The author must design those helper signatures and the
+loading/orchestration convention. KlumAST's advantage for a distributed Model is its existing recipe/loading contract
+and preservation of the Model notation across files, rather than a claim that Java cannot modularize construction.</p>
+<h2 id="locating-errors-in-a-large-model">Locating errors in a large Model</h2>
+<p>A deeply chained or composed builder expression can put a large subtree in one Java statement. A failure at a
+constructor or final <code>build()</code> then needs to be related back to the configured child and its earlier calls. Standard
+Java stack frames provide method, file, and line information when available
+(<a rel="nofollow" href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/StackTraceElement.html">StackTraceElement</a>);
+they do not themselves record a domain-model construction path. Breaking chains into named helpers can improve the
+local source context. A multiline fluent statement does not erase compiler locations or all runtime line information.</p>
+<p>KlumAST adds model-aware context to supported construction failures: <code>KlumModelException</code> retains the DSL construction
+path, including script entry context and nested recipe/Template steps. This can identify the failing nested construction
+operation even when the Model spans several files. For example, the
+<a rel="nofollow" href="https://github.com/klum-dsl/klum-ast/tree/3e77010f278fbad10655eb68d2c4cec572f775f5/klum-ast/src/test/groovy/com/blackbuild/klum/ast/ExceptionHandlingDocumentaryTest.groovy">exception documentary test</a>
+checks that a conflicting child key reports the second call with a path ending in <code>/service(green)</code>.
+<a rel="nofollow" href="../Validation/">Validation findings</a> are grouped by completed object. These diagnostics help map a failure to its
+Model context, beyond following a long call chain; they are not a guarantee that every arbitrary exception identifies
+an exact source line. See <a rel="nofollow" href="../Exception-Handling/">Exception Handling</a> for the supported exception/path contracts.</p>
+<h2 id="the-main-cost-the-groovy-dependency">The main cost: the Groovy dependency</h2>
+<p>The closure DSL comes with a runtime and toolchain commitment. Schemas need Groovy compilation and a compatible Groovy
+version, and the KlumAST runtime uses Groovy types even when Java code consumes a completed Model
+(<a rel="nofollow" href="../Usage/#manual-dependencies">setup</a>, <a rel="nofollow" href="https://github.com/klum-dsl/klum-ast/tree/3e77010f278fbad10655eb68d2c4cec572f775f5/klum-ast-runtime/src/main/java/com/blackbuild/klum/ast/runtime/KlumFactory.java">runtime factory API</a>).
+For a Java-only application that would otherwise have no Groovy dependency, this is a substantial adoption tradeoff:
+account for Groovy in the dependency graph, packaging, and version alignment. Choosing YAML input does not remove that
+runtime requirement.</p>
+<p>Lombok's documented setup, in comparison, uses compile-time annotation processing and does not require the Lombok
+library at runtime (<a rel="nofollow" href="https://projectlombok.org/setup/gradle">Gradle setup</a>). Sundrio's generated Java construction API
+also avoids requiring Groovy merely for this authoring style; its own support dependencies depend on the chosen
+features (<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md">builder guide</a>).
+If retaining a Java-only toolchain matters more than closure-based authoring and script composition, that is a concrete
+reason to prefer one of the Java approaches for this task.</p>
+<h2 id="how-sundrio-relates-to-klumast">How Sundrio relates to KlumAST</h2>
+<p>The useful overlap is generating typed construction APIs from declarations so authors can express object graphs in
+code. Sundrio generates separate Fluent and Builder classes and supports nesting, visitors, and builders for third-party classes
+(<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md">builder guide</a>). KlumAST generates
+<a rel="nofollow" href="../Advanced-Techniques/">public Builder contracts</a> around its Schema and Construction session. A project needing a
+convenient way to construct a Java object graph may reasonably investigate either approach, depending on its desired
+authoring language and construction rules.</p>
+<p>Sundrio also has a separate DSL generator: annotated methods describe a grammar from which it generates fluent Java
+interfaces (<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/dsl/readme.md">DSL guide</a>). That is a different
+meaning of DSL from KlumAST's Groovy Model configuration. Neither the shared word <em>Builder</em> nor <em>DSL</em> establishes
+equivalence to KlumAST's ownership, linking, defaults, materialization, or verification phases.</p>
+<p>For a Kubernetes-adjacent application, distinguish the application's domain Model from the resource objects it hands
+to a target API. An application could construct its own Model with KlumAST, then map it to a separate Java API whose
+builders were generated with Sundrio. That is a possible application architecture, not a supplied KlumAST/Sundrio
+adapter or evidence that either tool performs cluster operations. See <a rel="nofollow" href="../Target-Contract-Modeling/">Target Contract Modeling</a>
+for the KlumAST-side boundary.</p>
+<h2 id="when-each-authoring-approach-fits">When each authoring approach fits</h2>
+<p><strong>KlumAST fits when</strong> Model Writers should express a reusable domain Schema as nested Groovy configuration, with child
+scopes such as <code>region { site { ... } }</code>, especially for deeply nested or separately scripted Models. Its construction lifecycle can also supply ownership, linking, defaults, and
+validation before client code consumes the completed Model (<a rel="nofollow" href="../Basics/">Basics</a>, <a rel="nofollow" href="../Model-Phases/">Model Phases</a>).</p>
+<p><strong>Another approach fits when</strong> the required authoring surface is primarily:</p>
+<ul>
+<li>A generated fluent Java API with parent/child builder navigation around POJOs: investigate
+<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md">Sundrio builders</a>.</li>
+<li>Builder expressions at Java call sites, with construction delegated to a class, constructor, or method: investigate
+<a rel="nofollow" href="https://projectlombok.org/features/Builder">Lombok <code>@Builder</code></a>.</li>
+<li>A fluent Java grammar controlling allowed method sequences: investigate Sundrio's separate
+<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/dsl/readme.md">DSL generator</a>.</li>
+</ul>
+<p>These can be alternatives for a bounded authoring task or complementary stages connected by application-owned mapping.
+For example, choosing Groovy to author a domain Model does not require changing an existing Java API used to construct
+its eventual target objects.</p>
+<h2 id="supporting-concerns">Supporting concerns</h2>
+<h3 id="construction-and-extension-boundaries">Construction and extension boundaries</h3>
+<p>KlumAST's root factory owns one Construction session: configuration and graph-wide Builder phases precede
+materialization and verification (<a rel="nofollow" href="../Model-Phases/">Model Phases</a>). Completed Models are structurally immutable through
+their public API; arbitrary Simple Values are not deeply immutable (<a rel="nofollow" href="../Behind-the-Curtain/#builder-first-materialization">materialization</a>).
+Sundrio's generated builders construct their target POJOs, whose constructors/properties determine the target contract
+(<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md">builder guide</a>).
+Lombok's <code>build()</code> invokes its annotated target; defaults and immutable <code>@Singular</code> collections are specific documented
+features, not a whole-object immutability guarantee (<a rel="nofollow" href="https://projectlombok.org/features/Builder">builder guide</a>).</p>
+<p>KlumAST extensions use Schema-authored Builder methods, <a rel="nofollow" href="../Lifecycle-Participants/">Lifecycle Participants</a>, and
+<a rel="nofollow" href="../Behind-the-Curtain/#plugin-phase-actions">state-typed plugin phases</a>. Sundrio offers a Java code model, adapters, and
+generation tools (<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/readme.md">overview</a>);
+Lombok accepts custom builder elements alongside generation (<a rel="nofollow" href="https://projectlombok.org/features/Builder">customization</a>).
+These are separate integration contracts.</p>
+<h3 id="validation">Validation</h3>
+<ul>
+<li><strong>KlumAST:</strong> <a rel="nofollow" href="../Validation/">validation</a> runs on completed Models after materialization; earlier Builder findings carry
+forward. Verification applies the configured failure level. Schema code can express domain rules across the Model.</li>
+<li><strong>Sundrio:</strong> an additional validation processor provides selectable Jakarta constraints, custom-method and
+programmatic validation paths (<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/validation/readme.md">validation guide</a>).
+This should be evaluated as its own contract, rather than inferred to be KlumAST's phase system.</li>
+<li><strong>Lombok:</strong> <code>@NonNull</code> generates null checks in the documented method/constructor cases
+(<a rel="nofollow" href="https://projectlombok.org/features/NonNull">null-check contract</a>); custom builder elements and the invoked target
+can supply application checks (<a rel="nofollow" href="https://projectlombok.org/features/Builder">builder customization</a>). This page makes
+no claim that <code>@Builder</code> supplies a general domain-validation lifecycle.</li>
+</ul>
+<p>These checks establish different things. A valid domain Model or configuration value still needs the target-specific
+tests and integration checks appropriate to its eventual use; see <a rel="nofollow" href="../Testing-Models-and-Schemas/">Testing Models and Schemas</a>.</p>
+<h3 id="yaml-external-input-and-projection">YAML, external input, and projection</h3>
+<p>KlumAST's <a rel="nofollow" href="../Structured-Input/">Structured Input</a> accepts caller-parsed Maps, Lists, and scalars for admitted Builder
+operations. Parsing remains caller-owned. Generated <a rel="nofollow" href="../Json-Schema/">JSON Schema</a> describes that bounded input grammar
+and supported constraint projections; KlumAST does not automatically run JSON Schema validation. The optional
+<a rel="nofollow" href="../Jackson-Integration/">Jackson integration</a> separately imports foreign data through Builders and exports completed
+Models as ordinary POJO projections, without an import/export round-trip promise.</p>
+<p>Sundrio's builder generator documents a Java construction API, while its wider toolkit models and renders Java source
+(<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/annotations/builder/readme.md">builder guide</a>,
+<a rel="nofollow" href="https://github.com/sundrio/sundrio/blob/9365b206d3326a8f21b6e597771b6578d0e27d3a/readme.md">toolkit overview</a>). Do not infer a YAML import contract or a
+resource-document renderer from nested Java builders alone; mapping and serialization need their own integration contract.</p>
+<p>Lombok's experimental <code>@Jacksonized</code> configures Jackson deserialization through generated builders without changing
+their behavior (<a rel="nofollow" href="https://projectlombok.org/features/experimental/Jacksonized">Jacksonized guide</a>). It is an integration
+with a mapper, not the same input language as KlumAST Struct operations.</p>
+<p>Pkl is a related approach when the authoring task is configuration modules and rendered documents. Its immutable,
+lazily evaluated objects and type constraints belong to configuration evaluation, rather than the generated Java/Groovy
+builder surfaces above (<a rel="nofollow" href="https://pkl-lang.org/main/0.32.2/language-reference/index.html#objects">objects</a>,
+<a rel="nofollow" href="https://pkl-lang.org/main/0.32.2/language-reference/index.html#type-constraints">type constraints</a>). Pkl's standard-library
+<a rel="nofollow" href="https://github.com/apple/pkl/blob/0.32.2/stdlib/json.pkl">JSON</a> and
+<a rel="nofollow" href="https://github.com/apple/pkl/blob/0.32.2/stdlib/yaml.pkl">YAML parsers</a>,
+<a rel="nofollow" href="https://pkl-lang.org/main/0.32.2/language-reference/index.html#module-output">module output renderers</a>, and
+<a rel="nofollow" href="https://github.com/apple/pkl/blob/0.32.2/docs/modules/java-binding/pages/index.adoc">Java integration</a> address external data
+and host integration. Consider Pkl when those configuration-language concerns are the main requirement; this page does
+not qualify an integration between these approaches or recommend a general technology stack.</p>
+
+    </main>
+  </div>
+  <footer class="site-footer"><p><em>KlumAST</em> - turn your models into supermodels</p>
+</footer>
+</body>
+</html>

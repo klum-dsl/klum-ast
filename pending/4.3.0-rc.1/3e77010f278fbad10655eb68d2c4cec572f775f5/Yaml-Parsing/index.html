@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Optional YAML codec — KlumAST 4.3.0-rc.1</title>
+  <link rel="stylesheet" href="../assets/site.css">
+  <link rel="icon" type="image/svg+xml" href="../assets/branding/klumast-season-4-favicon.svg">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header"><div class="site-header__inner">
+    <a class="brand" href="../"><img src="../assets/branding/klumast-season-4-header.svg" alt="KlumAST"></a>
+    <span class="version-badge">4.3.0-rc.1 · Pending release evidence</span>
+  </div></header>
+  <div class="layout">
+    <aside class="sidebar">
+      <nav class="sidebar__wide" aria-label="Documentation"><ul>
+<li><a rel="nofollow" href="../">Home</a></li>
+<li>Introduction
+<ul>
+<li><a rel="nofollow" href="../Why-aC-is-not-enough/">Why <em>*aC</em> is not enough</a></li>
+<li><a rel="nofollow" href="../Related-Approaches/">KlumAST and related approaches</a></li>
+<li><a rel="nofollow" href="../Terms/">Terms</a></li>
+</ul>
+</li>
+<li>Fundamentals
+<ul>
+<li><a rel="nofollow" href="../Basics/">Basics</a></li>
+<li><a rel="nofollow" href="../Structured-Input/#adopt-yaml-for-a-schema">YAML adoption</a></li>
+<li><a rel="nofollow" href="../Model-Phases/">Model Phases</a></li>
+<li><a rel="nofollow" href="../Exception-Handling/">Exception Handling</a></li>
+<li><a rel="nofollow" href="../Static-Models/">Static Models</a></li>
+<li><a rel="nofollow" href="../Javadoc/">Javadoc for models</a></li>
+</ul>
+</li>
+<li>Project setup
+<ul>
+<li><a rel="nofollow" href="../Usage/">Usage</a></li>
+<li><a rel="nofollow" href="../Gradle-Plugins/">Gradle Plugins</a></li>
+<li><a rel="nofollow" href="../Json-Schema/">JSON Schema generation</a></li>
+<li><a rel="nofollow" href="../Gradle-Onboarding/">Gradle Onboarding</a></li>
+<li><a rel="nofollow" href="../Schema-Style-Guide/">Schema Style Guide</a></li>
+<li><a rel="nofollow" href="../Portable-GDSL/">IntelliJ completion for DelegatingScripts</a></li>
+<li><a rel="nofollow" href="../Testing-Models-and-Schemas/">Testing Models and Schemas</a></li>
+<li><a rel="nofollow" href="../Grab-Model-Scripts/">Standalone Model scripts with <code>@Grab</code></a></li>
+<li><a rel="nofollow" href="../Domain-First-Modeling/">Domain First Modeling</a></li>
+<li><a rel="nofollow" href="../Target-Contract-Modeling/">Target Contract Modeling</a></li>
+</ul>
+</li>
+<li>Advanced Features
+<ul>
+<li><a rel="nofollow" href="../Completed-Object-Support/">Completed Object Support</a></li>
+<li><a rel="nofollow" href="../Convenience-Factories/">Convenience Factories</a></li>
+<li><a rel="nofollow" href="../Factory-Classes/">Factory Classes</a></li>
+<li><a rel="nofollow" href="../Templates/">Templates</a></li>
+<li><a rel="nofollow" href="../Copy-Strategies/">Copy Strategies</a></li>
+<li><a rel="nofollow" href="../Validation/">Validation</a></li>
+<li><a rel="nofollow" href="../Default-Values/">Default Values</a></li>
+<li><a rel="nofollow" href="../Annotation-Propagation/">Annotation Propagation</a></li>
+<li><a rel="nofollow" href="../Inheritance/">Inheritance</a></li>
+<li><a rel="nofollow" href="../Converters/">Converters</a></li>
+<li><a rel="nofollow" href="../Alternatives-Syntax/">Alternatives Syntax</a></li>
+<li><a rel="nofollow" href="../Advanced-Techniques/">Advanced Builder Contracts</a></li>
+<li><a rel="nofollow" href="../Tips-and-Tricks/">Recipes and Patterns</a></li>
+<li><a rel="nofollow" href="../Layer3/">Layer 3</a></li>
+<li><a rel="nofollow" href="../Structured-Input/">Structured Input</a></li>
+<li><a rel="nofollow" href="./">Optional YAML codec</a></li>
+<li><a rel="nofollow" href="../Jackson-Integration/">Jackson Integration</a></li>
+</ul>
+</li>
+<li>Behind the Curtain
+<ul>
+<li><a rel="nofollow" href="../Behind-the-Curtain/">Implementation mechanics</a></li>
+<li><a rel="nofollow" href="../Lifecycle-Participants/">Lifecycle Participants</a></li>
+<li><a rel="nofollow" href="../Schema-Provenance/">Schema Compiler Provenance</a></li>
+</ul>
+</li>
+<li>More
+<ul>
+<li><a rel="nofollow" href="../FAQ/">FAQ</a></li>
+<li><a rel="nofollow" href="../Changelog/">Changelog</a></li>
+<li><a rel="nofollow" href="../Migration/#schema-provenance-and-coverage-in-43">Schema provenance in 4.3</a></li>
+<li><a rel="nofollow" href="../Migration/#to-42">Upgrade to 4.2</a></li>
+<li><a rel="nofollow" href="../Migration/">Migration</a></li>
+<li><a rel="nofollow" href="../Builder-First-Migration/">Builder First Migration</a></li>
+<li><a rel="nofollow" href="../Roadmap/">Roadmap</a></li>
+</ul>
+</li>
+</ul>
+<p><a href="../api/">API reference</a></p></nav>
+      <details class="sidebar__compact">
+        <summary>Documentation navigation</summary>
+        <nav aria-label="Documentation"><ul>
+<li><a rel="nofollow" href="../">Home</a></li>
+<li>Introduction
+<ul>
+<li><a rel="nofollow" href="../Why-aC-is-not-enough/">Why <em>*aC</em> is not enough</a></li>
+<li><a rel="nofollow" href="../Related-Approaches/">KlumAST and related approaches</a></li>
+<li><a rel="nofollow" href="../Terms/">Terms</a></li>
+</ul>
+</li>
+<li>Fundamentals
+<ul>
+<li><a rel="nofollow" href="../Basics/">Basics</a></li>
+<li><a rel="nofollow" href="../Structured-Input/#adopt-yaml-for-a-schema">YAML adoption</a></li>
+<li><a rel="nofollow" href="../Model-Phases/">Model Phases</a></li>
+<li><a rel="nofollow" href="../Exception-Handling/">Exception Handling</a></li>
+<li><a rel="nofollow" href="../Static-Models/">Static Models</a></li>
+<li><a rel="nofollow" href="../Javadoc/">Javadoc for models</a></li>
+</ul>
+</li>
+<li>Project setup
+<ul>
+<li><a rel="nofollow" href="../Usage/">Usage</a></li>
+<li><a rel="nofollow" href="../Gradle-Plugins/">Gradle Plugins</a></li>
+<li><a rel="nofollow" href="../Json-Schema/">JSON Schema generation</a></li>
+<li><a rel="nofollow" href="../Gradle-Onboarding/">Gradle Onboarding</a></li>
+<li><a rel="nofollow" href="../Schema-Style-Guide/">Schema Style Guide</a></li>
+<li><a rel="nofollow" href="../Portable-GDSL/">IntelliJ completion for DelegatingScripts</a></li>
+<li><a rel="nofollow" href="../Testing-Models-and-Schemas/">Testing Models and Schemas</a></li>
+<li><a rel="nofollow" href="../Grab-Model-Scripts/">Standalone Model scripts with <code>@Grab</code></a></li>
+<li><a rel="nofollow" href="../Domain-First-Modeling/">Domain First Modeling</a></li>
+<li><a rel="nofollow" href="../Target-Contract-Modeling/">Target Contract Modeling</a></li>
+</ul>
+</li>
+<li>Advanced Features
+<ul>
+<li><a rel="nofollow" href="../Completed-Object-Support/">Completed Object Support</a></li>
+<li><a rel="nofollow" href="../Convenience-Factories/">Convenience Factories</a></li>
+<li><a rel="nofollow" href="../Factory-Classes/">Factory Classes</a></li>
+<li><a rel="nofollow" href="../Templates/">Templates</a></li>
+<li><a rel="nofollow" href="../Copy-Strategies/">Copy Strategies</a></li>
+<li><a rel="nofollow" href="../Validation/">Validation</a></li>
+<li><a rel="nofollow" href="../Default-Values/">Default Values</a></li>
+<li><a rel="nofollow" href="../Annotation-Propagation/">Annotation Propagation</a></li>
+<li><a rel="nofollow" href="../Inheritance/">Inheritance</a></li>
+<li><a rel="nofollow" href="../Converters/">Converters</a></li>
+<li><a rel="nofollow" href="../Alternatives-Syntax/">Alternatives Syntax</a></li>
+<li><a rel="nofollow" href="../Advanced-Techniques/">Advanced Builder Contracts</a></li>
+<li><a rel="nofollow" href="../Tips-and-Tricks/">Recipes and Patterns</a></li>
+<li><a rel="nofollow" href="../Layer3/">Layer 3</a></li>
+<li><a rel="nofollow" href="../Structured-Input/">Structured Input</a></li>
+<li><a rel="nofollow" href="./">Optional YAML codec</a></li>
+<li><a rel="nofollow" href="../Jackson-Integration/">Jackson Integration</a></li>
+</ul>
+</li>
+<li>Behind the Curtain
+<ul>
+<li><a rel="nofollow" href="../Behind-the-Curtain/">Implementation mechanics</a></li>
+<li><a rel="nofollow" href="../Lifecycle-Participants/">Lifecycle Participants</a></li>
+<li><a rel="nofollow" href="../Schema-Provenance/">Schema Compiler Provenance</a></li>
+</ul>
+</li>
+<li>More
+<ul>
+<li><a rel="nofollow" href="../FAQ/">FAQ</a></li>
+<li><a rel="nofollow" href="../Changelog/">Changelog</a></li>
+<li><a rel="nofollow" href="../Migration/#schema-provenance-and-coverage-in-43">Schema provenance in 4.3</a></li>
+<li><a rel="nofollow" href="../Migration/#to-42">Upgrade to 4.2</a></li>
+<li><a rel="nofollow" href="../Migration/">Migration</a></li>
+<li><a rel="nofollow" href="../Builder-First-Migration/">Builder First Migration</a></li>
+<li><a rel="nofollow" href="../Roadmap/">Roadmap</a></li>
+</ul>
+</li>
+</ul>
+<p><a href="../api/">API reference</a></p></nav>
+      </details>
+    </aside>
+    <main id="main-content" class="content" tabindex="-1">
+      <aside class="status-banner" data-status="pending">Pending release evidence. This unlisted snapshot is a protected publication gate, not a public release or alias. <a href="../status/">Version status</a>.</aside>
+      <h1 id="optional-yaml-codec">Optional YAML codec</h1>
+<p><code>com.blackbuild.klum.ast:klum-ast-yaml</code> converts between one YAML 1.2 Core document and an ordered Java value tree on Java 17 or later.
+Declare the artifact explicitly, with a matching KlumAST BOM or version. Named consumers use
+<code>requires com.blackbuild.klum.ast.yaml;</code>. The module resolves its parser at runtime and exports only the KlumAST API.
+Schema and Model plugins leave the codec dependency choice to the application.</p>
+<h2 id="parse-a-document">Parse a document</h2>
+<pre><code class="language-java">import com.blackbuild.klum.ast.yaml.KlumYaml;
+import com.blackbuild.klum.ast.yaml.KlumYamlLimits;
+
+var limits = KlumYamlLimits.builder().withInputBytes(64 * 1024).build();
+var yaml = KlumYaml.builder().withLimits(limits).build();
+Object tree = yaml.parse(&quot;name: catalog\nhost: yes\n&quot;, &quot;service.yaml&quot;);
+</code></pre>
+<p>The label <code>service.yaml</code> describes input supplied by the caller. The codec also accepts strict UTF-8 bytes.
+This example returns a <code>LinkedHashMap</code> containing two String values in document order. The other root forms are a
+sequence, scalar, or null. Each call returns caller-owned, fresh mutable maps and lists. A configured codec can serve
+independent calls concurrently.</p>
+<p>Use a map root when passing the tree to <a rel="nofollow" href="../Structured-Input/#adopt-yaml-for-a-schema">Structured Input</a>. The caller
+chooses when to invoke a Factory or Builder. <a rel="nofollow" href="../Jackson-Integration/">Jackson integration</a> keeps its own mapper policy.</p>
+<h2 id="construct-a-model-from-yaml">Construct a Model from YAML</h2>
+<p>The application selects the Schema and checks the parsed root before calling the generated Factory.</p>
+<p>(See: <code>YamlArtifactDocumentaryTest#'separately packaged Java and Groovy #generation YAML consumers preserve construction boundaries'</code>.)</p>
+<pre><code class="language-java">import java.util.Map;
+
+String source = &quot;service.yaml&quot;;
+Object tree = yaml.parse(&quot;host: yes\n&quot;, source);
+if (!(tree instanceof Map&lt;?, ?&gt; body)) {
+    throw new IllegalArgumentException(&quot;Expected a mapping in &quot; + source);
+}
+Service service = Service.Create.FromStruct(&quot;catalog&quot;, body, source);
+</code></pre>
+<pre><code class="language-groovy">import com.blackbuild.klum.ast.DSL
+import com.blackbuild.klum.ast.Key
+import com.blackbuild.klum.ast.yaml.KlumYaml
+
+@DSL class Service {
+    @Key String name
+    String host
+}
+
+def yaml = KlumYaml.builder().build()
+def tree = yaml.parse('host: yes', 'service.yaml')
+if (!(tree instanceof Map)) throw new IllegalArgumentException('Expected a service mapping')
+def service = Service.Create.FromStruct('catalog', (Map) tree, 'service.yaml')
+assert service.host == 'yes'
+</code></pre>
+<p>With the positional key overload, the YAML body omits <code>name</code>. For a self-contained document, include <code>name</code> and use
+the overload that takes the document and source label. Struct rejects any reached null and executes admitted operations
+in document order. Explicit <a rel="nofollow" href="../Json-Schema/">JSON Schema validation</a> belongs to the caller. <code>@Struct.Required</code> affects
+generated input schemas, and normal completed-Model validation still runs during construction.</p>
+<h2 id="accepted-yaml">Accepted YAML</h2>
+<ul>
+<li>Supply exactly one document. An explicit empty document resolves to null. A blank or comment-only stream fails.
+A leading byte order mark is accepted. Within the document, quoted scalars can contain the BOM character.</li>
+<li>Mapping keys must decode as Strings. Repeated decoded keys fail before insertion. <code>&lt;&lt;</code> is an ordinary key.</li>
+<li>Core resolves plain booleans and nulls, integers to <code>BigInteger</code>, and finite decimal values to <code>BigDecimal</code>.
+Plain <code>yes</code>, <code>on</code> and dates remain Strings. Quote keys such as <code>&quot;true&quot;</code> when they must remain Strings.</li>
+<li>Explicit tags may use the standard Core <code>str</code>, <code>bool</code>, <code>int</code>, <code>float</code>, <code>null</code>, <code>map</code> and <code>seq</code> tags with
+the matching node kind and value. Directives, anchors, aliases and other tags are rejected.</li>
+</ul>
+<h2 id="emit-an-ordered-tree">Emit an ordered tree</h2>
+<pre><code class="language-java">import com.blackbuild.klum.ast.yaml.KlumYaml;
+import com.blackbuild.klum.ast.yaml.KlumYamlLimits;
+import java.util.LinkedHashMap;
+import java.util.List;
+
+var limits = KlumYamlLimits.builder().withOutputBytes(64 * 1024).build();
+var yaml = KlumYaml.builder().withLimits(limits).build();
+var tree = new LinkedHashMap&lt;String, Object&gt;();
+tree.put(&quot;name&quot;, &quot;catalog&quot;);
+tree.put(&quot;on&quot;, &quot;true&quot;);
+tree.put(&quot;modes&quot;, List.of(&quot;0o10&quot;, &quot;ready&quot;));
+String document = yaml.emit(tree, &quot;catalog output&quot;);
+</code></pre>
+<p>(See: <code>KlumYamlDocumentaryTest#'emit an ordered tree and protect String keys and values'</code>.)</p>
+<pre><code class="language-groovy">def tree = [name: 'catalog', 'on': 'true', modes: ['0o10', 'ready']]
+String document = yaml.emit(tree, 'catalog output')
+</code></pre>
+<p>The codec preserves the map's iteration order and the list's element order. It quotes ordinary String values, leaves
+ordinary field names plain, and quotes keys such as <code>&quot;on&quot;</code> that some decoders interpret as other types. It uses
+literal blocks for compatible multiline values and can terminate the document with <code>...</code> to preserve final line feeds.
+The same ordered tree and configuration produce the same text within a codec version. Presentation may change between
+versions.</p>
+<p>The caller supplies a stable tree of maps with String keys, lists, Strings, booleans, numbers and null. Supported
+numbers are <code>Byte</code>, <code>Short</code>, <code>Integer</code>, <code>Long</code>, <code>BigInteger</code>, <code>BigDecimal</code> and finite <code>Float</code> and <code>Double</code>. Binary
+floating-point numbers become decimals equal to the exact stored values. For example, emitting <code>0.1d</code> preserves
+the exact binary approximation to one tenth. Reparse retains integer or decimal category. Numeric spelling, original
+wrapper class and the sign of floating-point zero may change. Repeated acyclic values expand at each placement.
+Cycles and unsupported values fail.</p>
+<h2 id="limits-and-failures">Limits and failures</h2>
+<p><code>KlumYaml.builder().build()</code> captures the defaults. Override any setting through the limits builder.</p>
+<table>
+<thead>
+<tr>
+<th>Builder method</th>
+<th align="right">Default</th>
+<th align="right">Supported range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>withInputBytes</code></td>
+<td align="right">4,194,304</td>
+<td align="right">1–8,388,608</td>
+</tr>
+<tr>
+<td><code>withOutputBytes</code></td>
+<td align="right">4,194,304</td>
+<td align="right">1–8,388,608</td>
+</tr>
+<tr>
+<td><code>withDepth</code></td>
+<td align="right">64</td>
+<td align="right">1–128</td>
+</tr>
+<tr>
+<td><code>withNodes</code></td>
+<td align="right">100,000</td>
+<td align="right">1–200,000</td>
+</tr>
+<tr>
+<td><code>withScalarCodePoints</code></td>
+<td align="right">262,144</td>
+<td align="right">1–524,288</td>
+</tr>
+</tbody>
+</table>
+<p>The root has depth one. Mapping keys and values count as separate nodes. Scalar limits use decoded Unicode code
+points and emitted numeric token length. Exact conversion also bounds decimal exponent, scale, and magnitude by the
+scalar allowance. The input and output byte limits apply independently. Escaping and indentation count toward the output
+limit, and a failed emission returns no text. Each call starts with fresh counters.</p>
+<p><code>KlumYamlException</code> provides the operation, reason, supplied source label, and available one-based line and
+code-point column. For reached tree errors it also provides an RFC 6901 pointer, with the empty pointer denoting
+the root. Emission failures have no input line or column. Treat pointer segments as input data. The diagnostic message uses fixed descriptions and escapes control
+characters in the source label.</p>
+
+    </main>
+  </div>
+  <footer class="site-footer"><p><em>KlumAST</em> - turn your models into supermodels</p>
+</footer>
+</body>
+</html>
