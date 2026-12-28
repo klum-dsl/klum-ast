@@ -68,6 +68,9 @@ public class ValidateAnnotationCheck implements Check {
     }
 
     private List<Diagnostic> checkOnInnerClass(InnerClassNode target, AnnotationNode annotationToCheck) {
+        if (target.getOuterClass().isInterface())
+            return checkOnInterfaceRule(target, annotationToCheck);
+
         if ((target.getModifiers() & Opcodes.ACC_STATIC) != 0)
             return violation("@Validate can only be used on non-static inner classes!", annotationToCheck);
         List<ConstructorNode> constructors = target.getDeclaredConstructors();
@@ -79,6 +82,28 @@ public class ValidateAnnotationCheck implements Check {
             if (constructors.size() == 1 && constructors.get(0).getParameters().length > 0)
                 return violation("@Validate can only be used on inner classes with a no-argument constructor!", constructors.get(0));
         }
+        return List.of();
+    }
+
+    private List<Diagnostic> checkOnInterfaceRule(InnerClassNode target, AnnotationNode annotation) {
+        int modifiers = target.getModifiers();
+        if (!Modifier.isPublic(modifiers) || !Modifier.isStatic(modifiers) || Modifier.isAbstract(modifiers)
+                || !ClassHelper.OBJECT_TYPE.equals(target.getSuperClass()))
+            return violation("An interface @Validate rule must be a public, concrete, static class directly extending Object", annotation);
+
+        List<ConstructorNode> constructors = target.getDeclaredConstructors();
+        if (constructors.size() != 1)
+            return violation("An interface @Validate rule must have exactly one declared constructor", annotation);
+
+        ConstructorNode constructor = constructors.get(0);
+        ClassNode contract = target.getOuterClass();
+        Parameter[] parameters = constructor.getParameters();
+        if (!constructor.isPublic() || parameters.length != 1
+                || !contract.equals(parameters[0].getType()) || parameters[0].getType().isGenericsPlaceHolder()
+                || parameters[0].hasInitialExpression())
+            return violation("An interface @Validate rule requires public "
+                    + target.getName().substring(contract.getName().length() + 1) + "(" + contract.getName()
+                    + ") with no default arguments or varargs", constructor);
         return List.of();
     }
 

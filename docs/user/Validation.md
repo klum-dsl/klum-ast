@@ -704,6 +704,55 @@ class WebComponent extends BaseComponent {
     }
 }
 ```
+### Validation classes in interfaces
+
+Use an interface validation class to share rules across Models that implement the same contract.
+
+(See: `InterfaceValidationDocumentaryTest#'validates an implementing Model with shared interface rules (#mode)'`, [#1232](https://github.com/klum-dsl/klum-ast/issues/1232).)
+
+```groovy
+import com.blackbuild.klum.ast.DSL
+import com.blackbuild.klum.ast.Validate
+
+interface OrderLimits {
+    int getMinUnits()
+    int getMaxUnits()
+
+    @Validate(level = Validate.Level.WARNING)
+    class Rules {
+        private final OrderLimits model
+
+        public Rules(OrderLimits model) {
+            this.model = model
+        }
+
+        void check() {
+            assert model.minUnits <= model.maxUnits : 'Minimum exceeds maximum'
+        }
+    }
+}
+
+@DSL class OrderPolicy implements OrderLimits {
+    int minUnits
+    int maxUnits
+}
+```
+
+Declare the public, concrete, static rule class directly in the interface and extend `Object` directly. An interface
+member class is static. Give the class exactly one explicit public constructor that takes the declaring interface.
+The receiver parameter must use that exact type. Default parameters, varargs, and generated constructors are unsupported.
+
+Validation instantiates one rule object per declaration and Model. A shared declaration reached through several
+interfaces runs once. Independent rule classes run separately, even if they have the same name. The usual selection
+of public, non-static, parameterless rule methods applies, and a method's own level overrides the class level.
+A failed `check()` produces a finding at `#Rules.check()` with the actual rule class and method as its origin.
+
+The same contract applies to precompiled Java and Groovy interfaces. In a named module, a qualified export of the rule
+package to `com.blackbuild.klum.ast.runtime` permits runtime access to the public rule class and its constructor.
+Invalid declarations, access failures, and exceptions thrown by the constructor raise `KlumSchemaException` during
+validation. Previously inactive annotated classes in interface JARs can now run or raise a schema error. Review them
+when upgrading. See [migration guidance](Migration.md#interface-validation-classes-in-existing-jars).
+
 ## Custom Issues on Inner Classes
 
 Validation classes use the same `klumValidation` reporter as validation methods. They no longer extend `ValidatorBase`:
