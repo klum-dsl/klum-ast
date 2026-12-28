@@ -750,7 +750,8 @@ A failed `check()` produces a finding at `#Rules.check()` with the actual rule c
 The same contract applies to precompiled Java and Groovy interfaces. In a named module, a qualified export of the rule
 package to `com.blackbuild.klum.ast.runtime` permits runtime access to the public rule class and its constructor.
 Invalid declarations, access failures, and exceptions thrown by the constructor raise `KlumSchemaException` during
-validation. Previously inactive annotated classes in interface JARs can now run or raise a schema error. Review them
+validation. Model creation fails with that schema exception as the cause of the traversal error.
+Previously inactive annotated classes in interface JARs can now run or raise a schema error. Review them
 when upgrading. See [migration guidance](Migration.md#interface-validation-classes-in-existing-jars).
 
 ## Custom Issues on Inner Classes

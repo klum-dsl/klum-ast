@@ -1212,6 +1212,104 @@ class JpmsPackageBoundaryTest extends Specification {
         new ProcessResult(staticConsumer.exitCode, output + staticConsumer.output, consumerClasses)
     }
 
+    @Issue('1232')
+    def 'constructs Models with interface rules from separate Java and Groovy artifacts'() {
+        given:
+        Path root = Files.createTempDirectory('klum-interface-validation')
+        Path sources = Files.createDirectory(root.resolve('sources'))
+        ['Limits.java', 'InvalidRules.java', 'GroovyLimits.groovy', 'Policies.groovy', 'Main.java'].each { name ->
+            getClass().getResourceAsStream("/interface-validation/$name").withCloseable { source ->
+                Files.copy(source, sources.resolve(name))
+            }
+        }
+        List<String> compiler = modulePathEntries()
+        List<String> annotationDependencies = ['anno-docimal-annotations-', 'klum-cast-annotations-', 'jspecify-']
+        List<String> javaInputs = compiler.findAll { entry ->
+            entry == artifacts().annotations.toString() ||
+                    annotationDependencies.any { Path.of(entry).fileName.toString().startsWith(it) }
+        }
+        Path javaRules = Files.createDirectory(root.resolve('java-rules'))
+        def result = compileJava(['--release', '17', '-classpath', javaInputs.join(File.pathSeparator),
+                                  '-d', javaRules.toString(), sources.resolve('Limits.java').toString(),
+                                  sources.resolve('InvalidRules.java').toString()], javaRules)
+        assert result.exitCode == 0 : result.output
+        Path javaJar = packageClasses(javaRules, 'java-rules.jar')
+
+        Path groovyRules = Files.createDirectory(root.resolve('groovy-rules'))
+        compileValidationFixture(compiler, sources.resolve('GroovyLimits.groovy'), groovyRules)
+        Path groovyJar = packageClasses(groovyRules, 'groovy-rules.jar')
+
+        List<String> schemaInputs = [javaJar.toString(), groovyJar.toString(), *compiler]
+        Path schema = Files.createDirectory(root.resolve('schema'))
+        compileValidationFixture(schemaInputs, sources.resolve('Policies.groovy'), schema)
+        result = compileJava(['-classpath', [schema, *schemaInputs].join(File.pathSeparator), '-d',
+                              schema.toString(), sources.resolve('Main.java').toString()], schema)
+        assert result.exitCode == 0 : result.output
+        Path schemaJar = packageClasses(schema, 'schema.jar')
+        Set<String> compilerOnly = ['anno-docimal-global-ast-', 'anno-docimal-ast-', 'klum-cast-compile-', 'klum-cast-spi-']
+        List<String> runtime = compiler.findAll { entry ->
+            entry != artifacts().compiler.toString() && !compilerOnly.any { Path.of(entry).fileName.toString().startsWith(it) }
+        }
+
+        when:
+        runValidationFixture('classpath', [schemaJar, javaJar, groovyJar].collect { it.toString() } + runtime, root)
+        if (!GroovySystem.version.startsWith('3.')) {
+            // Same rule and Model bytecode, with only the rule package export changing between launches.
+            [javaRules, groovyRules].each { classes ->
+                Files.walk(classes).withCloseable { files ->
+                    files.filter { Files.isRegularFile(it) }.forEach { file ->
+                        Path target = schema.resolve(classes.relativize(file))
+                        Files.createDirectories(target.parent)
+                        Files.copy(file, target)
+                    }
+                }
+            }
+            ['qualified', 'unexported'].each { mode ->
+                Path descriptor = sources.resolve('module-info.java')
+                Files.writeString(descriptor, """
+                    module fixture.validation {
+                        requires com.blackbuild.klum.ast.annotations;
+                        requires com.blackbuild.klum.ast.runtime;
+                        requires org.apache.groovy;
+                        exports fixture.validation.model;
+                        opens fixture.validation.model to com.blackbuild.klum.ast.runtime;
+                        ${mode == 'qualified' ? 'exports fixture.validation.rules to com.blackbuild.klum.ast.runtime;' : ''}
+                    }
+                """.stripIndent())
+                def descriptorResult = compileJava(['--module-path', runtime.join(File.pathSeparator),
+                        '-d', schema.toString(), descriptor.toString()], schema)
+                assert descriptorResult.exitCode == 0 : descriptorResult.output
+                Path module = packageClasses(schema, "fixture-validation-${mode}.jar")
+                runValidationFixture(mode, [module.toString(), *runtime], root)
+            }
+        }
+
+        then:
+        noExceptionThrown()
+
+        cleanup:
+        root?.toFile()?.deleteDir()
+    }
+
+    private static void compileValidationFixture(List<String> classpath, Path source, Path classes) {
+        String paths = classpath.join(File.pathSeparator)
+        def result = execute([javaExecutable(), '-classpath', paths, 'org.codehaus.groovy.tools.FileSystemCompiler',
+                              '--classpath', paths, '-d', classes.toString(), source.toString()], classes)
+        assert result.exitCode == 0 : result.output
+    }
+
+    private static void runValidationFixture(String mode, List<String> paths, Path root) {
+        String main = 'fixture.validation.consumer.Main'
+        List<String> command = [javaExecutable(), '-ea']
+        command += mode == 'classpath' ? ['-classpath', paths.join(File.pathSeparator), main] :
+                ['--module-path', paths.join(File.pathSeparator), '-m', "fixture.validation/$main".toString()]
+        command.add(mode)
+        assertNoPortabilityWorkarounds(command)
+        def result = execute(command, root)
+        assert result.exitCode == 0 : result.output
+        assert result.output.readLines().last() == "interface-rules-${mode}=true"
+    }
+
     private static ProcessResult compileJava(List<String> arguments, Path output) {
         List<String> command = [javacExecutable()]
         command.addAll(arguments)

@@ -124,6 +124,10 @@ import java.lang.annotation.*;
  *
  * <p>Using the {@link #level()} member, the validation can be designated as information/warning only.</p>
  *
+ * <p>An implemented interface can declare shared rules in a directly nested public, concrete, static validation
+ * class extending {@link Object}. It must have exactly one declared constructor, public, with the declaring
+ * interface as its only parameter. The validation class receives the completed Model through that constructor.</p>
+ *
  * <p>Validation is usually executed as part of the ValidationPhase, which performs validations on all objects in the
  * hierarchy. Validation results of all objects are collected, and if an Error level problem is found, a KlumValidationException is thrown.</p>
  */
