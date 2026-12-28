@@ -2948,9 +2948,7 @@ klumSchema.jsonSchema { rootTypes.set(['example.Capacity']) }
             metadata.mainAttributes.putValue('Implementation-Version', '0.0.0-other')
             new JarOutputStream(mismatch.newOutputStream(), metadata).withCloseable { output ->
                 jar.entries().findAll { it.name != JarFile.MANIFEST_NAME }.each { entry ->
-                    output.putNextEntry(new JarEntry(entry.name))
-                    jar.getInputStream(entry).withCloseable { it.transferTo(output) }
-                    output.closeEntry()
+                    copyJarEntry(jar, entry, output)
                 }
             }
         }
@@ -2965,6 +2963,12 @@ klumSchema.jsonSchema { rootTypes.set(['example.Capacity']) }
         root.text == oldRoot
         manifest.text == oldManifest
         !trap.exists()
+    }
+
+    private static void copyJarEntry(JarFile jar, JarEntry entry, JarOutputStream output) {
+        output.putNextEntry(new JarEntry(entry.name))
+        jar.getInputStream(entry).withCloseable { it.transferTo(output) }
+        output.closeEntry()
     }
 
     @Issue(['529', '953'])
