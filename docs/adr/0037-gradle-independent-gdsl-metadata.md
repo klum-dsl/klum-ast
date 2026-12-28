@@ -2,7 +2,7 @@
 
 Date: 2026-12-28
 
-Status: Proposed
+Status: Accepted
 
 Parent decision: [ADR 0025 — Portable Schema-owned IntelliJ GDSL metadata](0025-portable-schema-gdsl-metadata.md)
 
@@ -17,15 +17,15 @@ generator without loading the Gradle plugin and Gradle API. The format is a data
 classloader, Groovy, project state, or an editor. The existing producer, generation task, and archive validator share its
 implementation.
 
-## Proposed decision
+## Decision
 
-Publish a small Java 17 JAR, provisionally `com.blackbuild.klum.ast:klum-ast-gdsl-metadata`. It has no third-party
+Publish a small Java 17 JAR, `com.blackbuild.klum.ast:klum-ast-gdsl-metadata`. It has no third-party
 dependencies. Java/Maven build tooling opts in explicitly. The Gradle plugin takes an ordinary implementation dependency
 on the same-version JAR so its producer, task, and archive validator share a single copy of the format. The JAR does not
 enter normal Schema, Model, Runtime, or compiler dependency graphs. The BOM may manage its version without adding it to
 any graph.
 
-Expose one v1 generation operation and one immutable declaration type in a dedicated package. Proposed Java spelling:
+Expose one v1 generation operation and one immutable declaration type in a dedicated package. Java entry point:
 
 ```java
 import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata;
@@ -38,7 +38,8 @@ var entries = KlumGdslMetadata.generate("org.example:environment-schema:1.2.0", 
         new Mapping("zulu", ".zulu.groovy", "example.Zulu")));
 ```
 
-The inputs are raw declaration strings and a diagnostic origin. Passing a list
+The inputs are raw declaration strings and a diagnostic origin. This operation is permanently bound to canonical v1
+output. An incompatible format would require a distinct entry point. Passing a list
 preserves the ability to report duplicate IDs. The operation validates the complete list before returning an unmodifiable
 map of relative entry paths to canonical text, catalog first and then payloads by mapping ID. Encode all values as UTF-8.
 The origin labels mapping diagnostics. Publication identity remains the responsibility of the caller that writes the
@@ -58,10 +59,11 @@ IntelliJ discovery and materialization follow the existing contract and qualify 
 
 ## Consequences
 
-The proposal makes the entrypoint, declaration type, and v1 output a supported consumer contract from the first approved
-release of this artifact. Helpers exposed across the plugin boundary are implementation details under ADR 0010. Promotion,
-artifact naming, and version targeting require review. The dependency-free operation has the same Java shape across the
-supported Groovy generations and needs no Groovy runtime itself.
+The supported contract from the artifact's first release consists of `KlumGdslMetadata.generate`, its nested
+`Mapping` record in `com.blackbuild.klum.ast.gdsl`, and the canonical v1 output. Helpers in
+`com.blackbuild.klum.ast.gdsl.internal` remain implementation details under ADR 0010 even where the Gradle plugin
+needs Java-public access. The dependency-free operation has the same Java shape across the supported Groovy generations
+and needs no Groovy runtime itself.
 
 An alternative is to publish the same JAR with an explicit JPMS module from its first release. That would make the module
 name and exports part of the compatibility contract and require a named-module consumer fixture in addition to classpath

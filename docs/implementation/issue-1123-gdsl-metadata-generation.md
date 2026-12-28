@@ -1,7 +1,6 @@
 # #1123 GDSL metadata generation plan
 
-Status: Proposed. The [draft ADR](../adr/0037-gradle-independent-gdsl-metadata.md) owns the pending interface and
-artifact decision. [ADR 0025](../adr/0025-portable-schema-gdsl-metadata.md) remains the authority for the v1 envelope.
+The [accepted ADR](../adr/0037-gradle-independent-gdsl-metadata.md) defines the artifact and supported Java v1 API. [ADR 0025](../adr/0025-portable-schema-gdsl-metadata.md) remains the authority for the v1 envelope.
 
 ## Existing behavior
 
@@ -19,7 +18,7 @@ does not acquire these files. An enabled empty catalog is still an explicit entr
 normalized suffixes are checked for equal and suffix-contained overlap. Catalog field order and terminal LF are fixed.
 The Gradle reader's surrounding archive failures retain the stale-output diagnostic.
 
-## Proposed slices after design approval
+## Implementation slices
 
 1. **Extract and route the core.** Add a Java 17 project and migrate the format without changing its algorithm. Add the
    typed generation operation and switch the task, producer, archive reader and other format references in the same commit.
@@ -39,9 +38,9 @@ The Gradle reader's surrounding archive failures retain the stale-output diagnos
    Link the issue and check applicable SonarCloud findings at PR time.
 
 Both slices belong to #1123. The second commit brings the publication surface into alignment with the first before any
-delivery. There is no Schema DSL feature or compiler change. A new named-module contract would expand the approval and
-fixture scope. Review the interface, artifact identity, stability promise and implementation dependency before slice 1.
-The draft does not assign a milestone or reserve a release slot.
+delivery. The Java contract covers the facade, its immutable Mapping and v1 output on the Java 17+ classpath. Archive parsing,
+Gradle lifecycle and IDE integration remain under ADR 0025. A named-module contract would need separate approval and
+qualification.
 
 ## Coordination with #1233
 
@@ -74,3 +73,61 @@ The two-mapping catalog SHA-256 was
 The isolated Gradle fixture exercised the pinned task and archive reader directly. It modeled classifier configuration
 without applying the repository's full Schema plugin. The probe did not exercise the published dependency graph, Maven
 resolution, named-module loading, or IntelliJ. The repository-level producer and archive suites belong to slice 1.
+
+## Local implementation qualification
+
+With JDK 17.0.17 and Gradle 8.14.4, the repository checks for the extraction and release inventories are:
+
+```sh
+./gradlew --offline --max-workers=2 :klum-ast-gdsl-metadata:check :klum-ast-gradle-plugin:test \
+  --tests '*Gdsl*' --tests '*ReleaseCiWorkflowTest'
+```
+
+This covers the Java facade through the relocated Groovy 3 format suite (20 cases) and Gradle through the existing
+producer, archive, project catalog, project-wide validation, binary consumer and materialization suites (83 cases).
+The binary consumer suite selects Groovy 3, 4 and 5 explicitly. The producer's cache and configuration-cache cases
+include relocation and retirement. The invalid-task case verifies that both previously written files survive the error.
+`ReleaseCiWorkflowTest` verifies both artifact inventories and the protected release contract (58 cases).
+
+For the artifact rehearsal, stage all Maven publications into a disposable file repository using Gradle's regular
+`publishAllPublicationsTo<RepositoryName>Repository` tasks, with `-Prelease.version=4.3.0-gdsl1123-local`.
+Add the file repository to copies of the three release consumer builds. Run `verifyPublicMavenProduct`,
+`verifyPublicPlugins`, and `verifyPublicProduct` with that exact `-PreleaseVersion` in the respective copies.
+The two Maven inventories resolved the metadata JAR, and the marker checks resolved all three marker IDs.
+Inspect the generated POMs and Gradle module metadata for the metadata library, the plugin, the BOM and the normal
+product modules. The library POM and Gradle variants have zero dependencies. The plugin POM uses runtime scope at
+the matching version, the runtime variant contains the dependency, and the BOM manages the same version. The
+ordinary product modules have no dependency on the library. It has no class packages in common with the plugin
+or Runtime.
+
+Apply the staged Schema plugin by its normal plugin ID to an independent `org.example:environment-schema:1.2.0`
+build. Use a simple `@DSL` Schema and build `jar klumGdslJar materializeKlumDslGdsl`; inspect its resolved ordinary
+compile, runtime and test graphs for dependency isolation. For the two-mapping replay, use
+`environment / .environment.groovy / example.Environment` and `zulu / .cafe\u0301'".groovy / example.Zulu`
+(the second suffix contains the combining acute accent U+0301). Repeat in reverse order and with an empty mapping
+list. Compare the generated files in `build/generated/klum-gdsl-metadata` with the pinned oracle. Publish the
+Schema to the file repository and materialize it from a separate Model build using the exact library GAV and the
+versionless `klumGdsl` selection. The rehearsal restricted the Schema group to Gradle Module Metadata so its POM
+would not require a separate offline Groovy BOM import. The normal Model compile, runtime and test graphs contained
+the Schema and no dependency on the metadata library or Gradle plugin.
+
+Run the Java sample against the built library JAR alone using `javac --release 17 -cp "$jar"` and
+`java -cp "$jar:$classes"`, writing the returned text as UTF-8. Resolve the same coordinate from the file
+repository via Maven 3.9.11 and `maven-dependency-plugin:3.1.2:build-classpath` with a disposable local Maven
+cache containing the plugin dependencies and no staged KlumAST product. Maven resolved exactly one application JAR,
+identical to the built JAR. Repeat Java generation with that classpath. `jdeps --multi-release 17 --print-module-deps`
+reports only `java.base`.
+
+| Fixture | Canonical catalog SHA-256 | Classifier SHA-256 with matching manifest attribute order |
+| --- | --- | --- |
+| Two mappings, forward and reverse | `ef76cd89cb7f68e84b3235a144906d282fc3c9c7963a25027a5d533287fc6781` | `b5f6b5d99d8c580b5dfc23d00540254e259fecab1d65b24af44a00de204f0fa0` |
+| Empty | `2bee2b8efc11fb1a7266527b6ceb54ab14bce6968c0b3a2c68765f2ab77ba113` | `29c9429de4d002b49faffd740fe07f76241cad0963ae44c61f6bedaa14ad483a` |
+
+Both Java paths and the staged Schema plugin matched every oracle entry byte. Invalid ID, slash in suffix,
+Builder type, suffix overlap in both orders, and NFC-equivalent overlap matched the pinned diagnostic text.
+The Java list also matched the pinned duplicate-ID diagnostic. The full classifier bytes matched in the replay
+with the same order of the two manifest attributes. In a separate JVM the existing `Map.of` used for manifest
+attributes serialized them in reverse order. The attribute values, archive layout and canonical entry bytes matched.
+
+The file repository resolves a local rehearsal version. Public registry resolve-back requires a published exact
+version. Native editor and named-module qualification are outside this Java API's classpath contract.

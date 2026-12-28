@@ -7,6 +7,10 @@
   See [JSON Schema generation](docs/user/Json-Schema.md#version-pinned-java-adapters) and
   [#1122](https://github.com/klum-dsl/klum-ast/issues/1122).
 
+- Add `klum-ast-gdsl-metadata` for [canonical v1 generation from Java or Maven](docs/user/Portable-GDSL.md#generate-metadata-from-java-or-maven).
+  The Java 17+ library has no dependencies and uses the same format as the Gradle plugins.
+  See [#1123](https://github.com/klum-dsl/klum-ast/issues/1123).
+
 - Report authored Schema and Builder code in standard JaCoCo when Schemas are rebuilt. Use
   `SchemaCompilerProvenance.findDeclared(Class<?>)` to read compiler provenance across both marker encodings.
   Direct `GeneratedSchema` reflection returns `null` on newly emitted Schemas. See
