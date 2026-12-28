@@ -137,6 +137,11 @@ klumSchema.jsonSchema {
 }
 ```
 
+When generation is selected, Gradle resolves `com.blackbuild.klum.ast:klum-ast-json-schema-tool` at the plugin's
+exact version from the project's dependency repositories. Include Maven Central or a mirror with this artifact, even
+when supplying Schema and Runtime JARs explicitly. Use the same version of `klum-ast-runtime` on the projection
+classpath. Builds that skip generation do not resolve the tool.
+
 The isolated loader uses only the tool implementation and configured classpath. Missing roots, runtime dependencies or
 generated enrichment fail with root/classpath and recompile guidance; the Gradle daemon supplies no fallback classes.
 Use a dedicated output directory. Gradle fingerprints roots by purpose, full classpath bytes (including annotation/documentation
@@ -145,6 +150,92 @@ Successful regeneration removes files for deleted roots using its `.klum-json-sc
 unrelated files. It also removes earlier Builder-named files recorded in that manifest when Model-named files replace them;
 untracked files are preserved. Keep that manifest with the output directory. Contract/projection failure preserves the
 previous successful output; it must not be mistaken for a successful fresh generation. An empty selection across both root sets fails explicitly.
+
+## Version-pinned Java adapters
+
+A Java 17 adapter can reproduce the Gradle projection from finished Schema and API JARs. In a dedicated Maven
+project for projection, set `klum.version` to an exact KlumAST version that supplies the tool, then add these
+dependencies alongside the compiled Schema, its dependencies and the selected Groovy runtime. Keep Annotations
+at the same KlumAST version.
+
+```xml
+<dependency>
+  <groupId>com.blackbuild.klum.ast</groupId>
+  <artifactId>klum-ast-json-schema-tool</artifactId>
+  <version>${klum.version}</version>
+</dependency>
+<dependency>
+  <groupId>com.blackbuild.klum.ast</groupId>
+  <artifactId>klum-ast-runtime</artifactId>
+  <version>${klum.version}</version>
+</dependency>
+```
+
+Save this launcher as `ProjectSchema.java`. It loads the resolved JARs in one fresh, platform-parented loader.
+The tool and Runtime share an internal package in that loader's unnamed module. Keep both JARs off any common
+JPMS module path. Disable URL connection caching for defining resources opened via the module so repeated runs
+can read replaced JARs.
+
+```java
+import java.io.File;
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
+
+class ProjectSchema {
+    public static void main(String[] args) throws Exception {
+        List<URL> inputs = new ArrayList<>();
+        for (String file : args[0].split(File.pathSeparator)) {
+            inputs.add(Path.of(file).toUri().toURL());
+        }
+        try (var loader = new URLClassLoader(inputs.toArray(URL[]::new), ClassLoader.getPlatformClassLoader()) {
+            @Override
+            protected URL findResource(String moduleName, String name) throws IOException {
+                URL source = super.findResource(moduleName, name);
+                if (source == null) return null;
+                return new URL(null, source.toExternalForm(), new URLStreamHandler() {
+                    @Override
+                    protected URLConnection openConnection(URL ignored) throws IOException {
+                        URLConnection connection = source.openConnection();
+                        connection.setUseCaches(false);
+                        return connection;
+                    }
+                });
+            }
+        }) {
+            var type = loader.loadClass("com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection");
+            @SuppressWarnings("unchecked")
+            var project = (BiFunction<List<String>, List<String>, Map<String, String>>)
+                    type.getConstructor().newInstance();
+            var documents = project.apply(List.of(args[1]), List.of(args[1]));
+            Path output = Files.createDirectories(Path.of(args[2]));
+            for (var entry : documents.entrySet()) {
+                Files.writeString(output.resolve(entry.getKey()), entry.getValue());
+            }
+        }
+    }
+}
+```
+
+Resolve the classpath and run the launcher with a fully qualified Model binary name:
+
+```sh
+mvn org.apache.maven.plugins:maven-dependency-plugin:3.1.2:build-classpath -Dmdep.outputFile=projection.cp
+java ProjectSchema.java "$(cat projection.cp)" example.Service generated-schema
+```
+
+The two lists select self-contained and keyless body roots, respectively. The returned map contains filenames and JSON
+text. The adapter owns Maven lifecycle integration and file output. The constructor and invocation contract are
+scoped to the pinned KlumAST version. Requalify the adapter on each KlumAST upgrade. Resolve the tool only for
+projection in the adapter's own classpath.
 
 ## Authoring structured YAML in an editor
 

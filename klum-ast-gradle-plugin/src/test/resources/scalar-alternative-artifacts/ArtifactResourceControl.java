@@ -26,13 +26,12 @@ import java.io.File;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Path;
-import java.lang.reflect.Constructor;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 public class ArtifactResourceControl {
-    @SuppressWarnings("unchecked") // The private projector implements this JDK-only bridge in its isolated loader.
+    @SuppressWarnings("unchecked") // The version-pinned projector implements this JDK-only bridge in its isolated loader.
     public static void main(String[] args) throws Exception {
         URL[] inputs = Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator))
                 .map(value -> {
@@ -47,10 +46,8 @@ public class ArtifactResourceControl {
         }) {
             if (args[1].equals("projection")) {
                 Class<?> type = Class.forName("com.blackbuild.klum.ast.runtime.internal.JsonSchemaProjection", true, loader);
-                Constructor<?> constructor = type.getDeclaredConstructor();
-                constructor.setAccessible(true);
                 BiFunction<List<String>, List<String>, Map<String, String>> projector =
-                        (BiFunction<List<String>, List<String>, Map<String, String>>) constructor.newInstance();
+                        (BiFunction<List<String>, List<String>, Map<String, String>>) type.getConstructor().newInstance();
                 projector.apply(List.of("fixture.child.Child"), List.of());
             } else {
                 Class.forName("fixture.consumer.Main", true, loader).getMethod("main", String[].class)

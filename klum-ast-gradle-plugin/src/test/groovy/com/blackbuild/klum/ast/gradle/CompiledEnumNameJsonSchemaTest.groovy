@@ -155,6 +155,7 @@ project(':schema') { dependencies { implementation project(':domain') } }
         write(consumer, 'build.gradle', """
 plugins { id 'com.blackbuild.klum-ast-schema' }
 ['api', 'implementation', 'compileOnly', 'testImplementation', 'groovy'].each { configurations[it].dependencies.clear() }
+repositories { maven { url = '${System.getProperty('schemaToolRepository')}' } }
 klumSchema.jsonSchema {
     rootTypes.set(['enumjson.Delivery'])
     classpath.setFrom(files($artifacts, $runtime, $groovy))

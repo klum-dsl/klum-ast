@@ -26,6 +26,7 @@ package com.blackbuild.klum.ast.runtime.internal;
 import com.blackbuild.klum.ast.Required;
 import com.blackbuild.klum.ast.Struct.ConstraintProjection.Policy;
 import com.blackbuild.klum.ast.Validate;
+import com.blackbuild.klum.ast.runtime.KlumFactory;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.ScalarAlternatives;
 import com.blackbuild.klum.ast.runtime.internal.CompiledBuilderSchema.ParameterConstraints;
 import groovyjarjarasm.asm.AnnotationVisitor;
@@ -38,8 +39,10 @@ import java.io.InputStream;
 import java.lang.reflect.Modifier;
 import java.math.BigInteger;
 import java.math.BigDecimal;
+import java.net.URISyntaxException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -50,12 +53,14 @@ import java.util.StringJoiner;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.BiFunction;
+import java.util.jar.Attributes;
+import java.util.jar.JarFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/** Private plugin implementation, loaded beside the facade in one isolated unnamed module. */
-final class JsonSchemaProjection implements BiFunction<List<String>, List<String>, Map<String, String>> {
+/** Version-pinned internal tool entry. Load it and the matching Runtime in one isolated unnamed module. */
+public final class JsonSchemaProjection implements BiFunction<List<String>, List<String>, Map<String, String>> {
     private static final String BUILDER = "_DSL$Builder";
     private static final String DIALECT = "https://json-schema.org/draft/2020-12/schema";
     private static final String STRING_TYPE = "string";
@@ -79,6 +84,34 @@ final class JsonSchemaProjection implements BiFunction<List<String>, List<String
     private InputContractResolver resolver;
     private final Map<Class<?>, CompiledBuilderSchema.ConstraintProfile> constraintProfiles = new LinkedHashMap<>();
     private enum KeyPosition { MEMBER, KEYLESS }
+
+    public JsonSchemaProjection() {
+        String toolVersion = artifactVersion(JsonSchemaProjection.class, "klum-ast-json-schema-tool");
+        String runtimeVersion;
+        try {
+            runtimeVersion = artifactVersion(KlumFactory.class, "klum-ast-runtime");
+        } catch (NoClassDefFoundError failure) {
+            throw new IllegalArgumentException("JSON Schema tool " + toolVersion
+                    + " cannot load klum-ast-runtime from the isolated classpath", failure);
+        }
+        if (!runtimeVersion.equals(toolVersion)) {
+            throw new IllegalArgumentException("JSON Schema tool " + toolVersion
+                    + " requires klum-ast-runtime of the same version; found " + runtimeVersion);
+        }
+    }
+
+    private static String artifactVersion(Class<?> type, String artifact) {
+        try (JarFile jar = new JarFile(Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toFile())) {
+            var manifest = jar.getManifest();
+            String version = manifest == null ? null : manifest.getMainAttributes().getValue(Attributes.Name.IMPLEMENTATION_VERSION);
+            if (version == null) {
+                throw new IllegalArgumentException("Missing Implementation-Version in " + artifact + " JAR " + jar.getName());
+            }
+            return version;
+        } catch (IOException | URISyntaxException failure) {
+            throw new IllegalArgumentException("Cannot read the " + artifact + " JAR version", failure);
+        }
+    }
 
     @Override
     public Map<String, String> apply(List<String> roots, List<String> bodyRoots) {

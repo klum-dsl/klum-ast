@@ -15,6 +15,7 @@ dependencies {
     jacocoAggregation project(':klum-ast-yaml')
     jacocoAggregation project(':klum-ast-bean-validation')
     jacocoAggregation project(':klum-ast-gradle-plugin')
+    jacocoAggregation project(':klum-ast-json-schema-tool')
 }
 
 reporting {

@@ -135,11 +135,11 @@ class StructuredScalarAlternativeConsumerTest extends Specification {
             assert Files.readAllBytes(output.resolve('.klum-json-schema-outputs')) == manifest
         }
         ['runtime', 'projection'].each { mode ->
-            List<Path> inputs = clients + [consumer] + (mode == 'projection' ? [Path.of(System.getProperty('schemaPluginJar'))] : [])
+            List<Path> inputs = clients + [consumer] + (mode == 'projection' ? [Path.of(System.getProperty('schemaToolJar'))] : [])
             String failure = execute([tool('java'), '-cp', paths(inputs), 'fixture.consumer.ArtifactResourceControl', oldParent.toString(), mode], false)
             assert failure.contains('Public contract resource origin disagrees with loaded type fixture.parent.Destination_DSL$Builder'): failure
         }
-        retain(generation, root, compiler + clients + [consumer, oldParent, Path.of(System.getProperty('schemaPluginJar'))], output, controls.keySet() + ['resource-origin'])
+        retain(generation, root, compiler + clients + [consumer, oldParent, Path.of(System.getProperty('schemaToolJar'))], output, controls.keySet() + ['resource-origin'])
 
         then:
         !Files.exists(root.resolve('parent-sources'))
@@ -200,6 +200,7 @@ class StructuredScalarAlternativeConsumerTest extends Specification {
         new File(project, 'build.gradle').text = """
 plugins { id 'com.blackbuild.klum-ast-schema' }
 ['api', 'implementation', 'compileOnly', 'testImplementation', 'groovy'].each { configurations[it].dependencies.clear() }
+repositories { maven { url = '${System.getProperty('schemaToolRepository')}' } }
 klumSchema.jsonSchema {
     rootTypes.set(${JsonOutput.toJson(roots)})
     classpath.setFrom(files(${inputs.collect { "'" + it.toString().replace("'", "\\'") + "'" }.join(', ')}))

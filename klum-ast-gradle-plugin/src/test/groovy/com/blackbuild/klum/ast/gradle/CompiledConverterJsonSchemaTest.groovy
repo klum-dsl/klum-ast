@@ -332,9 +332,9 @@ import com.blackbuild.klum.ast.*
                 .collect { new File(it) }.findAll { it.isFile() && it.name.endsWith('.jar') }.any { artifact ->
                     new JarFile(artifact).withCloseable { archive -> archive.getJarEntry(compilerEntry) != null }
                 } : 'The compiler absence control must name a class in the current compiler artifacts'
-        new JarFile(System.getProperty('schemaPluginJar')).withCloseable { archive ->
+        new JarFile(System.getProperty('schemaToolJar')).withCloseable { archive ->
             assert archive.getJarEntry(PROJECTOR_IMPLEMENTATION.replace('.', '/') + '.class') != null :
-                    'The projector absence control must name a class in the current plugin artifact'
+                    'The projector absence control must name a class in the current projection tool artifact'
         }
     }
 
@@ -633,6 +633,7 @@ class InitializationControl {
         write(consumer, 'build.gradle', """
 plugins { id 'com.blackbuild.klum-ast-schema' }
 ['api', 'implementation', 'compileOnly', 'testImplementation', 'groovy'].each { configurations[it].dependencies.clear() }
+repositories { maven { url = '${System.getProperty('schemaToolRepository')}' } }
 klumSchema.jsonSchema {
     rootTypes.set([${roots.collect { quote(it) }.join(", ")}])
     classpath.setFrom(files($artifacts, $runtime, $groovy, $api))

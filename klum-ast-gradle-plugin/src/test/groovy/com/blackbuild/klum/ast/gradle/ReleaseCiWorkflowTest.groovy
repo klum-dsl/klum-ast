@@ -605,7 +605,7 @@ esac
 
         expect:
         coordinates ==
-                ['klum-ast-bom', 'klum-ast-annotations', 'klum-ast', 'klum-ast-runtime',
+                ['klum-ast-bom', 'klum-ast-annotations', 'klum-ast', 'klum-ast-runtime', 'klum-ast-json-schema-tool',
                  'klum-ast-test-support', 'klum-ast-jackson', 'klum-ast-yaml',
                  'klum-ast-bean-validation', 'klum-ast-gradle-plugin'] as Set
         markers ==
