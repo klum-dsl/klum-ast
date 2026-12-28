@@ -23,6 +23,7 @@
  */
 package com.blackbuild.klum.ast.gradle
 
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping
 import org.gradle.api.GradleException
 import spock.lang.Issue
 import spock.lang.Specification
@@ -82,6 +83,6 @@ class KlumGdslProjectCatalogTest extends Specification {
     }
 
     private static KlumGdslArchive archive(String path, String origin, String suffix) {
-        new KlumGdslArchive(new File(path), origin, [new KlumGdslMetadataFormat.Mapping('environment', suffix, 'example.Environment')])
+        new KlumGdslArchive(new File(path), origin, [new Mapping('environment', suffix, 'example.Environment')])
     }
 }

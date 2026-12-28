@@ -23,6 +23,8 @@
  */
 package com.blackbuild.klum.ast.gradle
 
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping
+import com.blackbuild.klum.ast.gdsl.internal.KlumGdslMetadataFormat
 import org.gradle.api.GradleException
 import spock.lang.Issue
 import spock.lang.Specification
@@ -127,7 +129,7 @@ class KlumGdslArchiveTest extends Specification {
     }
 
     private static Map<String, String> entries() {
-        def mapping = new KlumGdslMetadataFormat.Mapping('environment', '.environment.groovy', 'example.Environment')
+        def mapping = new Mapping('environment', '.environment.groovy', 'example.Environment')
         [(ENVELOPE + 'mappings.json'): KlumGdslMetadataFormat.catalog([mapping]),
          (ENVELOPE + 'environment.gdsl'): KlumGdslMetadataFormat.payload(mapping)]
     }

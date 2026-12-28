@@ -151,6 +151,32 @@ class KlumSchemaGdslProducerTest extends Specification {
         assertEnvelope(new File(projectDir, 'build/libs/environment-schema-1.2.0-gdsl.jar'), true)
     }
 
+    @Issue('1123')
+    def "invalid generation task inputs preserve previously generated output"() {
+        given:
+        fixture(true, false)
+        run('generateKlumGdslMetadata')
+        File envelope = new File(projectDir, 'build/generated/klum-gdsl-metadata/META-INF/klum-ide/gdsl/v1')
+        byte[] catalog = new File(envelope, 'mappings.json').bytes
+        byte[] payload = new File(envelope, 'environment.gdsl').bytes
+        new File(projectDir, 'build.gradle') << '''
+gradle.projectsEvaluated {
+    tasks.named('generateKlumGdslMetadata') {
+        fileNameSuffixes.put('environment', '../escape.groovy')
+    }
+}
+'''
+
+        when:
+        def failure = runner('generateKlumGdslMetadata').buildAndFail()
+
+        then:
+        failure.task(':generateKlumGdslMetadata').outcome == TaskOutcome.FAILED
+        failure.output.contains('Invalid GDSL mapping org.example:environment-schema:1.2.0 / environment: fileNameSuffix')
+        new File(envelope, 'mappings.json').bytes == catalog
+        new File(envelope, 'environment.gdsl').bytes == payload
+    }
+
     def "mapping declaration order cannot change the canonical metadata archive"() {
         given: 'otherwise identical producers in independent directories with reversed declarations'
         String environment = declaration()

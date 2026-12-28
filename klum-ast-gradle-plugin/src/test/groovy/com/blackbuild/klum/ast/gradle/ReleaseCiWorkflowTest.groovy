@@ -592,22 +592,25 @@ esac
         policy.replaceAll(/\s+/, ' ').contains('Only `public-availability-proved` permits the next manual record step')
     }
 
-    @Issue(['488', '1114'])
+    @Issue(['488', '1114', '1123'])
     def 'isolated consumers retain all public coordinates and Portal markers without local fallback'() {
         given:
-        String maven = new File(root, 'release/maven-consumer/build.gradle').text
         String portal = new File(root, 'release/plugin-consumer/settings.gradle').text
-        Set coordinates = (maven =~ /com\.blackbuild\.klum\.ast:([a-z-]+):/).collect { it[1] } as Set
+        List<Set> inventories = ['maven-consumer', 'consumer'].collect {
+            String build = new File(root, "release/$it/build.gradle").text
+            (build =~ /com\.blackbuild\.klum\.ast:([a-z-]+):/).collect { match -> match[1] } as Set
+        }
+        Set expectedCoordinates = ['klum-ast-bom', 'klum-ast-annotations', 'klum-ast', 'klum-ast-runtime',
+                                   'klum-ast-json-schema-tool', 'klum-ast-gdsl-metadata', 'klum-ast-test-support',
+                                   'klum-ast-jackson', 'klum-ast-yaml', 'klum-ast-bean-validation',
+                                   'klum-ast-gradle-plugin'] as Set
         Set markers = (portal =~ /id "([a-z.-]+)" version releaseVersion/).collect { it[1] } as Set
         List settings = ['maven-consumer', 'plugin-consumer'].collect {
             new File(root, "release/$it/settings.gradle").text
         }
 
         expect:
-        coordinates ==
-                ['klum-ast-bom', 'klum-ast-annotations', 'klum-ast', 'klum-ast-runtime', 'klum-ast-json-schema-tool',
-                 'klum-ast-test-support', 'klum-ast-jackson', 'klum-ast-yaml',
-                 'klum-ast-bean-validation', 'klum-ast-gradle-plugin'] as Set
+        inventories == [expectedCoordinates, expectedCoordinates]
         markers ==
                 ['com.blackbuild.klum-ast-schema', 'com.blackbuild.klum-ast-model', 'com.blackbuild.convention.groovy'] as Set
         settings[0].count('mavenCentral()') == 1

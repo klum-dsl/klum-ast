@@ -23,6 +23,7 @@
  */
 package com.blackbuild.klum.ast.gradle;
 
+import com.blackbuild.klum.ast.gdsl.internal.KlumGdslMetadataFormat;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.tasks.Input;

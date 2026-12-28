@@ -21,31 +21,46 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-package com.blackbuild.klum.ast.gradle;
+package com.blackbuild.klum.ast.gdsl.internal;
 
-import org.gradle.api.GradleException;
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Fixed v1 wire format. Inputs are data; the only executable payload is this generator template. */
-final class KlumGdslMetadataFormat {
-    static final String ENVELOPE = "META-INF/klum-ide/gdsl/v1/";
+/** Internal v1 format shared with the Gradle plugin. This class is not a supported API. */
+public final class KlumGdslMetadataFormat {
+    public static final String ENVELOPE = "META-INF/klum-ide/gdsl/v1/";
+
+    public static final String CATALOG_ENTRY = ENVELOPE + "mappings.json";
 
     private KlumGdslMetadataFormat() {}
 
-    record Mapping(String id, String suffix, String modelType) {}
+    public static Map<String, String> entries(List<Mapping> validatedMappings) {
+        Map<String, String> entries = new LinkedHashMap<>();
+        entries.put(CATALOG_ENTRY, catalog(validatedMappings));
+        for (Mapping mapping : validatedMappings) {
+            entries.put(payloadEntry(mapping), payload(mapping));
+        }
+        return Collections.unmodifiableMap(entries);
+    }
 
-    static List<Mapping> validate(List<Map<String, String>> declarations, String coordinates) {
+    public static String payloadEntry(Mapping mapping) {
+        return ENVELOPE + mapping.id() + ".gdsl";
+    }
+
+    public static List<Mapping> validate(List<Mapping> declarations, String coordinates) {
         Set<String> ids = new HashSet<>();
         List<Mapping> result = declarations.stream()
                 .map(declaration -> validateMapping(declaration, ids, coordinates))
@@ -55,12 +70,12 @@ final class KlumGdslMetadataFormat {
         return result;
     }
 
-    private static Mapping validateMapping(Map<String, String> declaration, Set<String> ids, String coordinates) {
-        String id = declaration.get("id");
+    private static Mapping validateMapping(Mapping declaration, Set<String> ids, String coordinates) {
+        String id = declaration.id();
         if (id == null || !id.matches("[a-z][a-z0-9-]*") || !ids.add(id))
             throw invalid(coordinates, id, "mapping ID must be unique and match [a-z][a-z0-9-]*");
-        String suffix = normalizeSuffix(declaration.get("fileNameSuffix"), coordinates, id);
-        String model = declaration.get("modelType");
+        String suffix = normalizeSuffix(declaration.fileNameSuffix(), coordinates, id);
+        String model = declaration.modelType();
         if (!qualifiedName(model) || model.endsWith("_DSL.Builder"))
             throw invalid(coordinates, id, "modelType must be a Model qualified name, not a Builder type");
         return new Mapping(id, suffix, model);
@@ -83,10 +98,12 @@ final class KlumGdslMetadataFormat {
             Mapping left = result.get(i);
             for (int j = i + 1; j < result.size(); j++) {
                 Mapping right = result.get(j);
-                if (left.suffix().endsWith(right.suffix()) || right.suffix().endsWith(left.suffix())) {
-                    String witness = left.suffix().length() >= right.suffix().length() ? left.suffix() : right.suffix();
-                    throw new GradleException("Overlapping GDSL mappings in " + coordinates + ": " + left.id() + " ("
-                            + left.suffix() + ") and " + right.id() + " (" + right.suffix()
+                String leftSuffix = left.fileNameSuffix();
+                String rightSuffix = right.fileNameSuffix();
+                if (leftSuffix.endsWith(rightSuffix) || rightSuffix.endsWith(leftSuffix)) {
+                    String witness = leftSuffix.length() >= rightSuffix.length() ? leftSuffix : rightSuffix;
+                    throw new IllegalArgumentException("Overlapping GDSL mappings in " + coordinates + ": " + left.id() + " ("
+                            + leftSuffix + ") and " + right.id() + " (" + rightSuffix
                             + "); witness filename: recipe" + witness);
                 }
             }
@@ -115,9 +132,9 @@ final class KlumGdslMetadataFormat {
             "volatile", "while", "true", "false", "null", "def", "in", "as", "trait", "_"
     );
 
-    static String payload(Mapping mapping) {
+    public static String payload(Mapping mapping) {
         return "contributor(context(scope: scriptScope())) {\n"
-                + "    if (place.containingFile.name.endsWith(" + groovyString(mapping.suffix()) + ")) {\n"
+                + "    if (place.containingFile.name.endsWith(" + groovyString(mapping.fileNameSuffix()) + ")) {\n"
                 + "        def model = findClass(" + groovyString(mapping.modelType()) + ")\n"
                 + "        if (!model?.modifierList?.findAnnotation('com.blackbuild.klum.ast.DSL')) return\n"
                 + "        def builder = findClass(model.qualifiedName + '_DSL.Builder')\n"
@@ -130,13 +147,13 @@ final class KlumGdslMetadataFormat {
         return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'";
     }
 
-    static String catalog(List<Mapping> mappings) {
+    public static String catalog(List<Mapping> mappings) {
         return mappings.stream().map(KlumGdslMetadataFormat::catalogEntry)
                 .collect(Collectors.joining(",", "{\"mappings\":[", "]}\n"));
     }
 
     private static String catalogEntry(Mapping mapping) {
-        return "{\"id\":" + jsonString(mapping.id()) + ",\"fileNameSuffix\":" + jsonString(mapping.suffix())
+        return "{\"id\":" + jsonString(mapping.id()) + ",\"fileNameSuffix\":" + jsonString(mapping.fileNameSuffix())
                 + ",\"modelType\":" + jsonString(mapping.modelType()) + ",\"payloadSha256\":"
                 + jsonString(sha256(payload(mapping))) + "}";
     }
@@ -150,7 +167,7 @@ final class KlumGdslMetadataFormat {
         return result.append('"').toString();
     }
 
-    static String sha256(String value) {
+    private static String sha256(String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
@@ -158,7 +175,7 @@ final class KlumGdslMetadataFormat {
         }
     }
 
-    private static GradleException invalid(String coordinates, String id, String message) {
-        return new GradleException("Invalid GDSL mapping " + coordinates + " / " + id + ": " + message);
+    private static IllegalArgumentException invalid(String coordinates, String id, String message) {
+        return new IllegalArgumentException("Invalid GDSL mapping " + coordinates + " / " + id + ": " + message);
     }
 }

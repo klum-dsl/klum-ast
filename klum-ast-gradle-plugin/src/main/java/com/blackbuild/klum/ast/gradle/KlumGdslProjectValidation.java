@@ -23,6 +23,7 @@
  */
 package com.blackbuild.klum.ast.gradle;
 
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping;
 import org.gradle.api.GradleException;
 
 import java.util.ArrayList;
@@ -52,8 +53,8 @@ final class KlumGdslProjectValidation {
             for (var mapping : archive.mappings()) {
                 Rule current = new Rule(archive, mapping);
                 for (var earlier : rules) {
-                    String left = earlier.mapping().suffix();
-                    String right = mapping.suffix();
+                    String left = earlier.mapping().fileNameSuffix();
+                    String right = mapping.fileNameSuffix();
                     if (left.endsWith(right) || right.endsWith(left)) {
                         String witness = left.length() >= right.length() ? left : right;
                         throw invalid("Overlapping project-wide GDSL mappings: " + earlier + " and " + current
@@ -65,9 +66,9 @@ final class KlumGdslProjectValidation {
         }
     }
 
-    private record Rule(KlumGdslArchive archive, KlumGdslMetadataFormat.Mapping mapping) {
+    private record Rule(KlumGdslArchive archive, Mapping mapping) {
         @Override public String toString() {
-            return archive.coordinates() + " / " + mapping.id() + " (" + mapping.suffix() + ") in " + archive.file();
+            return archive.coordinates() + " / " + mapping.id() + " (" + mapping.fileNameSuffix() + ") in " + archive.file();
         }
     }
 

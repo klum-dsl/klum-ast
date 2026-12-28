@@ -47,6 +47,7 @@ gradlePlugin {
 
 dependencies {
     api libs.annodocimal.gradle.plugin
+    implementation project(':klum-ast-gdsl-metadata')
     // all dependencies are compile time dependencies (for AST "runtime" is compile time of a client project")
     testImplementation libs.spock.g3
     testImplementation 'org.yaml:snakeyaml:2.6'

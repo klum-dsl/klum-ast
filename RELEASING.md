@@ -12,8 +12,7 @@ The release is one product at one exact version. Its public Maven coordinates ar
 
 - `klum-ast-annotations`, `klum-ast`, `klum-ast-runtime`, `klum-ast-jackson`, `klum-ast-yaml`,
   `klum-ast-bean-validation`, `klum-ast-test-support`, `klum-ast-bom`, `klum-ast-json-schema-tool`,
-  and `klum-ast-gradle-plugin`, all in
-  `com.blackbuild.klum.ast`.
+  `klum-ast-gdsl-metadata`, and `klum-ast-gradle-plugin`, all in `com.blackbuild.klum.ast`.
 
 The Gradle Plugin Portal exposes three declared public plugin IDs:
 
@@ -89,8 +88,8 @@ Consumer resolution/integration failure does not start producer release recovery
 or authorize registry repair. Consumers may retry propagation; source defects can be corrected in a new milestone.
 The RC/final availability monitor and bounded read-only recovery procedure below do not apply to milestones.
 
-The current backend retains all eight Maven coordinates, consistent BOM/plugin metadata, exactly three public markers,
-applicable classified JARs, registry-required signatures and staging/close/release ordering. A future temporary repository
+The current backend retains all Maven coordinates listed in the product map, consistent BOM/plugin metadata, exactly
+three public markers, applicable classified JARs, registry-required signatures and staging/close/release ordering. A future temporary repository
 is explicitly deferred; no provider abstraction, retention service, cleanup automation or speculative configuration is added.
 Cut maintenance branches from their own final release line, never from newer milestone-bearing master.
 The bounded Nebula rehearsal and its documented, non-blocking normal-tag lookup limitation are recorded in the
@@ -485,7 +484,7 @@ There is no composite build, local repository, `mavenLocal` or build cache in th
 
 The command first resolves **all three Plugin Portal markers once**, using `release/plugin-consumer`
 with the Portal as its only plugin repository. Failure stops immediately. Only after that succeeds
-does it poll `release/maven-consumer` for the **complete eight-coordinate Maven product**, including
+does it poll `release/maven-consumer` for the **complete Maven product**, including
 BOM resolution, with Maven Central as its only product repository. The committed consumer's complete-product
 task and evidence contract are authoritative; the monitor requires its successful execution and evidence
 without a second artifact list or a cardinality-only completeness assertion. Each attempt uses exact

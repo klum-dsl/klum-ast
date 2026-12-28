@@ -34,9 +34,10 @@ verifier described below, which the new hosted job reuses.
 
 A credential-free foreground local command, documented in [RELEASING.md](../../RELEASING.md#local-public-availability-proof),
 uses the exact committed wrapper/fixtures: `release/plugin-consumer` resolves the three Portal markers once, then
-`release/maven-consumer` polls Maven Central for the full eight-coordinate product. Explicit stage/version/SHA must
-match the successful REL-1 receipt and clean checkout. Local prerequisite checks verify the effective JDK 17 before any registry attempt. The unchanged wrapper prepares
-its exact configured distribution once with `--version` in an isolated project/home. Only its `wrapper/dists`
+`release/maven-consumer` polls Maven Central for the [complete Maven product](../../RELEASING.md#product-and-trust-map).
+Explicit stage/version/SHA must match the successful REL-1 receipt and clean checkout. Local prerequisite checks verify
+the effective JDK 17 before any registry attempt. The unchanged wrapper prepares its exact configured distribution
+once with `--version` in an isolated project/home. Only its `wrapper/dists`
 cache is linked into each fresh attempt home; dependency caches, properties, init state and outputs are never
 shared. The consumer remains the complete-product authority. One finite deadline covers preflight, preparation,
 execution and waits, kills stuck consumer process groups, and produces a local success or phase-specific failure

@@ -23,6 +23,8 @@
  */
 package com.blackbuild.klum.ast.gradle;
 
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping;
+import com.blackbuild.klum.ast.gdsl.internal.KlumGdslMetadataFormat;
 import groovy.json.JsonSlurper;
 import groovy.json.JsonException;
 import org.gradle.api.GradleException;
@@ -34,19 +36,18 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
 import java.util.Set;
 import java.util.HexFormat;
 import java.util.jar.Manifest;
 import java.util.zip.ZipFile;
 
 /** Validates the complete envelope before the root writer can change any output. Never executes archive content. */
-record KlumGdslArchive(File file, String coordinates, List<KlumGdslMetadataFormat.Mapping> mappings) {
+record KlumGdslArchive(File file, String coordinates, List<Mapping> mappings) {
     static KlumGdslArchive read(File file, String expectedOrigin, List<String> normalOrigins) {
         try (ZipFile zip = new ZipFile(file)) {
             Set<String> names = validateZipNames(zip, file);
             String origin = validateManifest(zip, file, expectedOrigin, normalOrigins);
-            List<KlumGdslMetadataFormat.Mapping> mappings = readCatalog(zip, file, origin);
+            List<Mapping> mappings = readCatalog(zip, file, origin);
             validatePayloads(zip, file, origin, names, mappings);
             return new KlumGdslArchive(file, origin, mappings);
         } catch (IOException | IllegalArgumentException | JsonException exception) {
@@ -80,25 +81,21 @@ record KlumGdslArchive(File file, String coordinates, List<KlumGdslMetadataForma
         return origin;
     }
 
-    private static List<KlumGdslMetadataFormat.Mapping> readCatalog(ZipFile zip, File file, String origin) throws IOException {
-        String catalog = text(zip, KlumGdslMetadataFormat.ENVELOPE + "mappings.json");
+    private static List<Mapping> readCatalog(ZipFile zip, File file, String origin) throws IOException {
+        String catalog = text(zip, KlumGdslMetadataFormat.CATALOG_ENTRY);
         Object parsed = new JsonSlurper().parseText(catalog);
         if (!(parsed instanceof Map<?, ?> object) || !(object.get("mappings") instanceof List<?> declarations))
             throw invalid(file, "missing mappings catalog");
-        List<Map<String, String>> data = new ArrayList<>();
+        List<Mapping> data = new ArrayList<>();
         for (Object value : declarations) {
             if (!(value instanceof Map<?, ?> mapping)) throw invalid(file, "invalid mapping entry");
-            Map<String, String> declaration = new LinkedHashMap<>();
-            for (String key : List.of("id", "fileNameSuffix", "modelType")) {
-                if (!(mapping.get(key) instanceof String field)) throw invalid(file, "missing string field " + key);
-                declaration.put(key, field);
-            }
-            data.add(declaration);
+            data.add(new Mapping(stringField(mapping, "id", file), stringField(mapping, "fileNameSuffix", file),
+                    stringField(mapping, "modelType", file)));
         }
-        List<KlumGdslMetadataFormat.Mapping> mappings;
+        List<Mapping> mappings;
         try {
             mappings = KlumGdslMetadataFormat.validate(data, origin);
-        } catch (GradleException exception) {
+        } catch (IllegalArgumentException exception) {
             throw invalid(file, exception.getMessage());
         }
         if (!catalog.equals(KlumGdslMetadataFormat.catalog(mappings)))
@@ -106,11 +103,16 @@ record KlumGdslArchive(File file, String coordinates, List<KlumGdslMetadataForma
         return mappings;
     }
 
+    private static String stringField(Map<?, ?> mapping, String key, File file) {
+        if (mapping.get(key) instanceof String field) return field;
+        throw invalid(file, "missing string field " + key);
+    }
+
     private static void validatePayloads(ZipFile zip, File file, String origin, Set<String> names,
-                                         List<KlumGdslMetadataFormat.Mapping> mappings) throws IOException {
-        Set<String> allowed = new HashSet<>(List.of("META-INF/MANIFEST.MF", KlumGdslMetadataFormat.ENVELOPE + "mappings.json"));
+                                         List<Mapping> mappings) throws IOException {
+        Set<String> allowed = new HashSet<>(List.of("META-INF/MANIFEST.MF", KlumGdslMetadataFormat.CATALOG_ENTRY));
         for (var mapping : mappings) {
-            String name = KlumGdslMetadataFormat.ENVELOPE + mapping.id() + ".gdsl";
+            String name = KlumGdslMetadataFormat.payloadEntry(mapping);
             allowed.add(name);
             if (!text(zip, name).equals(KlumGdslMetadataFormat.payload(mapping)))
                 throw invalid(file, "payload hash/template mismatch for " + origin + " / " + mapping.id());

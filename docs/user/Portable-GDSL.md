@@ -235,6 +235,48 @@ dependency JARs remain user-owned IntelliJ configuration: KlumAST does not parse
 them. If you tried the unreleased copied-resource recipe from PR #809, remove those copied contributors when adopting
 this workflow. There is no migration scanner or automatic deletion of external files.
 
+## Generate metadata from Java or Maven
+
+For a Schema built outside Gradle, add the standalone generator to the Java 17+ tool that creates the
+Schema's editor metadata. Use a KlumAST version that ships the library. The KlumAST BOM can supply the
+version when imported.
+
+```xml
+<dependency>
+  <groupId>com.blackbuild.klum.ast</groupId>
+  <artifactId>klum-ast-gdsl-metadata</artifactId>
+  <version>&lt;klum-version&gt;</version>
+</dependency>
+```
+
+```java
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata;
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping;
+
+import java.util.List;
+
+class GenerateMetadata {
+    public static void main(String[] args) {
+        var entries = KlumGdslMetadata.generate("org.example:environment-schema:1.2.0", List.of(
+                new Mapping("environment", ".environment.groovy", "example.Environment")));
+        entries.keySet().forEach(System.out::println);
+    }
+}
+```
+
+`generate` always returns canonical v1 metadata. The map is unmodifiable and lists the catalog first, followed by
+contributors sorted by mapping ID. Invalid declarations throw `IllegalArgumentException` with the supplied origin
+in the mapping diagnostic.
+
+Write every value as UTF-8 at its returned relative path. Package those entries in the Schema's `gdsl` classifier JAR
+under its normal Maven coordinates. Add the manifest attributes `Klum-Schema-Coordinates` (the Schema's exact GAV) and
+`Klum-Gdsl-Format: 1`. The caller owns writing, packaging and publishing the classifier.
+
+The library has no Gradle, Groovy, or KlumAST dependencies. The Schema and Model Gradle plugins use it through their
+plugin classpath at the same KlumAST version. Ordinary Schema, Model, Runtime, and compiler classpaths do not acquire
+the library. The supported Java contract is classpath generation. Maven lifecycle integration and named-module support
+are outside that contract.
+
 ## Qualified IDE boundary
 
 Native Gradle imports were verified in IntelliJ IDEA Ultimate 2026.2.3, build `262.10968.63`, with its bundled Groovy
