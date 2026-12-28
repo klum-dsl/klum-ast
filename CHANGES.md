@@ -2,6 +2,11 @@
 
 ## Features
 
+- Share Model validation through [interface validation classes](docs/user/Validation.md#validation-classes-in-interfaces)
+  with an explicit constructor that accepts the declaring interface. Review previously inactive declarations in
+  [existing interface JARs](docs/user/Migration.md#interface-validation-classes-in-existing-jars) when upgrading.
+  Related: [#1232](https://github.com/klum-dsl/klum-ast/issues/1232).
+
 - Publish the existing JSON Schema projector as the optional `klum-ast-json-schema-tool` artifact. Gradle resolves it
   on demand. Version-pinned adapters can use it from an isolated classpath without Gradle.
   See [JSON Schema generation](docs/user/Json-Schema.md#version-pinned-java-adapters) and

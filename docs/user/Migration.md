@@ -1,5 +1,13 @@
 # Migration
 
+## Interface validation classes in existing JARs
+
+When upgrading, review classes annotated with `@Validate` directly inside interfaces implemented by your Models.
+Previously inactive declarations in compiled JARs can now run during Model validation. A declaration with an invalid
+class or constructor shape, or one the runtime cannot access, raises `KlumSchemaException` at Model creation.
+Remove an unintended annotation or update the class and its module export to follow the
+[interface validation class contract](Validation.md#validation-classes-in-interfaces).
+
 ## Schema provenance and coverage in 4.3
 
 Move tools that read `GeneratedSchema` directly to the supported runtime reader before replacing Schema JARs.

@@ -704,6 +704,60 @@ class WebComponent extends BaseComponent {
     }
 }
 ```
+### Validation classes in interfaces
+
+Use an interface validation class to share rules across Models that implement the same contract.
+See [#1232](https://github.com/klum-dsl/klum-ast/issues/1232).
+
+(See: `InterfaceValidationTest#'validates an implementing Model with shared interface rules (#mode)'`.)
+
+```groovy
+import com.blackbuild.klum.ast.DSL
+import com.blackbuild.klum.ast.Validate
+
+interface OrderLimits {
+    int getMinUnits()
+    int getMaxUnits()
+
+    @Validate(level = Validate.Level.WARNING)
+    class Rules {
+        private final OrderLimits model
+
+        public Rules(OrderLimits model) {
+            this.model = model
+        }
+
+        void check() {
+            assert model.minUnits <= model.maxUnits : 'Minimum exceeds maximum'
+        }
+    }
+}
+
+@DSL class OrderPolicy implements OrderLimits {
+    int minUnits
+    int maxUnits
+}
+```
+
+Declare the public, concrete, static rule class directly in the interface and extend `Object` directly. An interface
+member class is static. Give the class exactly one explicit public constructor that takes the declaring interface.
+The receiver parameter must use that exact type. Default parameters, varargs, and generated constructors are unsupported.
+
+Validation instantiates one rule object per declaration and Model. A shared declaration reached through several
+interfaces runs once. Independent rule classes run separately, even if they have the same name. The usual selection
+of public, non-static, parameterless rule methods applies to methods declared in the rule class. A method's own level
+overrides the class level.
+A failed `check()` produces a finding at `#Rules.check()` with the actual rule class and method as its origin.
+A rule succeeds when it returns normally, regardless of its return value. A thrown exception is retained on the
+finding. An assertion failure supplies its message, and other errors propagate out of validation.
+
+The same contract applies to precompiled Java and Groovy interfaces. In a named module, a qualified export of the rule
+package to `com.blackbuild.klum.ast.runtime` permits runtime access to the public constructor and rule methods.
+Invalid declarations, access failures, and exceptions thrown by the constructor raise `KlumSchemaException` during
+validation. Model creation fails with that schema exception as the cause of the traversal error.
+Previously inactive annotated classes in interface JARs can now run or raise a schema error. Review them
+when upgrading. See [migration guidance](Migration.md#interface-validation-classes-in-existing-jars).
+
 ## Custom Issues on Inner Classes
 
 Validation classes use the same `klumValidation` reporter as validation methods. They no longer extend `ValidatorBase`:
@@ -986,6 +1040,48 @@ import com.blackbuild.klum.ast.validation.bean.Level
 ```
 
 The resulting issue names the constrained member and retains the constraint message.
+
+### Constraints on interface getters
+
+Declare a Jakarta constraint on an interface getter to share it across Models that implement the interface.
+Hibernate Validator inherits the constraint for both a generated property getter and a getter you write yourself.
+See [#1232](https://github.com/klum-dsl/klum-ast/issues/1232).
+
+(See: `BeanValidationDocumentaryTest#'inherits Jakarta constraints on #relationship getters and verifies the stored result'`.)
+
+```groovy
+import com.blackbuild.klum.ast.DSL
+import com.blackbuild.klum.ast.validation.bean.Level
+import jakarta.validation.constraints.NotBlank
+
+interface Titled {
+    @NotBlank(payload = Level.WARNING)
+    String getTitle()
+
+    @NotBlank
+    String getSubtitle()
+}
+
+@DSL class Brochure implements Titled {
+    String title
+    String subtitle
+}
+
+@DSL class Flyer implements Titled {
+    String heading
+    String subtitle
+
+    String getTitle() { heading }
+}
+```
+
+An empty title records a `WARNING` at `#title` for either Model. An empty subtitle records an `ERROR` because its
+constraint has no level payload. The stored result identifies the concrete Model type and its owning relationship
+when known. A `BEAN_CONSTRAINT` origin retains the constraint type and the provider's violation and descriptor message
+templates. The provider leaves the declaring type, declaring member, and precise constraint occurrence unspecified.
+
+Verification reads the stored result. For a Model with only the title warning, `verify()` passes and
+`verify(Validate.Level.WARNING)` reports the warning without evaluating the getter again.
 
 ### Using the Gradle Plugin
 

@@ -44,13 +44,17 @@ public abstract class KlumAnnotationsValidator implements InstanceValidator {
             PhaseDriver.getContext().setMember(memberName);
             runnable.run();
             return Optional.empty();
-        } catch (Exception e) {
-            return Optional.of(new KlumValidationIssue(breadcrumbPath, memberName, e.getMessage(), e, level, origin));
-        } catch (AssertionError e) {
-            return Optional.of(new KlumValidationIssue(breadcrumbPath, memberName, e.getMessage(), null, level, origin));
+        } catch (Exception | AssertionError failure) {
+            return Optional.of(failedRule(memberName, level, origin, failure));
         } finally {
             PhaseDriver.getContext().setMember(null);
         }
+    }
+
+    protected KlumValidationIssue failedRule(String memberName, Validate.Level level, KlumValidationOrigin origin,
+                                             Throwable failure) {
+        Exception exception = failure instanceof Exception e ? e : null;
+        return new KlumValidationIssue(breadcrumbPath, memberName, failure.getMessage(), exception, level, origin);
     }
 
     protected Validate getValidateAnnotationOrDefault(AnnotatedElement member) {

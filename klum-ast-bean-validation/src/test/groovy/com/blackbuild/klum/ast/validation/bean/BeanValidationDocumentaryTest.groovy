@@ -28,6 +28,7 @@ import com.blackbuild.klum.ast.Validate
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
+import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import spock.lang.Issue
@@ -36,6 +37,115 @@ import spock.lang.Tag
 
 @Tag("documentary")
 class BeanValidationDocumentaryTest extends AbstractDSLSpec {
+
+    @Issue('1232')
+    @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Validation.md#constraints-on-interface-getters')
+    def 'inherits Jakarta constraints on #relationship getters and verifies the stored result'() {
+        given:
+        createSecondaryClass '''
+            package pk
+
+            import com.blackbuild.klum.ast.validation.bean.Level
+            import jakarta.validation.constraints.NotBlank
+
+            interface Titled {
+                @NotBlank(payload = Level.WARNING)
+                String getTitle()
+
+                @NotBlank
+                String getSubtitle()
+            }
+
+            @DSL class Brochure implements Titled {
+                String title
+                String subtitle
+            }
+
+            @DSL class Flyer implements Titled {
+                static final List<String> titleReads = []
+                String heading
+                String subtitle
+
+                String getTitle() {
+                    titleReads.add(heading)
+                    heading
+                }
+            }
+
+            @DSL class Campaign {
+                Brochure brochure
+                Flyer flyer
+            }
+        '''
+        def flyer = getClass('pk.Flyer')
+        def titleReads = flyer.getDeclaredField('titleReads').tap { it.accessible = true }.get(null)
+        def campaign = getClass('pk.Campaign')
+        def modelType = getClass("pk.${relationship.capitalize()}")
+        def template = '{jakarta.validation.constraints.NotBlank.message}'
+
+        when:
+        def valid = campaign.Create.With {
+            delegate."$relationship"([(titleInput): 'Spring', subtitle: 'Offers'])
+        }."$relationship"
+        def invalid = campaign.Create.With {
+            delegate."$relationship"([(titleInput): '', subtitle: 'Offers'])
+        }."$relationship"
+        def validation = KlumObjectSupport.of(invalid).validation
+        def result = validation.result
+        def readsAfterCreation = titleReads.size()
+
+        then:
+        KlumObjectSupport.of(valid).validation.result.issues.empty
+        modelType.getDeclaredMethod('getTitle').getAnnotation(NotBlank) == null
+        result.modelType.orElseThrow() == modelType
+        result.owningRelationship.orElseThrow().declaringClass == campaign
+        result.owningRelationship.orElseThrow().name == relationship
+        result.issues.size() == 1
+        def issue = result.issues.first()
+        issue.level == Validate.Level.WARNING
+        issue.member == 'title'
+        issue.fullPath == result.breadcrumbPath + '#title'
+        issue.origins == [KlumValidationOrigin.beanConstraint(NotBlank, template, template)] as Set
+        issue.origins.first().declaringClass.empty
+        issue.origins.first().memberName.empty
+        titleReads == expectedReads
+
+        when:
+        validation.verify()
+        validation.verify(Validate.Level.WARNING)
+
+        then:
+        def warning = thrown(KlumValidationException)
+        warning.validationResults.any { it.is(result) }
+        validation.result.is(result)
+        validation.result.issues.first().is(issue)
+        titleReads.size() == readsAfterCreation
+
+        when:
+        validation.verify(Validate.Level.WARNING)
+
+        then:
+        def repeated = thrown(KlumValidationException)
+        repeated.validationResults.any { it.is(result) }
+        titleReads.size() == readsAfterCreation
+
+        when:
+        modelType.Create.With {
+            delegate."$titleInput"('Spring')
+            subtitle ''
+        }
+
+        then:
+        def error = thrown(KlumValidationException)
+        def errors = error.validationResults*.issues.flatten()
+        errors*.member == ['subtitle']
+        errors*.level == [Validate.Level.ERROR]
+
+        where:
+        relationship | titleInput | expectedReads
+        'brochure'   | 'title'    | []
+        'flyer'      | 'heading'  | ['Spring', '']
+    }
 
     @Issue(['959', '1151'])
     @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Annotation-Propagation.md#combining-propagation-with-bean-validation-composition')
