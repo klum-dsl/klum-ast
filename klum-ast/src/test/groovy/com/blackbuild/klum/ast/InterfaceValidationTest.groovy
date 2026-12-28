@@ -23,7 +23,10 @@
  */
 package com.blackbuild.klum.ast
 
+import com.blackbuild.klum.ast.runtime.KlumConstruction
 import com.blackbuild.klum.ast.runtime.KlumObjectSupport
+import com.blackbuild.klum.ast.runtime.KlumSchemaException
+import com.blackbuild.klum.ast.runtime.internal.layer3.KlumVisitorException
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationException
 import com.blackbuild.klum.ast.runtime.validation.KlumValidationOrigin
 import org.codehaus.groovy.control.MultipleCompilationErrorsException
@@ -153,6 +156,95 @@ class InterfaceValidationTest extends AbstractDSLSpec {
         mode      | checking
         'dynamic' | ''
         'static'  | '@CompileStatic'
+    }
+
+    def 'records the original rule exception and propagates a fatal error'() {
+        given:
+        createSecondaryClass '''
+            package rules
+
+            class Failures {
+                static final IOException CHECKED = new IOException('policy finding')
+                static final LinkageError FATAL = new LinkageError('fatal rule failure')
+            }
+
+            interface OrderContract {
+                String getMode()
+
+                @Validate(level = Validate.Level.WARNING)
+                class Rules {
+                    private final OrderContract model
+
+                    public Rules(OrderContract model) {
+                        this.model = model
+                    }
+
+                    void check() throws IOException {
+                        if (model.mode == 'fatal') throw Failures.FATAL
+                        throw Failures.CHECKED
+                    }
+                }
+            }
+
+            @DSL class OrderPolicy implements OrderContract {
+                String mode
+            }
+        '''
+        def policy = getClass('rules.OrderPolicy')
+        def failures = getClass('rules.Failures')
+
+        when:
+        def model = policy.Create.One()
+        def result = KlumObjectSupport.of(model).validation.result
+
+        then:
+        result.issues.size() == 1
+        def issue = result.issues.first()
+        issue.level == Validate.Level.WARNING
+        issue.member == 'Rules.check()'
+        issue.exception.is(failures.CHECKED)
+
+        when:
+        policy.Create.With(mode: 'fatal')
+
+        then:
+        def fatal = thrown(LinkageError)
+        fatal.is(failures.FATAL)
+    }
+
+    def 'retains a constructor failure as a schema error during Model creation'() {
+        given:
+        createSecondaryClass '''
+            package rules
+
+            class Failures {
+                static final IllegalStateException CONSTRUCTION = new IllegalStateException('rule constructor failed')
+            }
+
+            interface OrderContract {
+                @Validate(level = Validate.Level.NONE)
+                class Rules {
+                    public Rules(OrderContract model) {
+                        throw Failures.CONSTRUCTION
+                    }
+                }
+            }
+
+            @DSL class OrderPolicy implements OrderContract {}
+        '''
+        def policy = getClass('rules.OrderPolicy')
+        def failures = getClass('rules.Failures')
+
+        when:
+        KlumConstruction.withoutAutomaticVerification { policy.Create.One() }
+
+        then:
+        def traversal = thrown(KlumVisitorException)
+        def schemaError = traversal.cause
+        schemaError instanceof KlumSchemaException
+        schemaError.message.contains('rules.OrderContract$Rules')
+        schemaError.message.contains('public Rules(rules.OrderContract)')
+        schemaError.cause.is(failures.CONSTRUCTION)
     }
 
     def 'rejects #shape in an interface validation class at compile time'() {
