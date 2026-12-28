@@ -32,10 +32,12 @@ import groovyjarjarasm.asm.ClassVisitor
 import groovyjarjarasm.asm.ClassWriter
 import groovyjarjarasm.asm.Opcodes
 import groovyjarjarasm.asm.MethodVisitor
+import java.lang.reflect.InvocationTargetException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.function.BiFunction
+import java.util.jar.Attributes
 import java.util.jar.JarEntry
 import java.util.jar.JarFile
 import java.util.jar.JarOutputStream
@@ -1467,7 +1469,7 @@ klumSchema.jsonSchema {
                                new File(repository, 'fixture/api/1.0/api-1.0.jar'),
                                schemaJar,
                                new File(System.getProperty("gdslGroovy$generation"))]
-        classpath.addAll(System.getProperty('gdslRuntimeClasspath').split(File.pathSeparator).collect { new File(it) })
+        classpath.addAll(runtimeClasspath())
         classpath.collect { it.toURI().toURL() } as URL[]
     }
 
@@ -2940,18 +2942,9 @@ klumSchema.jsonSchema { rootTypes.set(['example.Capacity']) }
         File manifest = new File(root.parentFile, '.klum-json-schema-outputs')
         String oldRoot = root.text
         String oldManifest = manifest.text
-        List<File> runtime = System.getProperty('gdslRuntimeClasspath').split(File.pathSeparator).collect { new File(it) }
-        File original = runtime.find { it.name.startsWith('klum-ast-runtime-') }
+        File original = runtimeClasspath().find { it.name.startsWith('klum-ast-runtime-') }
         File mismatch = new File(directory, 'other-runtime.jar')
-        new JarFile(original).withCloseable { jar ->
-            def metadata = jar.manifest
-            metadata.mainAttributes.putValue('Implementation-Version', '0.0.0-other')
-            new JarOutputStream(mismatch.newOutputStream(), metadata).withCloseable { output ->
-                jar.entries().findAll { it.name != JarFile.MANIFEST_NAME }.each { entry ->
-                    copyJarEntry(jar, entry, output)
-                }
-            }
-        }
+        copyRuntimeWithVersion(original, mismatch, '0.0.0-other')
         File build = new File(consumer, 'build.gradle')
         build.text = build.text.replace(notation(original.path), notation(mismatch.path))
 
@@ -2963,6 +2956,64 @@ klumSchema.jsonSchema { rootTypes.set(['example.Capacity']) }
         root.text == oldRoot
         manifest.text == oldManifest
         !trap.exists()
+    }
+
+    @Issue('1122')
+    def 'a matching package version cannot mask the defining Runtime JAR for #version'() {
+        given:
+        List<File> runtime = runtimeClasspath()
+        File original = runtime.find { it.name.startsWith('klum-ast-runtime-') }
+        File replacement = new File(directory, 'other-runtime.jar')
+        copyRuntimeWithVersion(original, replacement, version)
+        File tool = new File(System.getProperty('schemaToolJar'))
+        String toolVersion = new JarFile(tool).withCloseable { jar ->
+            jar.manifest.mainAttributes.getValue(Attributes.Name.IMPLEMENTATION_VERSION)
+        }
+        List<File> classpath = [tool, replacement, new File(System.getProperty('gdslGroovy3'))] + (runtime - original)
+        URL[] urls = classpath.collect { it.toURI().toURL() } as URL[]
+
+        when:
+        new PredefinedRuntimePackageLoader(urls, toolVersion).withCloseable { loader ->
+            projectWithLoader(loader, [], [])
+        }
+
+        then:
+        def failure = thrown(InvocationTargetException)
+        failure.cause instanceof IllegalArgumentException
+        failure.cause.message.contains(diagnostic)
+
+        where:
+        version       | diagnostic
+        '0.0.0-other' | 'requires klum-ast-runtime of the same version; found 0.0.0-other'
+        null          | 'Missing Implementation-Version in klum-ast-runtime JAR'
+    }
+
+    @CompileStatic
+    private static final class PredefinedRuntimePackageLoader extends URLClassLoader {
+        private PredefinedRuntimePackageLoader(URL[] urls, String version) {
+            super(urls, ClassLoader.getPlatformClassLoader())
+            definePackage('com.blackbuild.klum.ast.runtime', null, null, null, null, version, null, null)
+        }
+    }
+
+    private static List<File> runtimeClasspath() {
+        System.getProperty('gdslRuntimeClasspath').split(File.pathSeparator).collect { new File(it) }
+    }
+
+    private static void copyRuntimeWithVersion(File original, File replacement, String version) {
+        new JarFile(original).withCloseable { jar ->
+            def metadata = jar.manifest
+            if (version == null) {
+                metadata.mainAttributes.remove(Attributes.Name.IMPLEMENTATION_VERSION)
+            } else {
+                metadata.mainAttributes.put(Attributes.Name.IMPLEMENTATION_VERSION, version)
+            }
+            new JarOutputStream(replacement.newOutputStream(), metadata).withCloseable { output ->
+                jar.entries().findAll { it.name != JarFile.MANIFEST_NAME }.each { entry ->
+                    copyJarEntry(jar, entry, output)
+                }
+            }
+        }
     }
 
     private static void copyJarEntry(JarFile jar, JarEntry entry, JarOutputStream output) {

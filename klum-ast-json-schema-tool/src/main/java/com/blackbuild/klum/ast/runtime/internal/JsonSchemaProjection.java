@@ -86,29 +86,30 @@ public final class JsonSchemaProjection implements BiFunction<List<String>, List
     private enum KeyPosition { MEMBER, KEYLESS }
 
     public JsonSchemaProjection() {
-        String toolVersion = artifactVersion(JsonSchemaProjection.class);
+        String toolVersion = artifactVersion(JsonSchemaProjection.class, "klum-ast-json-schema-tool");
         String runtimeVersion;
         try {
-            runtimeVersion = KlumFactory.class.getPackage().getImplementationVersion();
+            runtimeVersion = artifactVersion(KlumFactory.class, "klum-ast-runtime");
         } catch (NoClassDefFoundError failure) {
             throw new IllegalArgumentException("JSON Schema tool " + toolVersion
                     + " cannot load klum-ast-runtime from the isolated classpath", failure);
         }
-        if (runtimeVersion == null || !runtimeVersion.equals(toolVersion)) {
+        if (!runtimeVersion.equals(toolVersion)) {
             throw new IllegalArgumentException("JSON Schema tool " + toolVersion
-                    + " requires klum-ast-runtime of the same version; found "
-                    + (runtimeVersion == null ? "a Runtime without version metadata" : runtimeVersion));
+                    + " requires klum-ast-runtime of the same version; found " + runtimeVersion);
         }
     }
 
-    private static String artifactVersion(Class<?> type) {
+    private static String artifactVersion(Class<?> type, String artifact) {
         try (JarFile jar = new JarFile(Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toFile())) {
             var manifest = jar.getManifest();
             String version = manifest == null ? null : manifest.getMainAttributes().getValue(Attributes.Name.IMPLEMENTATION_VERSION);
-            if (version == null) throw new IllegalArgumentException("Missing version metadata in the JSON Schema tool JAR");
+            if (version == null) {
+                throw new IllegalArgumentException("Missing Implementation-Version in " + artifact + " JAR " + jar.getName());
+            }
             return version;
         } catch (IOException | URISyntaxException failure) {
-            throw new IllegalArgumentException("Cannot read the JSON Schema tool JAR version", failure);
+            throw new IllegalArgumentException("Cannot read the " + artifact + " JAR version", failure);
         }
     }
 
