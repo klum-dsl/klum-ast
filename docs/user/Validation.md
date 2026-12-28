@@ -987,6 +987,47 @@ import com.blackbuild.klum.ast.validation.bean.Level
 
 The resulting issue names the constrained member and retains the constraint message.
 
+### Constraints on interface getters
+
+Declare a Jakarta constraint on an interface getter to share it across Models that implement the interface.
+Hibernate Validator inherits the constraint for both a generated property getter and a getter you write yourself.
+
+(See: `BeanValidationDocumentaryTest#'inherits Jakarta constraints on #relationship getters and verifies the stored result'`, [#1232](https://github.com/klum-dsl/klum-ast/issues/1232).)
+
+```groovy
+import com.blackbuild.klum.ast.DSL
+import com.blackbuild.klum.ast.validation.bean.Level
+import jakarta.validation.constraints.NotBlank
+
+interface Titled {
+    @NotBlank(payload = Level.WARNING)
+    String getTitle()
+
+    @NotBlank
+    String getSubtitle()
+}
+
+@DSL class Brochure implements Titled {
+    String title
+    String subtitle
+}
+
+@DSL class Flyer implements Titled {
+    String heading
+    String subtitle
+
+    String getTitle() { heading }
+}
+```
+
+An empty title records a `WARNING` at `#title` for either Model. An empty subtitle records an `ERROR` because its
+constraint has no level payload. The stored result identifies the concrete Model type and its owning relationship
+when known. A `BEAN_CONSTRAINT` origin retains the constraint type and the provider's violation and descriptor message
+templates. The provider leaves the declaring type, declaring member, and precise constraint occurrence unspecified.
+
+Verification reads the stored result. For a Model with only the title warning, `verify()` passes and
+`verify(Validate.Level.WARNING)` reports the warning without evaluating the getter again.
+
 ### Using the Gradle Plugin
 
 When using the [gradle plugin](Gradle-Plugins.md), the dependency version can be omitted:
