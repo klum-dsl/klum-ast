@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schema Compiler Provenance — KlumAST 4.3.0-rc.1</title>
+  <link rel="stylesheet" href="../assets/site.css">
+  <link rel="icon" type="image/svg+xml" href="../assets/branding/klumast-season-4-favicon.svg">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header"><div class="site-header__inner">
+    <a class="brand" href="../"><img src="../assets/branding/klumast-season-4-header.svg" alt="KlumAST"></a>
+    <span class="version-badge">4.3.0-rc.1 · Public release candidate</span>
+  </div></header>
+  <div class="layout">
+    <aside class="sidebar">
+      <nav class="sidebar__wide" aria-label="Documentation"><ul>
+<li><a rel="nofollow" href="../">Home</a></li>
+<li>Introduction
+<ul>
+<li><a rel="nofollow" href="../Why-aC-is-not-enough/">Why <em>*aC</em> is not enough</a></li>
+<li><a rel="nofollow" href="../Related-Approaches/">KlumAST and related approaches</a></li>
+<li><a rel="nofollow" href="../Terms/">Terms</a></li>
+</ul>
+</li>
+<li>Fundamentals
+<ul>
+<li><a rel="nofollow" href="../Basics/">Basics</a></li>
+<li><a rel="nofollow" href="../Structured-Input/#adopt-yaml-for-a-schema">YAML adoption</a></li>
+<li><a rel="nofollow" href="../Model-Phases/">Model Phases</a></li>
+<li><a rel="nofollow" href="../Exception-Handling/">Exception Handling</a></li>
+<li><a rel="nofollow" href="../Static-Models/">Static Models</a></li>
+<li><a rel="nofollow" href="../Javadoc/">Javadoc for models</a></li>
+</ul>
+</li>
+<li>Project setup
+<ul>
+<li><a rel="nofollow" href="../Usage/">Usage</a></li>
+<li><a rel="nofollow" href="../Gradle-Plugins/">Gradle Plugins</a></li>
+<li><a rel="nofollow" href="../Json-Schema/">JSON Schema generation</a></li>
+<li><a rel="nofollow" href="../Gradle-Onboarding/">Gradle Onboarding</a></li>
+<li><a rel="nofollow" href="../Schema-Style-Guide/">Schema Style Guide</a></li>
+<li><a rel="nofollow" href="../Portable-GDSL/">IntelliJ completion for DelegatingScripts</a></li>
+<li><a rel="nofollow" href="../Testing-Models-and-Schemas/">Testing Models and Schemas</a></li>
+<li><a rel="nofollow" href="../Grab-Model-Scripts/">Standalone Model scripts with <code>@Grab</code></a></li>
+<li><a rel="nofollow" href="../Domain-First-Modeling/">Domain First Modeling</a></li>
+<li><a rel="nofollow" href="../Target-Contract-Modeling/">Target Contract Modeling</a></li>
+</ul>
+</li>
+<li>Advanced Features
+<ul>
+<li><a rel="nofollow" href="../Completed-Object-Support/">Completed Object Support</a></li>
+<li><a rel="nofollow" href="../Convenience-Factories/">Convenience Factories</a></li>
+<li><a rel="nofollow" href="../Factory-Classes/">Factory Classes</a></li>
+<li><a rel="nofollow" href="../Templates/">Templates</a></li>
+<li><a rel="nofollow" href="../Copy-Strategies/">Copy Strategies</a></li>
+<li><a rel="nofollow" href="../Validation/">Validation</a></li>
+<li><a rel="nofollow" href="../Default-Values/">Default Values</a></li>
+<li><a rel="nofollow" href="../Annotation-Propagation/">Annotation Propagation</a></li>
+<li><a rel="nofollow" href="../Inheritance/">Inheritance</a></li>
+<li><a rel="nofollow" href="../Converters/">Converters</a></li>
+<li><a rel="nofollow" href="../Alternatives-Syntax/">Alternatives Syntax</a></li>
+<li><a rel="nofollow" href="../Advanced-Techniques/">Advanced Builder Contracts</a></li>
+<li><a rel="nofollow" href="../Tips-and-Tricks/">Recipes and Patterns</a></li>
+<li><a rel="nofollow" href="../Layer3/">Layer 3</a></li>
+<li><a rel="nofollow" href="../Structured-Input/">Structured Input</a></li>
+<li><a rel="nofollow" href="../Yaml-Parsing/">Optional YAML codec</a></li>
+<li><a rel="nofollow" href="../Jackson-Integration/">Jackson Integration</a></li>
+</ul>
+</li>
+<li>Behind the Curtain
+<ul>
+<li><a rel="nofollow" href="../Behind-the-Curtain/">Implementation mechanics</a></li>
+<li><a rel="nofollow" href="../Lifecycle-Participants/">Lifecycle Participants</a></li>
+<li><a rel="nofollow" href="./">Schema Compiler Provenance</a></li>
+</ul>
+</li>
+<li>More
+<ul>
+<li><a rel="nofollow" href="../FAQ/">FAQ</a></li>
+<li><a rel="nofollow" href="../Changelog/">Changelog</a></li>
+<li><a rel="nofollow" href="../Migration/#schema-provenance-and-coverage-in-43">Schema provenance in 4.3</a></li>
+<li><a rel="nofollow" href="../Migration/#to-42">Upgrade to 4.2</a></li>
+<li><a rel="nofollow" href="../Migration/">Migration</a></li>
+<li><a rel="nofollow" href="../Builder-First-Migration/">Builder First Migration</a></li>
+<li><a rel="nofollow" href="../Roadmap/">Roadmap</a></li>
+</ul>
+</li>
+</ul>
+<p><a href="../api/">API reference</a></p></nav>
+      <details class="sidebar__compact">
+        <summary>Documentation navigation</summary>
+        <nav aria-label="Documentation"><ul>
+<li><a rel="nofollow" href="../">Home</a></li>
+<li>Introduction
+<ul>
+<li><a rel="nofollow" href="../Why-aC-is-not-enough/">Why <em>*aC</em> is not enough</a></li>
+<li><a rel="nofollow" href="../Related-Approaches/">KlumAST and related approaches</a></li>
+<li><a rel="nofollow" href="../Terms/">Terms</a></li>
+</ul>
+</li>
+<li>Fundamentals
+<ul>
+<li><a rel="nofollow" href="../Basics/">Basics</a></li>
+<li><a rel="nofollow" href="../Structured-Input/#adopt-yaml-for-a-schema">YAML adoption</a></li>
+<li><a rel="nofollow" href="../Model-Phases/">Model Phases</a></li>
+<li><a rel="nofollow" href="../Exception-Handling/">Exception Handling</a></li>
+<li><a rel="nofollow" href="../Static-Models/">Static Models</a></li>
+<li><a rel="nofollow" href="../Javadoc/">Javadoc for models</a></li>
+</ul>
+</li>
+<li>Project setup
+<ul>
+<li><a rel="nofollow" href="../Usage/">Usage</a></li>
+<li><a rel="nofollow" href="../Gradle-Plugins/">Gradle Plugins</a></li>
+<li><a rel="nofollow" href="../Json-Schema/">JSON Schema generation</a></li>
+<li><a rel="nofollow" href="../Gradle-Onboarding/">Gradle Onboarding</a></li>
+<li><a rel="nofollow" href="../Schema-Style-Guide/">Schema Style Guide</a></li>
+<li><a rel="nofollow" href="../Portable-GDSL/">IntelliJ completion for DelegatingScripts</a></li>
+<li><a rel="nofollow" href="../Testing-Models-and-Schemas/">Testing Models and Schemas</a></li>
+<li><a rel="nofollow" href="../Grab-Model-Scripts/">Standalone Model scripts with <code>@Grab</code></a></li>
+<li><a rel="nofollow" href="../Domain-First-Modeling/">Domain First Modeling</a></li>
+<li><a rel="nofollow" href="../Target-Contract-Modeling/">Target Contract Modeling</a></li>
+</ul>
+</li>
+<li>Advanced Features
+<ul>
+<li><a rel="nofollow" href="../Completed-Object-Support/">Completed Object Support</a></li>
+<li><a rel="nofollow" href="../Convenience-Factories/">Convenience Factories</a></li>
+<li><a rel="nofollow" href="../Factory-Classes/">Factory Classes</a></li>
+<li><a rel="nofollow" href="../Templates/">Templates</a></li>
+<li><a rel="nofollow" href="../Copy-Strategies/">Copy Strategies</a></li>
+<li><a rel="nofollow" href="../Validation/">Validation</a></li>
+<li><a rel="nofollow" href="../Default-Values/">Default Values</a></li>
+<li><a rel="nofollow" href="../Annotation-Propagation/">Annotation Propagation</a></li>
+<li><a rel="nofollow" href="../Inheritance/">Inheritance</a></li>
+<li><a rel="nofollow" href="../Converters/">Converters</a></li>
+<li><a rel="nofollow" href="../Alternatives-Syntax/">Alternatives Syntax</a></li>
+<li><a rel="nofollow" href="../Advanced-Techniques/">Advanced Builder Contracts</a></li>
+<li><a rel="nofollow" href="../Tips-and-Tricks/">Recipes and Patterns</a></li>
+<li><a rel="nofollow" href="../Layer3/">Layer 3</a></li>
+<li><a rel="nofollow" href="../Structured-Input/">Structured Input</a></li>
+<li><a rel="nofollow" href="../Yaml-Parsing/">Optional YAML codec</a></li>
+<li><a rel="nofollow" href="../Jackson-Integration/">Jackson Integration</a></li>
+</ul>
+</li>
+<li>Behind the Curtain
+<ul>
+<li><a rel="nofollow" href="../Behind-the-Curtain/">Implementation mechanics</a></li>
+<li><a rel="nofollow" href="../Lifecycle-Participants/">Lifecycle Participants</a></li>
+<li><a rel="nofollow" href="./">Schema Compiler Provenance</a></li>
+</ul>
+</li>
+<li>More
+<ul>
+<li><a rel="nofollow" href="../FAQ/">FAQ</a></li>
+<li><a rel="nofollow" href="../Changelog/">Changelog</a></li>
+<li><a rel="nofollow" href="../Migration/#schema-provenance-and-coverage-in-43">Schema provenance in 4.3</a></li>
+<li><a rel="nofollow" href="../Migration/#to-42">Upgrade to 4.2</a></li>
+<li><a rel="nofollow" href="../Migration/">Migration</a></li>
+<li><a rel="nofollow" href="../Builder-First-Migration/">Builder First Migration</a></li>
+<li><a rel="nofollow" href="../Roadmap/">Roadmap</a></li>
+</ul>
+</li>
+</ul>
+<p><a href="../api/">API reference</a></p></nav>
+      </details>
+    </aside>
+    <main id="main-content" class="content" tabindex="-1">
+      <aside class="status-banner" data-status="public-rc">4.3.0-rc.1 is a prerelease, not stable. <a href="../status/">Version status</a>.</aside>
+      <h1 id="schema-compiler-provenance">Schema Compiler Provenance</h1>
+<p>This implementation-facing reference belongs to <a rel="nofollow" href="../Behind-the-Curtain/">Behind the Curtain</a>. Most Schema and Model
+authors do not need it for ordinary construction.</p>
+<h2 id="generated-compiler-provenance">Generated compiler provenance</h2>
+<p>Each transformed Schema class, including abstract Schemas, records its own compiler provenance. The two values are
+<code>format</code>, currently <code>1</code>, and <code>compilerVersion</code>, the exact version of the emitting <code>klum-ast</code> artifact. Development and RC
+suffixes are preserved.</p>
+<p>Use <code>SchemaCompilerProvenance.findDeclared</code> on the KlumAST 4.3 runtime to read both the <code>GeneratedSchema</code> marker on
+existing artifacts and the marker emitted by the 4.3 compiler. It returns an empty <code>Optional</code> for unmarked types.
+This includes interfaces skipped by the transformation, plain Domain API classes, and generated Builders and Factories.
+Provenance is declared by each class, so an unmarked subclass of a marked Schema also returns an empty result.</p>
+<p>Java:</p>
+<pre><code class="language-java">import com.blackbuild.klum.ast.runtime.SchemaCompilerProvenance;
+
+SchemaCompilerProvenance.findDeclared(WebService.class).ifPresent(provenance -&gt; {
+    int format = provenance.format();
+    String compilerVersion = provenance.compilerVersion();
+    System.out.printf(&quot;Schema provenance format %d, compiler %s%n&quot;, format, compilerVersion);
+});
+</code></pre>
+<p>Groovy (See: <code>GeneratedSchemaProvenanceTest#'each transformed Schema declares its own compiler provenance'</code>.):</p>
+<pre><code class="language-groovy">import com.blackbuild.klum.ast.DSL
+import com.blackbuild.klum.ast.runtime.SchemaCompilerProvenance
+
+@DSL abstract class Service { String name }
+@DSL class WebService extends Service { int port }
+
+assert SchemaCompilerProvenance.findDeclared(Service).orElseThrow().format() == 1
+assert SchemaCompilerProvenance.findDeclared(WebService).orElseThrow().compilerVersion()
+</code></pre>
+<p>The reader requires the KlumAST runtime and its usual dependencies. Schema compilation fails with a
+compiler-provenance error if the emitting compiler artifact has missing, blank, or ambiguous version metadata.
+Compiler provenance identifies the emitter. Runtime compatibility is a separate concern covered by
+<a rel="nofollow" href="https://github.com/klum-dsl/klum-ast/issues/896">#896</a>.</p>
+<h2 id="migrate-direct-annotation-reads-in-43">Migrate direct annotation reads in 4.3</h2>
+<ol>
+<li>Align the consuming application's dependencies on the 4.3 runtime. Keep existing Schema JARs in place.</li>
+<li>Replace <code>type.getDeclaredAnnotation(GeneratedSchema.class)</code> and its null check with
+<code>SchemaCompilerProvenance.findDeclared(type)</code>, as in the examples above. For Schema JARs with the legacy marker,
+the reader supplies the same values. For unmarked JARs, handle the empty result.</li>
+<li>Upgrade the Schema artifacts as appropriate. Direct <code>GeneratedSchema</code> reflection returns <code>null</code> on Schemas
+rebuilt with the new emitter. The legacy annotation type remains available for existing JARs.</li>
+</ol>
+<p>A regenerated concrete Builder implementation also stops declaring type-level <code>KlumGenerated</code>. Tooling should
+use the Schema's generated public Builder interface for Builder operations. On existing Builder JARs, direct
+reflection can still see the original marker.</p>
+<p>Standard JaCoCo can now report authored code on rebuilt Schemas and their Builder implementations, including
+explicit getters, moved <code>@Builder.Method</code> code and authored assignment bodies. A rebuilt authored assignment body
+remains private and now reports <code>Method.isSynthetic() == false</code>. Use matching executed and analyzed classes when
+comparing coverage across runs.</p>
+
+    </main>
+  </div>
+  <footer class="site-footer"><p><em>KlumAST</em> - turn your models into supermodels</p>
+</footer>
+</body>
+</html>
