@@ -23,6 +23,8 @@
  */
 package com.blackbuild.klum.ast.gradle;
 
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping;
+import com.blackbuild.klum.ast.gdsl.internal.KlumGdslMetadataFormat;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
@@ -60,20 +62,25 @@ final class KlumSchemaGdslProducer {
                     || version.codePoints().anyMatch(Character::isISOControl))
                 throw new GradleException("Enabled GDSL requires an explicit Schema group and version");
             String coordinates = group + ":" + artifact + ":" + version;
-            List<Map<String, String>> mappings = extension.getMappings().stream().map(mapping -> {
+            List<Mapping> mappings = extension.getMappings().stream().map(mapping -> {
                 mapping.getFileNameSuffix().finalizeValue();
                 mapping.getModelType().finalizeValue();
-                return Map.of("id", mapping.getName(),
-                        "fileNameSuffix", mapping.getFileNameSuffix().getOrElse(""),
-                        "modelType", mapping.getModelType().getOrElse(""));
+                return new Mapping(mapping.getName(), mapping.getFileNameSuffix().getOrElse(""),
+                        mapping.getModelType().getOrElse(""));
             }).toList();
             Map<String, String> suffixes = new LinkedHashMap<>();
             Map<String, String> models = new LinkedHashMap<>();
             // Validate and normalize before attaching an outgoing contract or freezing task inputs.
-            KlumGdslMetadataFormat.validate(mappings, coordinates).forEach(mapping -> {
-                suffixes.put(mapping.id(), mapping.suffix());
+            List<Mapping> validatedMappings;
+            try {
+                validatedMappings = KlumGdslMetadataFormat.validate(mappings, coordinates);
+            } catch (IllegalArgumentException exception) {
+                throw new GradleException(exception.getMessage(), exception);
+            }
+            for (Mapping mapping : validatedMappings) {
+                suffixes.put(mapping.id(), mapping.fileNameSuffix());
                 models.put(mapping.id(), mapping.modelType());
-            });
+            }
             TaskProvider<GenerateKlumGdslMetadata> generate = project.getTasks().register(
                     "generateKlumGdslMetadata", GenerateKlumGdslMetadata.class, task -> {
                         task.setGroup("klum");

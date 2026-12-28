@@ -23,7 +23,10 @@
  */
 package com.blackbuild.klum.ast.gradle;
 
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata;
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping;
 import org.gradle.api.DefaultTask;
+import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
@@ -58,21 +61,26 @@ public abstract class GenerateKlumGdslMetadata extends DefaultTask {
 
     @TaskAction
     public void generate() throws IOException {
-        List<Map<String, String>> declarations = getFileNameSuffixes().get().entrySet().stream()
-                .map(entry -> Map.of("id", entry.getKey(), "fileNameSuffix", entry.getValue(),
-                        "modelType", getModelTypes().get().getOrDefault(entry.getKey(), ""))).toList();
-        List<KlumGdslMetadataFormat.Mapping> mappings = KlumGdslMetadataFormat.validate(
-                declarations, getSchemaCoordinates().get());
+        Map<String, String> modelTypes = getModelTypes().get();
+        List<Mapping> declarations = getFileNameSuffixes().get().entrySet().stream()
+                .map(entry -> new Mapping(entry.getKey(), entry.getValue(), modelTypes.getOrDefault(entry.getKey(), "")))
+                .toList();
+        Map<String, String> entries;
+        try {
+            entries = KlumGdslMetadata.generate(getSchemaCoordinates().get(), declarations);
+        } catch (IllegalArgumentException exception) {
+            throw new GradleException(exception.getMessage(), exception);
+        }
         Path output = getOutputDirectory().get().getAsFile().toPath();
         if (Files.exists(output)) {
             try (Stream<Path> paths = Files.walk(output)) {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
             }
         }
-        Path envelope = output.resolve(KlumGdslMetadataFormat.ENVELOPE);
-        Files.createDirectories(envelope);
-        Files.writeString(envelope.resolve("mappings.json"), KlumGdslMetadataFormat.catalog(mappings), StandardCharsets.UTF_8);
-        for (KlumGdslMetadataFormat.Mapping mapping : mappings)
-            Files.writeString(envelope.resolve(mapping.id() + ".gdsl"), KlumGdslMetadataFormat.payload(mapping), StandardCharsets.UTF_8);
+        for (Map.Entry<String, String> entry : entries.entrySet()) {
+            Path file = output.resolve(entry.getKey());
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, entry.getValue(), StandardCharsets.UTF_8);
+        }
     }
 }

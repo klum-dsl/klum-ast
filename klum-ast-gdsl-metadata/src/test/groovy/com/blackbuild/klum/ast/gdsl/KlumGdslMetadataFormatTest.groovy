@@ -21,24 +21,34 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-package com.blackbuild.klum.ast.gradle
+package com.blackbuild.klum.ast.gdsl
 
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping
 import groovy.json.JsonSlurper
-import org.gradle.api.GradleException
 import spock.lang.Issue
 import spock.lang.Specification
 import spock.lang.Unroll
 
-@Issue('805')
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+
+@Issue('1123')
 class KlumGdslMetadataFormatTest extends Specification {
+    private static final String ENVELOPE = 'META-INF/klum-ide/gdsl/v1/'
+    private static final String CATALOG = ENVELOPE + 'mappings.json'
+    private static final String ORIGIN = 'org.example:environment-schema:1.2.0'
+
     def "v1 catalog is canonical sorted data and contributors resolve only real Builders"() {
         when:
-        def mappings = validate([mapping('zulu', '.zulu.groovy', 'example.Zulu'),
-                                 mapping('environment', '.environment.groovy', 'example.Environment')])
-        def payload = KlumGdslMetadataFormat.payload(mappings.first())
-        def catalog = KlumGdslMetadataFormat.catalog(mappings)
+        def mappings = [new Mapping('zulu', '.zulu.groovy', 'example.Zulu'),
+                        new Mapping('environment', '.environment.groovy', 'example.Environment')]
+        def entries = generate(mappings)
+        def payload = entries[ENVELOPE + 'environment.gdsl']
+        def catalog = entries[CATALOG]
 
         then:
+        entries.keySet().toList() == [CATALOG, ENVELOPE + 'environment.gdsl', ENVELOPE + 'zulu.gdsl']
+        entries == generate(mappings.reverse())
         payload == '''contributor(context(scope: scriptScope())) {
     if (place.containingFile.name.endsWith('.environment.groovy')) {
         def model = findClass('example.Environment')
@@ -49,19 +59,25 @@ class KlumGdslMetadataFormatTest extends Specification {
 }
 '''
         catalog == '{"mappings":[{"id":"environment","fileNameSuffix":".environment.groovy","modelType":"example.Environment","payloadSha256":"' +
-                KlumGdslMetadataFormat.sha256(payload) +
+                sha256(payload) +
                 '"},{"id":"zulu","fileNameSuffix":".zulu.groovy","modelType":"example.Zulu","payloadSha256":"' +
-                KlumGdslMetadataFormat.sha256(KlumGdslMetadataFormat.payload(mappings.last())) + '"}]}\n'
+                sha256(entries[ENVELOPE + 'zulu.gdsl']) + '"}]}\n'
         new JsonSlurper().parseText(catalog).mappings*.modelType == ['example.Environment', 'example.Zulu']
+
+        when:
+        entries.put(CATALOG, 'replacement')
+
+        then:
+        thrown(UnsupportedOperationException)
     }
 
     @Unroll
     def "rejects invalid declaration #id #suffix #model"() {
         when:
-        validate([mapping(id, suffix, model)])
+        generate([new Mapping(id, suffix, model)])
 
         then:
-        def error = thrown(GradleException)
+        def error = thrown(IllegalArgumentException)
         error.message.contains('org.example:environment-schema:1.2.0')
         error.message.contains(reason)
 
@@ -84,10 +100,10 @@ class KlumGdslMetadataFormatTest extends Specification {
     @Unroll
     def "rejects overlapping suffixes including normalized duplicates #left and #right"() {
         when:
-        validate([mapping('left', left, 'example.Environment'), mapping('right', right, 'example.Environment')])
+        generate([new Mapping('left', left, 'example.Environment'), new Mapping('right', right, 'example.Environment')])
 
         then:
-        def error = thrown(GradleException)
+        def error = thrown(IllegalArgumentException)
         error.message.contains('Overlapping GDSL mappings')
         error.message.contains('left')
         error.message.contains('right')
@@ -103,45 +119,45 @@ class KlumGdslMetadataFormatTest extends Specification {
 
     def "duplicate IDs fail and case-sensitive disjoint suffixes remain distinct"() {
         when:
-        validate([mapping('same', '.a.groovy', 'example.A'), mapping('same', '.b.groovy', 'example.B')])
+        generate([new Mapping('same', '.a.groovy', 'example.A'), new Mapping('same', '.b.groovy', 'example.B')])
 
         then:
-        thrown(GradleException)
+        thrown(IllegalArgumentException)
 
         when:
-        def disjoint = validate([mapping('lower', '.a.groovy', 'example.A'), mapping('upper', '.A.groovy', 'example.A')])
+        def disjoint = generate([new Mapping('lower', '.a.groovy', 'example.A'), new Mapping('upper', '.A.groovy', 'example.A')])
 
         then:
-        disjoint.size() == 2
+        new JsonSlurper().parseText(disjoint[CATALOG]).mappings*.fileNameSuffix == ['.a.groovy', '.A.groovy']
     }
 
     def "suffixes are escaped literal data rather than supplied executable code"() {
         given:
-        String suffix = "\u00e9.'; throw new Exception('supplied'); \$.groovy"
+        String suffix = "e\u0301.'; throw new Exception('supplied'); \$.groovy"
 
         when:
-        def validated = validate([mapping('literal', suffix, 'example.Environment')])
-        String payload = KlumGdslMetadataFormat.payload(validated.first())
-        def parsed = new JsonSlurper().parseText(KlumGdslMetadataFormat.catalog(validated))
+        def entries = generate([new Mapping('literal', suffix, 'example.Environment')])
+        String payload = entries[ENVELOPE + 'literal.gdsl']
+        def parsed = new JsonSlurper().parseText(entries[CATALOG])
 
         then:
         payload.contains("endsWith('\u00e9.\\'; throw new Exception(\\'supplied\\'); \$.groovy')")
-        parsed.mappings.first().fileNameSuffix == suffix
+        parsed.mappings.first().fileNameSuffix == suffix.replace("e\u0301", "\u00e9")
     }
 
     def "empty enabled metadata has an explicit empty catalog"() {
         when:
-        String catalog = KlumGdslMetadataFormat.catalog(validate([]))
+        def entries = generate([])
 
         then:
-        catalog == '{"mappings":[]}\n'
+        entries == [(CATALOG): '{"mappings":[]}\n']
     }
 
-    private static Map<String, String> mapping(String id, String suffix, String model) {
-        [id: id, fileNameSuffix: suffix, modelType: model]
+    private static Map<String, String> generate(List<Mapping> mappings) {
+        KlumGdslMetadata.generate(ORIGIN, mappings)
     }
 
-    private static def validate(List<Map<String, String>> mappings) {
-        KlumGdslMetadataFormat.validate(mappings, 'org.example:environment-schema:1.2.0')
+    private static String sha256(String text) {
+        MessageDigest.getInstance('SHA-256').digest(text.getBytes(StandardCharsets.UTF_8)).encodeHex().toString()
     }
 }

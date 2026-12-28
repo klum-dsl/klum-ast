@@ -1,0 +1,39 @@
+plugins {
+    id 'klum-ast.base-conventions'
+    id 'java-library'
+    id 'groovy'
+    id 'klum-ast.jacoco-conventions'
+}
+
+description = 'Canonical portable GDSL metadata generation for Java build tools'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+    withJavadocJar()
+    withSourcesJar()
+}
+
+dependencies {
+    testImplementation libs.bundles.spock.groovy.v3
+    testImplementation platform(libs.groovy.v3.bom)
+    testImplementation 'org.codehaus.groovy:groovy-json'
+    testRuntimeOnly libs.jpl
+}
+
+tasks.named('javadoc', Javadoc) {
+    exclude '**/internal/**'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
+    }
+}

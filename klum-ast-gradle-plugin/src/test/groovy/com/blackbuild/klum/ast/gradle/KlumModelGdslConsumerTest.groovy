@@ -23,6 +23,8 @@
  */
 package com.blackbuild.klum.ast.gradle
 
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping
+import com.blackbuild.klum.ast.gdsl.internal.KlumGdslMetadataFormat
 import groovy.json.JsonSlurper
 import groovy.json.JsonOutput
 import org.gradle.testkit.runner.GradleRunner
@@ -100,7 +102,7 @@ publishing.repositories { maven { name = 'fixture'; url = '${repository.toURI()}
         first.task(':materializeKlumDslGdsl').outcome == TaskOutcome.SUCCESS
         reused.output.contains('Configuration cache entry reused.')
         reused.task(':materializeKlumDslGdsl').outcome == TaskOutcome.UP_TO_DATE
-        payload().text == KlumGdslMetadataFormat.payload(new KlumGdslMetadataFormat.Mapping('environment', '.environment.groovy', 'example.Environment'))
+        payload().text == KlumGdslMetadataFormat.payload(new Mapping('environment', '.environment.groovy', 'example.Environment'))
         !new File(consumer, 'build/generated/sources').exists()
         first.task(':compileJava') == null
         first.task(':compileGroovy') == null
@@ -461,7 +463,7 @@ tasks.register('reportOrigins') {
                     'shared-schema'.bytes.encodeHex() + '/environment.gdsl')
             String suffix = index == 0 ? '.one.groovy' : '.two.groovy'
             String type = index == 0 ? 'example.FirstEnvironment' : 'example.SecondEnvironment'
-            assert payload.text == KlumGdslMetadataFormat.payload(new KlumGdslMetadataFormat.Mapping('environment', suffix, type))
+            assert payload.text == KlumGdslMetadataFormat.payload(new Mapping('environment', suffix, type))
         }
         List<File> payloads = []
         root.eachFileRecurse { if (it.file) payloads << it }

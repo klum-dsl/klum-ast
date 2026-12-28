@@ -23,6 +23,8 @@
  */
 package com.blackbuild.klum.ast.gradle
 
+import com.blackbuild.klum.ast.gdsl.KlumGdslMetadata.Mapping
+import com.blackbuild.klum.ast.gdsl.internal.KlumGdslMetadataFormat
 import groovy.util.XmlSlurper
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
@@ -337,7 +339,7 @@ def generated = tasks.register('generateExternalGdsl') {
 }
 sourceSets.main.resources.srcDir(generated)
 """)
-        String copiedPayload = KlumGdslMetadataFormat.payload(new KlumGdslMetadataFormat.Mapping('environment', '.source.groovy', 'example.Environment'))
+        String copiedPayload = KlumGdslMetadataFormat.payload(new Mapping('environment', '.source.groovy', 'example.Environment'))
         File copiedResource = write(directory, 'model/src/main/resources/environment.gdsl', copiedPayload)
         File customSource = write(directory, 'model/src/main/groovy/custom.gdsl', "throw new AssertionError('User-owned GDSL must not execute')\n")
         File schemaResource = write(directory, 'schema/src/main/resources/environment.gdsl', copiedPayload)
