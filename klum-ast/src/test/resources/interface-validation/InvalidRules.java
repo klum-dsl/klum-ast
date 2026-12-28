@@ -28,6 +28,11 @@ import com.blackbuild.klum.ast.Validate;
 public final class InvalidRules {
     private InvalidRules() {}
 
+    @Validate
+    public interface ForeignHelper {
+        default void helper() { throw new AssertionError("foreign default method ran"); }
+    }
+
     public interface WrongReceiver {
         @Validate class Rules {
             public Rules(Object model) {}
@@ -61,4 +66,14 @@ public final class InvalidRules {
             public Rules(BrokenConstructor model) { throw FAILURE; }
         }
     }
+
+    public interface BrokenMethodSignature {
+        @Validate class Rules {
+            public Rules(BrokenMethodSignature model) {}
+
+            public void helper(UnavailableArgument ignored) {}
+        }
+    }
 }
+
+final class UnavailableArgument {}

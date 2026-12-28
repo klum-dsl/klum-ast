@@ -32,7 +32,7 @@ import spock.lang.See
 import spock.lang.Tag
 
 @Issue('1232')
-class InterfaceValidationDocumentaryTest extends AbstractDSLSpec {
+class InterfaceValidationTest extends AbstractDSLSpec {
 
     @Tag('documentary')
     @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Validation.md#validation-classes-in-interfaces')

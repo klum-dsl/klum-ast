@@ -28,10 +28,6 @@ import com.blackbuild.klum.ast.Validate;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
 
-interface ForeignHelper {
-    default void helper() { throw new AssertionError("foreign default method ran"); }
-}
-
 public interface Limits {
     AtomicInteger CONSTRUCTIONS = new AtomicInteger();
     AtomicInteger CALLS = new AtomicInteger();
@@ -42,7 +38,7 @@ public interface Limits {
     String getMode();
 
     @Validate(level = Validate.Level.WARNING)
-    class Rules implements ForeignHelper {
+    class Rules implements InvalidRules.ForeignHelper {
         private final Limits model;
 
         public Rules(Limits model) {

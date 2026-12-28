@@ -707,8 +707,9 @@ class WebComponent extends BaseComponent {
 ### Validation classes in interfaces
 
 Use an interface validation class to share rules across Models that implement the same contract.
+See [#1232](https://github.com/klum-dsl/klum-ast/issues/1232).
 
-(See: `InterfaceValidationDocumentaryTest#'validates an implementing Model with shared interface rules (#mode)'`, [#1232](https://github.com/klum-dsl/klum-ast/issues/1232).)
+(See: `InterfaceValidationTest#'validates an implementing Model with shared interface rules (#mode)'`.)
 
 ```groovy
 import com.blackbuild.klum.ast.DSL
@@ -744,11 +745,14 @@ The receiver parameter must use that exact type. Default parameters, varargs, an
 
 Validation instantiates one rule object per declaration and Model. A shared declaration reached through several
 interfaces runs once. Independent rule classes run separately, even if they have the same name. The usual selection
-of public, non-static, parameterless rule methods applies, and a method's own level overrides the class level.
+of public, non-static, parameterless rule methods applies to methods declared in the rule class. A method's own level
+overrides the class level.
 A failed `check()` produces a finding at `#Rules.check()` with the actual rule class and method as its origin.
+A rule succeeds when it returns normally, regardless of its return value. A thrown exception is retained on the
+finding. An assertion failure supplies its message, and other errors propagate out of validation.
 
 The same contract applies to precompiled Java and Groovy interfaces. In a named module, a qualified export of the rule
-package to `com.blackbuild.klum.ast.runtime` permits runtime access to the public rule class and its constructor.
+package to `com.blackbuild.klum.ast.runtime` permits runtime access to the public constructor and rule methods.
 Invalid declarations, access failures, and exceptions thrown by the constructor raise `KlumSchemaException` during
 validation. Model creation fails with that schema exception as the cause of the traversal error.
 Previously inactive annotated classes in interface JARs can now run or raise a schema error. Review them
@@ -1041,8 +1045,9 @@ The resulting issue names the constrained member and retains the constraint mess
 
 Declare a Jakarta constraint on an interface getter to share it across Models that implement the interface.
 Hibernate Validator inherits the constraint for both a generated property getter and a getter you write yourself.
+See [#1232](https://github.com/klum-dsl/klum-ast/issues/1232).
 
-(See: `BeanValidationDocumentaryTest#'inherits Jakarta constraints on #relationship getters and verifies the stored result'`, [#1232](https://github.com/klum-dsl/klum-ast/issues/1232).)
+(See: `BeanValidationDocumentaryTest#'inherits Jakarta constraints on #relationship getters and verifies the stored result'`.)
 
 ```groovy
 import com.blackbuild.klum.ast.DSL

@@ -41,3 +41,4 @@ import fixture.validation.rules.Limits
 @DSL class ManyPolicy implements InvalidRules.ManyConstructors {}
 @DSL class AbstractPolicy implements InvalidRules.AbstractRule {}
 @DSL class BrokenPolicy implements InvalidRules.BrokenConstructor {}
+@DSL class MissingArgumentPolicy implements InvalidRules.BrokenMethodSignature {}

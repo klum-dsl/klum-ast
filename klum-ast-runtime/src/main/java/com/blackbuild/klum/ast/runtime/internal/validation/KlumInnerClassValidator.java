@@ -38,6 +38,7 @@ import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -49,8 +50,9 @@ public class KlumInnerClassValidator extends KlumAnnotationsValidator {
         LifecycleHelper.getLifecycleClasses(instance.getClass(), Validate.class).forEach(this::validateInnerClass);
         Set<Class<?>> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Class<?> modelType = instance.getClass(); modelType != null; modelType = modelType.getSuperclass()) {
-            for (Class<?> contract : modelType.getInterfaces())
+            for (Class<?> contract : modelType.getInterfaces()) {
                 validateInterface(contract, visited);
+            }
         }
     }
 
@@ -58,11 +60,13 @@ public class KlumInnerClassValidator extends KlumAnnotationsValidator {
         if (!visited.add(contract)) return;
 
         for (Class<?> ruleClass : contract.getDeclaredClasses()) {
-            if (ruleClass.isAnnotationPresent(Validate.class))
+            if (ruleClass.isAnnotationPresent(Validate.class)) {
                 validateInterfaceRule(ruleClass);
+            }
         }
-        for (Class<?> parent : contract.getInterfaces())
+        for (Class<?> parent : contract.getInterfaces()) {
             validateInterface(parent, visited);
+        }
     }
 
     private void validateInnerClass(Class<?> validatorClass) {
@@ -78,19 +82,31 @@ public class KlumInnerClassValidator extends KlumAnnotationsValidator {
 
     private void validateInterfaceRule(Class<?> ruleClass) {
         Object receiver = instantiateInterfaceRule(ruleClass);
-        ruleMethods(ruleClass).forEach(method -> invokeInterfaceRule(receiver, method));
+        interfaceRuleMethods(ruleClass).forEach(method -> invokeInterfaceRule(receiver, method));
+    }
+
+    private List<Method> interfaceRuleMethods(Class<?> ruleClass) {
+        try {
+            return ruleMethods(ruleClass)
+                    .filter(method -> method.getDeclaringClass() == ruleClass)
+                    .toList();
+        } catch (SecurityException | LinkageError failure) {
+            throw interfaceRuleError(ruleClass, "cannot discover rule methods", failure);
+        }
     }
 
     private Object instantiateInterfaceRule(Class<?> ruleClass) {
         int modifiers = ruleClass.getModifiers();
         try {
             if (!Modifier.isPublic(modifiers) || !Modifier.isStatic(modifiers)
-                    || Modifier.isAbstract(modifiers) || ruleClass.getSuperclass() != Object.class)
+                    || Modifier.isAbstract(modifiers) || ruleClass.getSuperclass() != Object.class) {
                 throw new IllegalArgumentException("Expected a public, concrete, static class directly extending Object");
+            }
 
             Constructor<?>[] constructors = ruleClass.getDeclaredConstructors();
-            if (constructors.length != 1)
+            if (constructors.length != 1) {
                 throw new IllegalArgumentException("Expected exactly one declared constructor, found " + constructors.length);
+            }
 
             Constructor<?> constructor = ruleClass.getConstructor(ruleClass.getDeclaringClass());
             return constructor.newInstance(instance);

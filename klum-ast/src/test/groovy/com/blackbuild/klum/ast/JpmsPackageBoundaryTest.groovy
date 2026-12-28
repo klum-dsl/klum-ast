@@ -1233,6 +1233,7 @@ class JpmsPackageBoundaryTest extends Specification {
                                   '-d', javaRules.toString(), sources.resolve('Limits.java').toString(),
                                   sources.resolve('InvalidRules.java').toString()], javaRules)
         assert result.exitCode == 0 : result.output
+        Files.delete(javaRules.resolve('fixture/validation/rules/UnavailableArgument.class'))
         Path javaJar = packageClasses(javaRules, 'java-rules.jar')
 
         Path groovyRules = Files.createDirectory(root.resolve('groovy-rules'))
@@ -1254,34 +1255,7 @@ class JpmsPackageBoundaryTest extends Specification {
         when:
         runValidationFixture('classpath', [schemaJar, javaJar, groovyJar].collect { it.toString() } + runtime, root)
         if (!GroovySystem.version.startsWith('3.')) {
-            // Same rule and Model bytecode, with only the rule package export changing between launches.
-            [javaRules, groovyRules].each { classes ->
-                Files.walk(classes).withCloseable { files ->
-                    files.filter { Files.isRegularFile(it) }.forEach { file ->
-                        Path target = schema.resolve(classes.relativize(file))
-                        Files.createDirectories(target.parent)
-                        Files.copy(file, target)
-                    }
-                }
-            }
-            ['qualified', 'unexported'].each { mode ->
-                Path descriptor = sources.resolve('module-info.java')
-                Files.writeString(descriptor, """
-                    module fixture.validation {
-                        requires com.blackbuild.klum.ast.annotations;
-                        requires com.blackbuild.klum.ast.runtime;
-                        requires org.apache.groovy;
-                        exports fixture.validation.model;
-                        opens fixture.validation.model to com.blackbuild.klum.ast.runtime;
-                        ${mode == 'qualified' ? 'exports fixture.validation.rules to com.blackbuild.klum.ast.runtime;' : ''}
-                    }
-                """.stripIndent())
-                def descriptorResult = compileJava(['--module-path', runtime.join(File.pathSeparator),
-                        '-d', schema.toString(), descriptor.toString()], schema)
-                assert descriptorResult.exitCode == 0 : descriptorResult.output
-                Path module = packageClasses(schema, "fixture-validation-${mode}.jar")
-                runValidationFixture(mode, [module.toString(), *runtime], root)
-            }
+            qualifyNamedValidationRules(sources, schema, [javaRules, groovyRules], runtime)
         }
 
         then:
@@ -1289,6 +1263,37 @@ class JpmsPackageBoundaryTest extends Specification {
 
         cleanup:
         root?.toFile()?.deleteDir()
+    }
+
+    private static void qualifyNamedValidationRules(Path sources, Path schema, List<Path> producers, List<String> runtime) {
+        producers.each { classes ->
+            Files.walk(classes).withCloseable { files ->
+                files.filter { Files.isRegularFile(it) }.forEach { file ->
+                    Path target = schema.resolve(classes.relativize(file))
+                    Files.createDirectories(target.parent)
+                    Files.copy(file, target)
+                }
+            }
+        }
+        // Use the same rule and Model bytecode with and without the qualified rule package export.
+        ['qualified', 'unexported'].each { mode ->
+            Path descriptor = sources.resolve('module-info.java')
+            Files.writeString(descriptor, """
+                module fixture.validation {
+                    requires com.blackbuild.klum.ast.annotations;
+                    requires com.blackbuild.klum.ast.runtime;
+                    requires org.apache.groovy;
+                    exports fixture.validation.model;
+                    opens fixture.validation.model to com.blackbuild.klum.ast.runtime;
+                    ${mode == 'qualified' ? 'exports fixture.validation.rules to com.blackbuild.klum.ast.runtime;' : ''}
+                }
+            """.stripIndent())
+            def result = compileJava(['--module-path', runtime.join(File.pathSeparator),
+                    '-d', schema.toString(), descriptor.toString()], schema)
+            assert result.exitCode == 0 : result.output
+            Path module = packageClasses(schema, "fixture-validation-${mode}.jar")
+            runValidationFixture(mode, [module.toString(), *runtime], schema.parent)
+        }
     }
 
     private static void compileValidationFixture(List<String> classpath, Path source, Path classes) {

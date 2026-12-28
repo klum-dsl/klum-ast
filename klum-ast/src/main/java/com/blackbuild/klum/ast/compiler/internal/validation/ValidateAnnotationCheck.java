@@ -88,8 +88,9 @@ public class ValidateAnnotationCheck implements Check {
     private List<Diagnostic> checkOnInterfaceRule(InnerClassNode target, AnnotationNode annotation) {
         int modifiers = target.getModifiers();
         if (!Modifier.isPublic(modifiers) || !Modifier.isStatic(modifiers) || Modifier.isAbstract(modifiers)
-                || !ClassHelper.OBJECT_TYPE.equals(target.getSuperClass()))
+                || !ClassHelper.OBJECT_TYPE.equals(target.getSuperClass())) {
             return violation("An interface @Validate rule must be a public, concrete, static class directly extending Object", annotation);
+        }
 
         List<ConstructorNode> constructors = target.getDeclaredConstructors();
         if (constructors.size() != 1)
@@ -100,10 +101,11 @@ public class ValidateAnnotationCheck implements Check {
         Parameter[] parameters = constructor.getParameters();
         if (!constructor.isPublic() || parameters.length != 1
                 || !contract.equals(parameters[0].getType()) || parameters[0].getType().isGenericsPlaceHolder()
-                || parameters[0].hasInitialExpression())
-            return violation("An interface @Validate rule requires public "
-                    + target.getName().substring(contract.getName().length() + 1) + "(" + contract.getName()
+                || parameters[0].hasInitialExpression()) {
+            String ruleName = target.getName().substring(contract.getName().length() + 1);
+            return violation("An interface @Validate rule requires public " + ruleName + "(" + contract.getName()
                     + ") with no default arguments or varargs", constructor);
+        }
         return List.of();
     }
 

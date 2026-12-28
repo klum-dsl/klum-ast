@@ -37,6 +37,7 @@ import fixture.validation.model.GroovyPolicy;
 import fixture.validation.model.HiddenPolicy;
 import fixture.validation.model.JavaPolicy;
 import fixture.validation.model.ManyPolicy;
+import fixture.validation.model.MissingArgumentPolicy;
 import fixture.validation.model.WrongPolicy;
 import fixture.validation.rules.GroovyLimits;
 import fixture.validation.rules.InvalidRules;
@@ -133,6 +134,8 @@ public class Main {
         schemaFailure(HiddenPolicy.Create::One, InvalidRules.HiddenConstructor.Rules.class, NoSuchMethodException.class);
         schemaFailure(ManyPolicy.Create::One, InvalidRules.ManyConstructors.Rules.class, IllegalArgumentException.class);
         schemaFailure(AbstractPolicy.Create::One, InvalidRules.AbstractRule.Rules.class, IllegalArgumentException.class);
+        schemaFailure(MissingArgumentPolicy.Create::One, InvalidRules.BrokenMethodSignature.Rules.class,
+                NoClassDefFoundError.class);
         var failure = schemaFailure(() -> KlumConstruction.withoutAutomaticVerification(BrokenPolicy.Create::One),
                 InvalidRules.BrokenConstructor.Rules.class, IllegalStateException.class);
         assert failure.getCause() == InvalidRules.BrokenConstructor.FAILURE;
