@@ -304,6 +304,8 @@ compiling the Schema that uses it. Its members, including values declared as ann
 must match stored scalar Model fields by name and type. Primitive annotation members can target the corresponding boxed
 field type. Inherited fields are supported. Conflicting fixed declarations for the same field are a Schema error.
 
+(See: `FixedDefaultsDocumentaryTest#'uses a fixed inherited value and records replacement warnings'`.)
+
 ```groovy
 // Compile this domain annotation before compiling the Schema below.
 import com.blackbuild.klum.ast.layer3.DefaultValues
@@ -333,8 +335,7 @@ or Struct assignment. Default participants and subsequent defaults can then use 
 skip the fixed field. For example, `@Default(code = { replicas * 2 }) Integer workers` observes the fixed replica count.
 Replacement is reported as a validation warning when an earlier value can be identified. For a primitive field, an
 explicit assignment of its JVM initial value is indistinguishable from an unset field. A later mutation that leaves a
-different value on the completed Model is a validation error. See
-`FixedDefaultsDocumentaryTest#'uses a fixed inherited value and records replacement warnings'`.
+different value on the completed Model is a validation error.
 
 The generated [JSON Schema](Structured-Input.md#fixed-values) omits the fixed property. Construction keys and fields
 that require raw Struct input cannot be fixed.
@@ -346,14 +347,16 @@ annotation members name stored scalar fields of the relationship's declared conc
 `@FixedReplicas(replicas = 1) Service primary` fixes the replica count for `primary`. Another `Service secondary` field
 can have a different fixed value or leave its replica count configurable. The same rule applies to each owned collection
 element or map value. The annotation supplies values to children that are created through the field.
+
+(See: `OwningFixedDefaultsDocumentaryTest#'owning fields specialize the same child independently across creation routes'`.)
+
 [Literal collection alternatives](Structured-Input.md#literal-collection-alternative) require an abstract declared
 map value type. The compiler rejects owning-field fixed defaults on such a Map, even when every alias selects a
 concrete subtype.
 
 Class-level and owning-field fixed values for the same child member must agree. An aggregation-only link cannot declare
 fixed defaults, and an existing Model attached through an optional link retains the policy of its original construction.
-A child of an unrelated Model or a child created as a root uses its own class policy. See
-`OwningFixedDefaultsDocumentaryTest#'owning fields specialize the same child independently across creation routes'`.
+A child of an unrelated Model or a child created as a root uses its own class policy.
 
 ### Field Annotation
 

@@ -48,7 +48,8 @@ These capabilities make KlumAST especially useful for GitOps and other *\*aC* (a
 configuration's structure, but a checked-in structure is not necessarily a verified model. Read
 [why *\*aC* needs model-level tests](Why-aC-is-not-enough.md) before treating configuration in Git as the end of the story.
 
-Already using KlumAST? Start with [Upgrade to 4.2](Migration.md#to-42).
+Already using KlumAST? [4.3.0-rc.1 is public while the 4.3 final is pending](Migration.md#to-43). Start there when
+evaluating the 4.3 line; otherwise use [Upgrade to 4.2](Migration.md#to-42).
 
 Evaluating an approach? [KlumAST alongside Sundrio and related approaches](Related-Approaches.md) compares generated
 fluent Java builders with KlumAST's nested Groovy Model DSL.

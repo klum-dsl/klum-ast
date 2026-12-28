@@ -91,7 +91,7 @@ payload, alter the Season identity, or advance aliases.
 
 For every 2.x final and 3.0.1, preserve the tagged wiki/ content exactly apart from mechanical rendering and link rewriting. Do not silently correct historical prose or examples; labelled errata are separate. The historical wiki/ location does not keep that name as the 4.x authoring convention. Generate historical API reference from released Javadoc artifacts where available and label an unavailable artifact rather than substituting current source.
 
-Every final patch and public RC from 4.0 onward publishes matching immutable user documentation plus isolated Javadocs for klum-ast, klum-ast-runtime, klum-ast-annotations, klum-ast-jackson, klum-ast-bean-validation, and klum-ast-gradle-plugin. klum-ast-bom is dependency-management only and has no Javadoc site. There is no merged namespace and no AnnoDocimal IDE-only source mirror presented as published API.
+Current 4.x final patches and public RCs publish matching immutable user documentation plus isolated Javadocs for klum-ast, klum-ast-runtime, klum-ast-test-support, klum-ast-annotations, klum-ast-jackson, klum-ast-yaml, klum-ast-bean-validation, klum-ast-gdsl-metadata, and klum-ast-gradle-plugin. `klum-ast-gdsl-metadata` is the public Java 17 contract defined by ADR 0037. `klum-ast-json-schema-tool` remains a version-pinned internal adapter and has no public Javadoc-site commitment. klum-ast-bom is dependency-management only and has no Javadoc site. There is no merged namespace and no AnnoDocimal IDE-only source mirror presented as published API.
 
 ### Tracer and protected release integration
 

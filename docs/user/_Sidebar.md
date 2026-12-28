@@ -46,7 +46,7 @@
 * More
   * [FAQ](FAQ.md)
   * [Changelog](Changelog.md)
-  * [Schema provenance in 4.3](Migration.md#schema-provenance-and-coverage-in-43)
+  * [Upgrade to 4.3 (RC.1)](Migration.md#to-43)
   * [Upgrade to 4.2](Migration.md#to-42)
   * [Migration](Migration.md)
   * [Builder First Migration](Builder-First-Migration.md)

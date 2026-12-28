@@ -196,6 +196,9 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
         assertContains(apiLanding, 'href="../"', 'API landing must link back to the exact documentation landing')
         assertContains(apiLanding, '<link rel="icon" type="image/svg+xml" href="../assets/branding/klumfavicon.svg">',
                 'generated API pages must use the manifest-approved exact-tree favicon')
+        assertTrue(VersionedDocumentationRenderer.MODULE_REPRESENTATIVE_JAVADOCS['klum-ast-gdsl-metadata'] ==
+                'com/blackbuild/klum/ast/gdsl/KlumGdslMetadata.html',
+                'the public GDSL metadata contract must have its own current Javadoc base')
         VersionedDocumentationRenderer.MODULE_REPRESENTATIVE_JAVADOCS.each { String module, String representativeType ->
             File moduleOutput = new File(currentOne, "4.0.0-rc.1/api/$module")
             VerifyVersionedDocumentationRendererTask.assertTrue(new File(moduleOutput, representativeType).file, "representative public type must be reachable for $module")
@@ -203,6 +206,8 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
             VerifyVersionedDocumentationRendererTask.assertContains(apiLanding, "href=\"$module/\"", "API landing must link to $module relative to its own base")
         }
         assertTrue(!new File(currentOne, '4.0.0-rc.1/api/klum-ast-bom').exists(), 'BOM must not have an API output')
+        assertTrue(!new File(currentOne, '4.0.0-rc.1/api/klum-ast-json-schema-tool').exists(),
+                'the version-pinned JSON Schema adapter must not have a public API output')
         DocumentationSiteServer siteServer = new DocumentationSiteServer(currentOne)
         try {
             siteServer.verify()
@@ -811,6 +816,9 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
         new File(repository, 'docs/user/Guide').mkdirs()
         new File(repository, 'docs/branding').mkdirs()
         new File(repository, 'wiki').mkdirs()
+        File gdslMetadataBuild = new File(repository, 'klum-ast-gdsl-metadata/build.gradle')
+        gdslMetadataBuild.parentFile.mkdirs()
+        gdslMetadataBuild.text = '// GDSL metadata module in this source revision\n'
         new File(repository, '.gitignore').text = '*/build/\n'
         new File(repository, 'docs/user/Home.md').text = '''# Current documentation
 

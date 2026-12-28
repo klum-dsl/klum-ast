@@ -115,9 +115,6 @@
   one-argument form from a trailing default argument. Recompile affected child Schemas
   ([#1205](https://github.com/klum-dsl/klum-ast/issues/1205)).
 
-- Update AnnoDocimal to 1.0.2 to preserve literal dollar signs and exact parameter names in projected Javadoc
-  ([AnnoDocimal #103](https://github.com/blackbuild/anno-docimal/issues/103)).
-
 - Update the optional [Jackson 2 adapter](docs/user/Jackson-Integration.md#jackson-version) to Jackson Databind 2.23.0 by default.
 
 - Select the published Spock 2.4 Groovy 5.0 artifact for explicitly configured Groovy 5.1 patch versions. KlumAST's
@@ -127,16 +124,6 @@
   private runtime implementations. Preserve encounter order, nested-value isolation and exact TreeMap/TreeSet comparators.
   See [copy boundaries](docs/user/Copy-Strategies.md#nested-standard-value-containers)
   ([#1117](https://github.com/klum-dsl/klum-ast/issues/1117)).
-- Repair Groovy 4/5 named-module Builder property assignment, including inherited writes in `@Builder.Method`, and direct
-  generated Builder scalar/List/Map converter calls. Generated calls link through the existing exported generated-runtime
-  base while retaining runtime normalization, mutation guards and converter argument handling. Recompile affected Schema
-  artifacts with matching patched compiler/runtime versions; replacing the runtime alone does not repair older generated
-  bytecode. See [migration guidance](docs/user/Migration.md#named-module-helper-repair)
-  ([#1137](https://github.com/klum-dsl/klum-ast/issues/1137)).
-- Include the project’s MIT license at `META-INF/LICENSE` in published main, sources, Javadoc, and test-fixtures JARs
-  ([#1170](https://github.com/klum-dsl/klum-ast/issues/1170)).
-- Emit projected custom Factory methods in a deterministic order so repeated compilations of the same Schema with the
-  same toolchain produce identical Factory class files ([#1124](https://github.com/klum-dsl/klum-ast/issues/1124)).
 
 ## Release tooling
 
@@ -158,6 +145,24 @@
   script composition, diagnostic context, the Groovy dependency tradeoff, and supporting validation/YAML/Pkl context.
   See [related approaches](docs/user/Related-Approaches.md)
   ([#1108](https://github.com/klum-dsl/klum-ast/issues/1108)).
+
+# 4.2.2 (2026-12-11)
+
+- Update AnnoDocimal to 1.0.2 to preserve literal dollar signs and exact parameter names in projected Javadoc
+  ([AnnoDocimal #103](https://github.com/blackbuild/anno-docimal/issues/103)).
+- Update the optional `klum-ast-jackson` adapter default to Jackson Databind 2.21.9 (Jackson 2.21 LTS).
+  See [Jackson version setup](docs/user/Jackson-Integration.md#jackson-version).
+- Include the project’s MIT license at `META-INF/LICENSE` in published main, sources, Javadoc, and test-fixtures JARs
+  ([#1170](https://github.com/klum-dsl/klum-ast/issues/1170)).
+- Repair Groovy 4/5 named-module Builder property assignment, including inherited writes in `@Builder.Method`, and direct
+  generated Builder scalar/List/Map converter calls. Generated calls link through the existing exported generated-runtime
+  base while retaining runtime normalization, mutation guards and converter argument handling. Recompile affected Schema
+  artifacts with matching patched compiler/runtime versions; replacing the runtime alone does not repair older generated
+  bytecode. See [migration guidance](docs/user/Migration.md#named-module-helper-repair)
+  ([#1137](https://github.com/klum-dsl/klum-ast/issues/1137)).
+- Emit projected custom Factory methods in a deterministic order so repeated compilations of the same Schema with the
+  same toolchain produce identical Factory class files ([#1124](https://github.com/klum-dsl/klum-ast/issues/1124)).
+
 # 4.2.1 (2026-11-20)
 
 - [Generated JSON Schema](https://github.com/klum-dsl/klum-ast/blob/874ccf53a0c648a98e0d8def99e8ac802101fdc6/docs/user/Json-Schema.md)

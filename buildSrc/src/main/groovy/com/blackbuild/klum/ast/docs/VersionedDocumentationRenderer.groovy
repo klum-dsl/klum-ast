@@ -43,6 +43,7 @@ class VersionedDocumentationRenderer {
     private static final String CURRENT_ROUTE_ALIASES = '_Aliases.json'
     private static final String KLUM_VERSION_PLACEHOLDER = '<klum-version>'
     private static final String YAML_MODULE = 'klum-ast-yaml'
+    private static final String GDSL_METADATA_MODULE = 'klum-ast-gdsl-metadata'
     static final Map<String, String> MODULE_REPRESENTATIVE_JAVADOCS = [
             'klum-ast'                : 'com/blackbuild/klum/ast/compiler/internal/ast/DSLASTTransformation.html',
             'klum-ast-runtime'        : 'com/blackbuild/klum/ast/runtime/KlumModelObject.html',
@@ -51,6 +52,7 @@ class VersionedDocumentationRenderer {
             'klum-ast-jackson'        : 'com/blackbuild/klum/ast/jackson/KlumAstModule.html',
             (YAML_MODULE)            : 'com.blackbuild.klum.ast.yaml/com/blackbuild/klum/ast/yaml/KlumYaml.html',
             'klum-ast-bean-validation': 'com/blackbuild/klum/ast/validation/bean/Level.html',
+            (GDSL_METADATA_MODULE)    : 'com/blackbuild/klum/ast/gdsl/KlumGdslMetadata.html',
             'klum-ast-gradle-plugin'  : 'com/blackbuild/klum/ast/gradle/KlumAstSchemaPlugin.html'
     ].asImmutable()
     private static final Set<String> STATUSES = ['current', 'archived', 'public-rc', 'pending', 'tracer'] as Set
@@ -375,7 +377,10 @@ class VersionedDocumentationRenderer {
 
     static Map<String, String> representativeJavadocs(File objectDirectory, String revision) {
         boolean hasYaml = gitObjectExists(objectDirectory, revision, "$YAML_MODULE/build.gradle")
-        MODULE_REPRESENTATIVE_JAVADOCS.findAll { module, type -> hasYaml || module != YAML_MODULE }
+        boolean hasGdslMetadata = gitObjectExists(objectDirectory, revision, "$GDSL_METADATA_MODULE/build.gradle")
+        MODULE_REPRESENTATIVE_JAVADOCS.findAll { module, type ->
+            (hasYaml || module != YAML_MODULE) && (hasGdslMetadata || module != GDSL_METADATA_MODULE)
+        }
     }
 
     private static Map<String, File> requiredModuleJavadocs(Object values, File objectDirectory, String revision) {
