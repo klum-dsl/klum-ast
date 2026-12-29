@@ -98,19 +98,33 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
         outputs.mkdirs()
         initializeFixture(fixture)
         Map<String, File> moduleJavadocs = initializeModuleJavadocs(fixture)
+        String beforeGdslMetadata = git(fixture, ['rev-parse', 'HEAD']).trim()
+        File gdslMetadataBuild = new File(fixture, 'klum-ast-gdsl-metadata/build.gradle')
+        gdslMetadataBuild.parentFile.mkdirs()
+        gdslMetadataBuild.text = '// GDSL metadata module in this source revision\n'
+        git(fixture, ['add', 'klum-ast-gdsl-metadata/build.gradle'])
+        git(fixture, ['commit', '-m', 'fixture GDSL metadata module'])
         String beforeYaml = git(fixture, ['rev-parse', 'HEAD']).trim()
         new File(fixture, 'klum-ast-yaml/build.gradle').text = '// YAML module in this source revision\n'
         git(fixture, ['add', 'klum-ast-yaml/build.gradle'])
         git(fixture, ['commit', '-m', 'fixture YAML module'])
         String revision = git(fixture, ['rev-parse', 'HEAD']).trim()
 
-        File previous = new File(outputs, 'before-yaml')
+        File beforeGdslOutput = new File(outputs, 'before-gdsl-metadata')
+        git(fixture, ['checkout', '--detach', beforeGdslMetadata])
+        render(fixture, beforeGdslOutput, beforeGdslMetadata, '4.0.0-rc.1', 'public-rc', moduleJavadocs)
+        assertTrue(!new File(beforeGdslOutput, '4.0.0-rc.1/api/klum-ast-gdsl-metadata').exists(),
+                'a pre-GDSL-metadata revision must omit the GDSL metadata API files even when their build output is present')
+        assertTrue(!new File(beforeGdslOutput, '4.0.0-rc.1/api/index.html').text.contains('klum-ast-gdsl-metadata'),
+                'a pre-GDSL-metadata revision must omit the GDSL metadata API index link')
+
+        File beforeYamlOutput = new File(outputs, 'before-yaml')
         git(fixture, ['checkout', '--detach', beforeYaml])
-        render(fixture, previous, beforeYaml, '4.0.0-rc.1', 'public-rc', moduleJavadocs)
+        render(fixture, beforeYamlOutput, beforeYaml, '4.0.0-rc.1', 'public-rc', moduleJavadocs)
         git(fixture, ['checkout', '--detach', revision])
-        assertTrue(!new File(previous, '4.0.0-rc.1/api/klum-ast-yaml').exists(),
+        assertTrue(!new File(beforeYamlOutput, '4.0.0-rc.1/api/klum-ast-yaml').exists(),
                 'a pre-YAML revision must omit the YAML API files even when their build output is present')
-        assertTrue(!new File(previous, '4.0.0-rc.1/api/index.html').text.contains('klum-ast-yaml'),
+        assertTrue(!new File(beforeYamlOutput, '4.0.0-rc.1/api/index.html').text.contains('klum-ast-yaml'),
                 'a pre-YAML revision must omit the YAML API index link')
 
         File currentOne = new File(outputs, 'output-one')
@@ -196,6 +210,9 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
         assertContains(apiLanding, 'href="../"', 'API landing must link back to the exact documentation landing')
         assertContains(apiLanding, '<link rel="icon" type="image/svg+xml" href="../assets/branding/klumfavicon.svg">',
                 'generated API pages must use the manifest-approved exact-tree favicon')
+        assertTrue(VersionedDocumentationRenderer.MODULE_REPRESENTATIVE_JAVADOCS['klum-ast-gdsl-metadata'] ==
+                'com/blackbuild/klum/ast/gdsl/KlumGdslMetadata.html',
+                'the public GDSL metadata contract must have its own current Javadoc base')
         VersionedDocumentationRenderer.MODULE_REPRESENTATIVE_JAVADOCS.each { String module, String representativeType ->
             File moduleOutput = new File(currentOne, "4.0.0-rc.1/api/$module")
             VerifyVersionedDocumentationRendererTask.assertTrue(new File(moduleOutput, representativeType).file, "representative public type must be reachable for $module")
@@ -203,6 +220,8 @@ abstract class VerifyVersionedDocumentationRendererTask extends DefaultTask {
             VerifyVersionedDocumentationRendererTask.assertContains(apiLanding, "href=\"$module/\"", "API landing must link to $module relative to its own base")
         }
         assertTrue(!new File(currentOne, '4.0.0-rc.1/api/klum-ast-bom').exists(), 'BOM must not have an API output')
+        assertTrue(!new File(currentOne, '4.0.0-rc.1/api/klum-ast-json-schema-tool').exists(),
+                'the version-pinned JSON Schema adapter must not have a public API output')
         DocumentationSiteServer siteServer = new DocumentationSiteServer(currentOne)
         try {
             siteServer.verify()

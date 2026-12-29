@@ -29,9 +29,9 @@ import spock.lang.See
 import spock.lang.Tag
 
 @Issue('1154')
+@Tag('documentary')
 class StructScalarsDocumentaryTest extends AbstractDSLSpec {
 
-    @Tag('documentary')
     @See('https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#standalone-enum-lookup')
     def 'looks up a token before calling an ordinary typed Builder'() {
         given:

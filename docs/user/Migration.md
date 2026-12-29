@@ -1,6 +1,25 @@
 # Migration
 
-## Interface validation classes in existing JARs
+## To 4.3
+
+4.3.0-rc.1 is public; 4.3 final is not yet released. If you evaluate or move to the 4.3 line, use matching KlumAST
+artifacts and recompile every participating Schema and its consumers together. In particular:
+
+1. **Recompile matched artifacts.** Rebuild Schema, API, domain-annotation and consumer artifacts together, including
+   separately compiled parents and dependencies. This refreshes generated Builder contracts and Schema metadata rather
+   than only replacing the runtime.
+2. **Update assignment-strategy sources.** Replace the experimental enum spelling as described in
+   [Assignment strategy name after 4.3.0-m.3](#assignment-strategy-name-after-430-m3).
+3. **Move provenance readers before replacing Schema JARs.** Use the supported reader described in
+   [Schema provenance and coverage in 4.3](#schema-provenance-and-coverage-in-43), not direct `GeneratedSchema`
+   reflection.
+4. **Review structured inputs and YAML separately.** Follow [Adopt the optional YAML codec](#adopt-the-optional-yaml-codec),
+   [Unreleased Integer/String Struct alternatives](#unreleased-integerstring-struct-alternatives), and the detailed
+   [Structured Input guide](Structured-Input.md) for the formats you use.
+5. **Review interface validation classes in existing JARs.** Their declarations are now active under the
+   [interface validation class contract](Validation.md#validation-classes-in-interfaces).
+
+### Interface validation classes in existing JARs
 
 When upgrading, review classes annotated with `@Validate` directly inside interfaces implemented by your Models.
 Previously inactive declarations in compiled JARs can now run during Model validation. A declaration with an invalid
@@ -8,13 +27,13 @@ class or constructor shape, or one the runtime cannot access, raises `KlumSchema
 Remove an unintended annotation or update the class and its module export to follow the
 [interface validation class contract](Validation.md#validation-classes-in-interfaces).
 
-## Schema provenance and coverage in 4.3
+### Schema provenance and coverage in 4.3
 
 Move tools that read `GeneratedSchema` directly to the supported runtime reader before replacing Schema JARs.
 The reader works with legacy and new marker encodings. Recompiled Schemas expose authored methods to standard JaCoCo.
 See the [migration order and Java and Groovy examples](Schema-Provenance.md#migrate-direct-annotation-reads-in-43).
 
-## Assignment strategy name after 4.3.0-m.3
+### Assignment strategy name after 4.3.0-m.3
 
 Replace `AssignmentStrategy.SKIP_NULL_OR_EMPTY` with `AssignmentStrategy.SKIP_NULL_OR_NEUTRAL` in Schema and
 consumer sources, including annotation arguments and policy blocks. This rename changes the source and compiled
@@ -22,14 +41,14 @@ API. Align the KlumAST artifacts to the same version and recompile affected Sche
 including separately compiled domain annotations and Schemas. The published `4.3.0-m.3` artifacts and tag retain
 the original name. See [explicit assignment strategies](Builder-First-Migration.md#explicit-assignment-strategies).
 
-## Adopt the optional YAML codec
+### Adopt the optional YAML codec
 
 Applications can explicitly select the [bounded YAML codec](Yaml-Parsing.md) for a single YAML 1.2 Core document.
 Check scalar and key resolution, duplicate names, tags, aliases and document boundaries when switching an existing parser.
 For Schema-authored YAML, check the parsed root and invoke [the appropriate Struct entry point](Structured-Input.md#adopt-yaml-for-a-schema).
 For YAML output, project the desired value tree first and check it with the intended downstream reader before switching writers.
 
-## Unreleased Integer/String Struct alternatives
+### Unreleased Integer/String Struct alternatives
 
 To opt into [Integer/String alternatives](Structured-Input.md#integerstring-alternatives), use matched
 compiler/runtime/plugin artifacts and recompile participating Schemas. Both authored operations require their own

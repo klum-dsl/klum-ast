@@ -767,6 +767,8 @@ Ordinary Groovy configuration retains its existing typed enum and converter call
 Use `StructScalars.findExact(Class<E>, String)` when a caller needs the same enum token mapping as Structured Input
 before invoking an ordinary typed Builder. For example, using the `Delivery` and `ShippingTier` declarations above:
 
+(See: `StructScalarsDocumentaryTest#'looks up a token before calling an ordinary typed Builder'`.)
+
 ```groovy
 import com.blackbuild.klum.ast.runtime.StructScalars
 
@@ -783,9 +785,6 @@ declaration tokens throw `IllegalArgumentException` even when the input would mi
 A lookup miss reads declaration metadata. A match may initialize the enum class and can surface an initialization
 failure. The lookup itself performs no Model construction, Builder operation, lifecycle or validation. Java and Groovy
 callers can import the facade from the exported runtime package.
-
-(See: `StructScalarsDocumentaryTest#'looks up a token before calling an ordinary typed Builder'`.
-[#1154](https://github.com/klum-dsl/klum-ast/issues/1154).)
 
 ### Converter-backed List elements
 

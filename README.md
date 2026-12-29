@@ -9,6 +9,11 @@ Make Your Models Groovy!
 
 # Breaking changes and version overview
 
+**4.3 (RC.1 published; final pending)** adds interface validation classes, Schema compiler provenance readers,
+portable GDSL metadata, optional YAML tooling, and explicit assignment strategies. Use the
+[4.3 RC.1 migration guide](https://klum-dsl.github.io/klum-ast/4.3.0-rc.1/Migration/) before rebuilding matched
+Schema and consumer artifacts.
+
 **4.2 (released)** adds Structured Input and JSON Schema support. Use the same Schema for Groovy DSL and
 caller-parsed YAML/JSON through public Factory/Builder APIs, and generate matching JSON Schema for editor feedback or
 explicit validation. See the [4.2.0 changelog and migration notes](CHANGES.md#420-2026-11-17).
