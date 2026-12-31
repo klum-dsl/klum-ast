@@ -36,6 +36,8 @@ import fixture.recipe.Environment_DSL;
 import fixture.recipe.LegacyApplication;
 import fixture.recipe.LegacyRecipe;
 import fixture.recipe.OrderRecipe;
+import fixture.recipe.Service;
+import fixture.recipe.StandardService;
 import groovy.lang.Closure;
 
 import java.util.List;
@@ -108,7 +110,21 @@ public class Main {
         checkDeferredVerification(StaticStructClient.withDeferredVerification());
         checkDeferredVerification(DynamicStructClient.withDeferredVerification());
         LifecycleClient.qualify();
+        checkInitialized(KlumConstruction.withRootInitializer(
+                Service.Create,
+                root -> root.region("host-region"),
+                () -> Service.Create.FromStruct(Map.of("region", "authored-region"))));
+        checkInitialized(StaticStructClient.initializeRoot());
+        checkInitialized(DynamicStructClient.initializeRoot());
         System.out.println("recipe-struct-and-lifecycle-consumers=true");
+    }
+
+    private static void checkInitialized(Service service) {
+        if (!(service instanceof StandardService)
+                || !"host-region".equals(service.getInitialRegion())
+                || !"authored-region".equals(service.getRegion())) {
+            throw new AssertionError("Root initialization or authored precedence did not survive the artifact boundary");
+        }
     }
 
     private static void checkDeferredVerification(Environment target) {

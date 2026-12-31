@@ -38,6 +38,7 @@ class RootInitializerJacksonTest extends AbstractDSLSpec {
             package initjackson
             @DSL class Service {
                 String region = 'source'
+                Service child
                 List<String> events = []
                 @PostCreate void created() { events << 'create:' + region }
                 @PostApply void applied() { events << 'apply:' + region }
@@ -90,5 +91,27 @@ class RootInitializerJacksonTest extends AbstractDSLSpec {
         then:
         values*.region == ['imported', 'imported']
         values*.events == [['create:source', 'apply:imported'], []]
+    }
+
+    def 'a distinct same-type child can receive Jackson Apply during root initialization'() {
+        given:
+        def factory = clazz.Create
+        def importer = KlumJacksonImporter.using(new ObjectMapper().findAndRegisterModules())
+
+        when:
+        def result = KlumConstruction.withRootInitializer(factory, { root ->
+            def child = root.child { region 'child' }
+            assert importer.applyToBuilder(child, KlumJacksonInput.map([region: 'imported'])).is(child)
+            assert root.events.empty
+            root.region 'host'
+        }) {
+            factory.One()
+        }
+
+        then:
+        result.region == 'host'
+        result.events == ['create:host', 'apply:host']
+        result.child.region == 'imported'
+        result.child.events == ['create:source', 'apply:child', 'create:child', 'apply:imported']
     }
 }

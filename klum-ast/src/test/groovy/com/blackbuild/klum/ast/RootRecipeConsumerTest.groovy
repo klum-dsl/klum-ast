@@ -50,11 +50,12 @@ import java.util.jar.JarOutputStream
 class RootRecipeConsumerTest extends Specification {
     @Rule TemporaryFolder temporaryFolder = new TemporaryFolder()
 
-    @Issue(['1151', '1152', '1215'])
+    @Issue(['1151', '1152', '1215', '1237'])
     @Tag('documentary')
     @See(['https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#consumer-owned-environment-setup',
-          'https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#inspect-a-structured-input-failure'])
-    def 'JAR-only clients consume recipe and Struct overlays and consumer-owned lifecycle context with named modules=#named'() {
+          'https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#inspect-a-structured-input-failure',
+          'https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Convenience-Factories.md#initialize-a-root-before-postcreate'])
+    def 'JAR-only clients consume root overlays and lexical construction scopes with named modules=#named'() {
         when:
         String output = qualify(named)
 
@@ -172,7 +173,7 @@ class RootRecipeConsumerTest extends Specification {
                 }
             }
         }
-        assert removed.size() == 12 // Four keyed and two unkeyed overloads on each of two Model pairs.
+        assert removed.size() == 16 // Four overloads per keyed Model, two per unkeyed Model.
         Path source = root.resolve('UnavailableOverlay.java')
         Files.writeString(source, '''
             import fixture.recipe.LegacyApplication;

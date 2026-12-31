@@ -28,6 +28,7 @@ import com.blackbuild.klum.ast.Field
 import com.blackbuild.klum.ast.FieldType
 import com.blackbuild.klum.ast.Key
 import com.blackbuild.klum.ast.PostApply
+import com.blackbuild.klum.ast.PostCreate
 import com.blackbuild.klum.ast.Required
 import com.blackbuild.klum.ast.Validate
 
@@ -43,3 +44,12 @@ import com.blackbuild.klum.ast.Validate
 @DSL class LegacyApplication { String service }
 
 @DSL class KeyedLegacyApplication { @Key String name; String service }
+
+@DSL(defaultImpl = StandardService)
+abstract class Service {
+    String region
+    String initialRegion
+
+    @PostCreate void rememberRegion() { initialRegion = region }
+}
+@DSL class StandardService extends Service {}

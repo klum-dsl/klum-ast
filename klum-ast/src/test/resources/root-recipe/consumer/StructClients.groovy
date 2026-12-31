@@ -28,6 +28,7 @@ import com.blackbuild.klum.ast.runtime.KlumModelException
 import com.blackbuild.klum.ast.runtime.StructuredInputFailure
 import fixture.recipe.Application
 import fixture.recipe.Environment
+import fixture.recipe.Service
 import groovy.transform.CompileStatic
 
 @CompileStatic class StaticStructClient {
@@ -43,6 +44,14 @@ import groovy.transform.CompileStatic
     static List<Environment> unkeyed() {
         [Environment.Create.FromStruct([region: 'struct']) { assert region == 'struct'; region 'overlay' },
          Environment.Create.FromStruct([region: 'struct'], 'static.yml') { assert region == 'struct'; region 'overlay' }]
+    }
+
+    static Service initializeRoot() {
+        KlumConstruction.withRootInitializer(Service.Create, { root ->
+            root.region 'host-region'
+        }) {
+            Service.Create.FromStruct([region: 'authored-region'])
+        }
     }
 
     static Environment withDeferredVerification() {
@@ -73,6 +82,14 @@ class DynamicStructClient {
     static List<Environment> unkeyed() {
         [Environment.Create.FromStruct([region: 'struct']) { assert region == 'struct'; region 'overlay' },
          Environment.Create.FromStruct([region: 'struct'], 'dynamic.yml') { assert region == 'struct'; region 'overlay' }]
+    }
+
+    static Service initializeRoot() {
+        KlumConstruction.withRootInitializer(Service.Create, { root ->
+            root.region 'host-region'
+        }) {
+            Service.Create.FromStruct([region: 'authored-region'])
+        }
     }
 
     static Environment withDeferredVerification() {

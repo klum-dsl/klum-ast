@@ -509,6 +509,62 @@ class JpmsPackageBoundaryTest extends Specification {
         }
     }
 
+    @Issue('1237')
+    def 'packaged Jackson rejects Apply on the initializing receiver across the qualified runtime boundary'() {
+        given:
+        String schema = '''
+            package fixture.schema
+
+            import com.blackbuild.klum.ast.DSL
+            import com.blackbuild.klum.ast.PostCreate
+            import com.blackbuild.klum.ast.jackson.KlumJacksonImporter
+            import com.blackbuild.klum.ast.jackson.KlumJacksonInput
+            import com.blackbuild.klum.ast.runtime.KlumConstruction
+            import com.blackbuild.klum.ast.runtime.KlumModelException
+            import com.fasterxml.jackson.databind.ObjectMapper
+            import groovy.transform.CompileStatic
+
+            @DSL class Service {
+                String region = 'source'
+                String initialRegion
+
+                @PostCreate void rememberRegion() { initialRegion = region }
+            }
+
+            @CompileStatic class HelperMain {
+                static void main(String[] args) {
+                    def jackson = KlumJacksonImporter.using(new ObjectMapper().findAndRegisterModules())
+                    def input = KlumJacksonInput.map([region: 'imported'])
+                    Service ordinary = KlumConstruction.withRootInitializer(Service.Create, { root ->
+                        root.region('host')
+                        try {
+                            jackson.applyToBuilder(root, input)
+                            throw new AssertionError('Expected Jackson Apply to reject the initializing receiver')
+                        } catch (KlumModelException expected) {
+                            assert expected.message.contains('initializing root fixture.schema.Service before PostCreate')
+                        }
+                    }) {
+                        Service imported = jackson.readRoot(Service, input)
+                        assert imported.initialRegion == 'source'
+                        Service.Create.FromStruct([region: 'authored'])
+                    }
+                    assert ordinary.initialRegion == 'host'
+                    assert ordinary.region == 'authored'
+                    println 'root-initializer-jackson=true'
+                }
+            }
+        '''
+
+        when:
+        def results = executeGeneratedHelperFixture(schema, ['root-initializer'], [] as Set)
+
+        then:
+        results.each { scenario, result ->
+            assert result.exitCode == 0 : "$scenario: $result.output"
+            assert result.output.readLines().contains('root-initializer-jackson=true') : "$scenario: $result.output"
+        }
+    }
+
     @Issue('1206')
     def 'ignored default argument overrides reject Struct from a packaged Schema'() {
         given:
