@@ -25,6 +25,9 @@ package com.blackbuild.klum.ast.runtime.internal;
 
 import com.blackbuild.klum.ast.runtime.KlumBuilder;
 import com.blackbuild.klum.ast.runtime.KlumFactory.BuilderFactoryProvider;
+import com.blackbuild.klum.ast.runtime.KlumModelException;
+
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -63,10 +66,23 @@ public final class RootInitializerScope {
         }
     }
 
+    /** Shared by ordinary Builder Apply and the qualified Jackson adapter. */
+    public static void requireApplyAllowed(@Nullable InternalKlumBuilder<?> receiver) {
+        if (receiver == null)
+            return;
+        for (Frame<?, ?> frame = CURRENT.get(); frame != null; frame = frame.outer) {
+            if (frame.initializing == receiver)
+                throw new KlumModelException("Cannot apply lifecycle-running configuration to the initializing root "
+                        + receiver.getModelType().getName() + " before PostCreate. "
+                        + "Use typed Builder operations or apply configuration after PostCreate.");
+        }
+    }
+
     private static final class Frame<M, B extends KlumBuilder<M>> {
         private final BuilderFactoryProvider<M, B> factory;
         private final Consumer<? super B> initializer;
         private final Frame<?, ?> outer;
+        private InternalKlumBuilder<?> initializing;
 
         private Frame(BuilderFactoryProvider<M, B> factory, Consumer<? super B> initializer, Frame<?, ?> outer) {
             this.factory = factory;
@@ -75,7 +91,12 @@ public final class RootInitializerScope {
         }
 
         private void initialize(InternalKlumBuilder<?> root) {
-            initializer.accept(factory.narrowBuilder(root));
+            initializing = root;
+            try {
+                initializer.accept(factory.narrowBuilder(root));
+            } finally {
+                initializing = null;
+            }
         }
     }
 }
