@@ -1,0 +1,1 @@
+typeSearchIndex = [{"l":"All Classes and Interfaces","u":"allclasses-index.html"},{"p":"com.blackbuild.klum.ast.gdsl","l":"KlumGdslMetadata"},{"p":"com.blackbuild.klum.ast.gdsl","l":"KlumGdslMetadata.Mapping"}];updateSearchResults();
