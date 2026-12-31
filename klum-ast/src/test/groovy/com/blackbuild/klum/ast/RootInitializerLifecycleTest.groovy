@@ -119,29 +119,32 @@ class RootInitializerLifecycleTest extends AbstractDSLSpec {
             leaf { value 'template' }
         }
         trace.clear()
+        Closure initialize = { root ->
+            trace << 'initialize:' + root.id
+            assert root.version == 'template'
+            assert root.roles == ['inherited', 'exact']
+            assert root.modes == ['exact']
+            assert root.leaf.value == 'template'
+            root.requiredEnvironment required
+            root.optionalEnvironment optional
+            if (root.id == 'second') {
+                root.clearOptional()
+            }
+            root.version 'host'
+            root.replicas 0
+            root.enabled false
+            root.label ''
+            root.note(null)
+            canary.links['initialize:' + root.id] = [root.requiredEnvironment, root.optionalEnvironment]
+            root.leaf { value 'host' }
+            if (root.id == 'first') {
+                root.child('child') { requiredEnvironment required }
+            }
+        }
 
         when:
         def models = application.Template.WithAll([inherited, exact]) {
-            KlumConstruction.withRootInitializer(application.Create, { root ->
-                trace << 'initialize:' + root.id
-                assert root.version == 'template'
-                assert root.roles == ['inherited', 'exact']
-                assert root.modes == ['exact']
-                assert root.leaf.value == 'template'
-                root.requiredEnvironment required
-                root.optionalEnvironment optional
-                if (root.id == 'second') root.clearOptional()
-                root.version 'host'
-                root.replicas 0
-                root.enabled false
-                root.label ''
-                root.note(null)
-                canary.links['initialize:' + root.id] = [root.requiredEnvironment, root.optionalEnvironment]
-                root.leaf { value 'host' }
-                if (root.id == 'first') {
-                    root.child('child') { requiredEnvironment required }
-                }
-            }) {
+            KlumConstruction.withRootInitializer(application.Create, initialize) {
                 [application.Create.FromStruct('first', [release: 'struct']) {
                     assert delegate.version == 'struct'
                     trace << 'overlay:first'

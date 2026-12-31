@@ -87,6 +87,7 @@ class RootInitializerScopeTest extends AbstractDSLSpec {
         def failure = new IllegalStateException('initializer failed')
         def captured
         int attempts = 0
+        Closure authored = { assert false: 'authored configuration ran after failure' }
 
         when:
         def result = KlumConstruction.withRootInitializer(Standard.Create, { root ->
@@ -101,9 +102,7 @@ class RootInitializerScopeTest extends AbstractDSLSpec {
                         .message.contains('Cannot start an independent DSL Object factory')
                 root.value 'retry'
             }) {
-                assert assertThrows(IllegalStateException, {
-                    Standard.Create.With { assert false: 'authored configuration ran after failure' }
-                }).is(failure)
+                assert assertThrows(IllegalStateException, { Standard.Create.With(authored) }).is(failure)
                 assert captured.creates == 0
                 assert captured.applies == 0
                 assertThrows(KlumModelException, { captured.value('out of session') })
@@ -151,23 +150,19 @@ class RootInitializerScopeTest extends AbstractDSLSpec {
         def factory = Standard.Create
         def pool = Executors.newFixedThreadPool(3)
         def ready = new CountDownLatch(3)
+        Closure createTogether = {
+            ready.countDown()
+            assert ready.await(10, TimeUnit.SECONDS)
+            factory.One().value
+        }
+        List<Closure> callers = ['first', 'second'].collect { label ->
+            return { KlumConstruction.withRootInitializer(factory, { it.value(label) }, createTogether) }
+        }
+        callers << createTogether
 
         when:
         def values = KlumConstruction.withRootInitializer(factory, { it.value('caller') }) {
-            def tasks = ['first', 'second'].collect { label ->
-                pool.submit({
-                    KlumConstruction.withRootInitializer(factory, { it.value(label) }) {
-                        ready.countDown()
-                        assert ready.await(10, TimeUnit.SECONDS)
-                        factory.One().value
-                    }
-                } as Callable)
-            }
-            tasks << pool.submit({
-                ready.countDown()
-                assert ready.await(10, TimeUnit.SECONDS)
-                factory.One().value
-            } as Callable)
+            def tasks = callers.collect { pool.submit(it as Callable) }
             tasks.collect { it.get(15, TimeUnit.SECONDS) } + factory.One().value
         }
 
