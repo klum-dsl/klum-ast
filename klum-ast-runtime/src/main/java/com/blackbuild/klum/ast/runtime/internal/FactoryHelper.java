@@ -197,6 +197,11 @@ public class FactoryHelper extends GroovyObjectSupport {
         if (template)
             builder.markAsTemplate();
         builder.copyFromTemplate();
+        return configureBuilder(builder, template, configuration);
+    }
+
+    private static <T> InternalKlumBuilder<T> configureBuilder(InternalKlumBuilder<T> builder, boolean template,
+                                                              Consumer<InternalKlumBuilder<T>> configuration) {
         if (!template)
             LifecycleHelper.executeLifecycleMethods(builder, PostCreate.class);
         configuration.accept(builder);
@@ -382,7 +387,11 @@ public class FactoryHelper extends GroovyObjectSupport {
     private static <T> T doCreate(@Nullable String key, Supplier<? extends InternalKlumBuilder<T>> createBuilder,
                                   Consumer<InternalKlumBuilder<T>> apply) {
         return BreadcrumbCollector.withBreadcrumb(null, null, key,
-                () -> PhaseDriver.withBuilderLifecycle(createBuilder, builder -> prepareBuilder(builder, false, apply))
+                () -> PhaseDriver.withBuilderLifecycle(createBuilder, builder -> {
+                    builder.copyFromTemplate();
+                    RootInitializerScope.initialize(builder);
+                    configureBuilder(builder, false, apply);
+                })
         );
     }
 
