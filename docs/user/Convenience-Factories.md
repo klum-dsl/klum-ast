@@ -2,6 +2,53 @@
 
 Convenience factory methods load a configuration directly from scripts, text, files, URLs, maps, or a classpath marker.
 
+## Initialize a root before PostCreate
+
+Use `KlumConstruction.withRootInitializer` when a host supplies typed values that the root's
+[`@PostCreate`](Model-Phases.md#creation) needs. For a Schema with a `Service` Model and a `region` setter,
+the generated `Service.Create` token supplies the public Builder type.
+
+```java
+import com.blackbuild.klum.ast.runtime.KlumConstruction;
+import java.util.Map;
+
+Service service = KlumConstruction.withRootInitializer(
+    Service.Create,
+    root -> root.region("host-region"),
+    () -> Service.Create.FromStruct(Map.of("region", "authored-region")));
+```
+
+(See: `RootInitializerDocumentaryTest#'a host initializes a service before PostCreate and authored input can override it'`.)
+
+```groovy
+import com.blackbuild.klum.ast.runtime.KlumConstruction
+
+def service = KlumConstruction.withRootInitializer(Service.Create, { root ->
+    root.region 'host-region'
+}) {
+    Service.Create.FromStruct([region: 'authored-region'])
+}
+```
+
+The initializer replaces any region supplied by an active Template. Root `@PostCreate` sees the host value. The Struct body supplies
+the region seen in root `@PostApply` and the completed Model. Ordinary Builder assignment semantics apply to zero,
+false, empty values, and null. Required authored Struct input retains its normal admission rules.
+
+The initializer runs once per matching ordinary root on the calling thread, including sequential roots within the same
+action. The token matches its effective Model type and its descendants. An abstract Factory with a default implementation
+selects that implementation's hierarchy. An abstract Factory without a default can select its concrete descendants.
+The nearest matching nested scope wins. The action returns its result normally, and exiting restores the enclosing scope
+whether the action returns or throws.
+
+Use typed Builder operations, including assigning an existing completed LINK or creating and configuring a distinct
+owned child. Applying configuration with lifecycle callbacks to the initializing receiver raises a
+`KlumModelException` before the Apply payload and callbacks run. This includes `apply`, `applyStruct`, relationship
+calls that resolve back to the root, and Jackson `applyToBuilder`. Trusted Schema code such as a generated relationship
+key provider may already have run during argument evaluation. A failing initializer aborts construction before root
+`@PostCreate`. Retrying within the action initializes a fresh root.
+
+See [issue #1237](https://github.com/klum-dsl/klum-ast/issues/1237).
+
 ## Script classes
 
 `MyConfig.Create.From(Class<Script>)` runs the given `Script` and returns the result. The script must return the

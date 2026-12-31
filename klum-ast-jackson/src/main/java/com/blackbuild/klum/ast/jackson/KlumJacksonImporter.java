@@ -26,6 +26,7 @@ package com.blackbuild.klum.ast.jackson;
 import com.blackbuild.klum.ast.jackson.internal.KlumDeserializer;
 import com.blackbuild.klum.ast.runtime.internal.process.PhaseDriver;
 import com.blackbuild.klum.ast.runtime.internal.InternalKlumBuilder;
+import com.blackbuild.klum.ast.runtime.internal.RootInitializerScope;
 import com.blackbuild.klum.ast.runtime.KlumBuilder;
 import com.blackbuild.klum.ast.runtime.KlumException;
 import com.blackbuild.klum.ast.runtime.KlumFactory;
@@ -129,11 +130,13 @@ public final class KlumJacksonImporter {
      * @param input one caller-owned Jackson input
      * @param <B> precise Builder type
      * @return the identical Builder instance
+     * @throws KlumModelException if the receiver is currently running its root initializer
      */
     public <B extends KlumBuilder<?>> B applyToBuilder(B builder, KlumJacksonInput input) {
         Objects.requireNonNull(builder, "builder");
         InternalKlumBuilder<?> internalBuilder = internalBuilder(builder);
         PhaseDriver.requireCurrentConstructionSession(internalBuilder);
+        RootInitializerScope.requireApplyAllowed(internalBuilder);
         return read(internalBuilder.getModelType(), input, KlumDeserializer.ManagedMode.APPLY, builder);
     }
 

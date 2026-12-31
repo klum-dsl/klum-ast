@@ -652,6 +652,7 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
 
     InternalKlumBuilder<M> applyConfiguration(Consumer<InternalKlumBuilder<M>> configuration) {
         assertMutable();
+        RootInitializerScope.requireApplyAllowed(this);
         configuration.accept(this);
         if (!template)
             LifecycleHelper.executeLifecycleMethods(this, PostApply.class);
@@ -979,9 +980,11 @@ public abstract class InternalKlumBuilder<M> extends GroovyObjectSupport impleme
         assertMutable();
         return BreadcrumbCollector.withBreadcrumb(null, explicitType ? shortNameFor(type) : null, key, () -> {
             ChildTarget target = resolveSingleChildTarget(fieldOrMethodName, type);
+            InternalKlumBuilder<?> existing = target.existingBuilder();
+            RootInitializerScope.requireApplyAllowed(existing);
             String effectiveKey = resolveKeyForFieldFromAnnotation(fieldOrMethodName, target.member()).orElse(key);
-            if (target.existingBuilder() != null)
-                return configureExistingChild(target.existingBuilder(), type, explicitType, effectiveKey, configuration);
+            if (existing != null)
+                return configureExistingChild(existing, type, explicitType, effectiveKey, configuration);
 
             InternalKlumBuilder<T> created = FactoryHelper.prepareNestedBuilder(type, effectiveKey, template, configuration);
             attachment.accept(created);

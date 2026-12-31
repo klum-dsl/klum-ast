@@ -125,6 +125,11 @@ For the importer snapshot, binding order, and Builder-state mechanics, see
 [Behind the Curtain#managed-jackson-import-mechanics](Behind-the-Curtain.md#managed-jackson-import-mechanics). Raw `ObjectMapper.readValue(DslType)` remains a discouraged
 standalone-root compatibility path; do not use it to start a DSL root inside an active Construction session.
 
+Managed Jackson roots use their own replay path. The
+[lexical root initializer](Convenience-Factories.md#initialize-a-root-before-postcreate) applies to ordinary Factory
+roots. During initialization, `applyToBuilder` on that receiver is rejected before opening or consuming input.
+Jackson Apply is available for eligible Builders during ordinary configuration after root `@PostCreate`.
+
 ## One Foreign YAML Input, One Enriched Output
 
 This is the deliberately asymmetric workflow. A Client Developer owns the YAML mapper and provides exactly one input;

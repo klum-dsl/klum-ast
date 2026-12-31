@@ -520,6 +520,10 @@ def template = RetryPolicy.Create.Template.With {
 
 ## Order of precedence
 
+A [lexical root initializer](Convenience-Factories.md#initialize-a-root-before-postcreate) receives the ordinary
+root Builder after its active Templates have been copied. Template creation skips initialization. If an ordinary
+script creates a matching root before its result is snapshotted as a Template, that ordinary root is eligible.
+
 The order of precedence is
 
 - initialization / constructor values

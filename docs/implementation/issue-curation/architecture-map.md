@@ -99,6 +99,16 @@ Additional invariants:
   parser/tree/Map `KlumJacksonInput` adapters and import-source construction-path context. Each operation binds one input;
   source-neutral ordered composition remains #304 work.
 
+### Ordinary root initialization (#1237)
+
+[`KlumConstruction.withRootInitializer`](../../user/Convenience-Factories.md#initialize-a-root-before-postcreate)
+adds a thread-confined typed operation between active Template copy and ordinary root `PostCreate`.
+`FactoryHelper` owns that interval and the generated Factory token supplies Model selection and Builder narrowing.
+Receiver checks in common Builder Apply, resolved single-child configuration, and Jackson Apply enforce the lifecycle
+boundary. [ADR 0004](../../adr/0004-asbuilder-composition-protocol.md#lexical-ordinary-root-initialization--1237)
+records the decision. [Implementation evidence](../issue-1237-lexical-root-initialization.md) tracks qualification
+and the external release gate.
+
 ## Extension seams
 
 - Phase extensions implement `PhaseAction`; pre-materialization traversal must extend `BuilderVisitingPhaseAction`, post-materialization traversal must extend `ModelVisitingPhaseAction`. Legacy `VisitingPhaseAction` fails with migration guidance.
