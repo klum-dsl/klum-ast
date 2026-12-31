@@ -33,6 +33,12 @@ For each Builder, KlumAST applies [Templates](Templates.md), runs `@PostCreate`,
 runs `@PostApply`. These two callbacks are part of creating and configuring each object. The root then runs the
 graph-wide phases in the order shown below.
 
+For an ordinary Factory root, a matching [lexical root initializer](Convenience-Factories.md#initialize-a-root-before-postcreate)
+runs after active Templates and before root `@PostCreate`. Authored configuration and any per-call overlay follow
+`@PostCreate` and precede the root's normal `@PostApply`. Template Builders, `AsBuilder`, owned children, managed Jackson
+replay roots, and serialized-state restoration use their own preparation paths. A child's immediate callbacks run at
+its usual preparation point, including while copying Templates or creating a child during initialization.
+
 ## Lifecycle annotations
 
 Schema Developers can use lifecycle annotations on methods or, where supported, on Closure fields. Lifecycle callbacks

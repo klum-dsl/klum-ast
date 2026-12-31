@@ -19,6 +19,12 @@ artifacts and recompile every participating Schema and its consumers together. I
 5. **Review interface validation classes in existing JARs.** Their declarations are now active under the
    [interface validation class contract](Validation.md#validation-classes-in-interfaces).
 
+### Host inputs before root PostCreate
+
+Use [lexical root initialization](Convenience-Factories.md#initialize-a-root-before-postcreate) to supply typed host
+inputs after active Templates and before root `@PostCreate`. The generated Factory and Builder interfaces retain
+their binary contracts. Use matching runtime and Jackson artifacts when working with Jackson Apply.
+
 ### Interface validation classes in existing JARs
 
 When upgrading, review classes annotated with `@Validate` directly inside interfaces implemented by your Models.

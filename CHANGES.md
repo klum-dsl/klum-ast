@@ -2,6 +2,11 @@
 
 ## Features
 
+- Supply typed host values before root `@PostCreate` with
+  [lexical root initialization](docs/user/Convenience-Factories.md#initialize-a-root-before-postcreate).
+  Active Templates apply first, and authored configuration retains later precedence.
+  Related [#1237](https://github.com/klum-dsl/klum-ast/issues/1237).
+
 - Share Model validation through [interface validation classes](docs/user/Validation.md#validation-classes-in-interfaces)
   with an explicit constructor that accepts the declaring interface. Review previously inactive declarations in
   [existing interface JARs](docs/user/Migration.md#interface-validation-classes-in-existing-jars) when upgrading.

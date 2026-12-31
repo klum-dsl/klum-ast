@@ -323,6 +323,9 @@ normal class initialization when accessing a Factory.
 `FromStruct` does not appear on `AsBuilder()` or relationship factories. `Create.FromMap` remains the separate
 copy/type-hint/conversion/custom-Factory route; [managed Jackson](Jackson-Integration.md) retains its independent contract.
 
+For host inputs needed by root `@PostCreate`, use a [lexical root initializer](Convenience-Factories.md#initialize-a-root-before-postcreate)
+around `Create.FromStruct`. The admitted Struct body and any overlay apply later, in that order.
+
 ## Root Builder overlays
 
 Append an ordinary Builder closure to any existing root `FromStruct` form:
@@ -648,6 +651,9 @@ by generated Builder contracts. It configures the existing receiver and does not
 A caller prepares the Builder through ordinary construction before applying a parsed body. The documentary
 fixture qualifies the grammar and lifecycle through the public Builder capability:
 `StructuredInputDocumentaryTest#'Holder supplies completed LINK context for later phases after applying an already-prepared Builder'`.
+
+During [lexical root initialization](Convenience-Factories.md#initialize-a-root-before-postcreate), `applyStruct` on
+the initializing receiver is rejected before admitted operations execute.
 
 ### Active Builders
 

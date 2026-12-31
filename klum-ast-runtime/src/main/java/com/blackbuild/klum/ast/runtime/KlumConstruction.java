@@ -69,6 +69,15 @@ public final class KlumConstruction {
      *     () -> Service.Create.FromStruct(Map.of("region", "authored-region")));
      * }</pre>
      *
+     * <p>Groovy clients can use the same Factory token:</p>
+     * <pre>{@code
+     * def service = KlumConstruction.withRootInitializer(Service.Create, { root ->
+     *     root.region 'host-region'
+     * }) {
+     *     Service.Create.FromStruct([region: 'authored-region'])
+     * }
+     * }</pre>
+     *
      * @param factory generated Factory token selecting the Model hierarchy and public Builder type
      * @param initializer typed configuration of each matching root before PostCreate
      * @param action synchronous work to run in the scope

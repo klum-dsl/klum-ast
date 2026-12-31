@@ -105,6 +105,32 @@ compatible follow-on recommendation recorded in the implementation plan, not an 
 Ownership, serialization and Model/Builder state boundaries remain unchanged. Implementation must qualify generated
 Factory signatures, mirrors, Java/static/dynamic Groovy 3/4/5 and applicable binary/JPMS consumers.
 
+### Lexical ordinary root initialization — #1237
+
+`KlumConstruction.withRootInitializer(factory, initializer, action)` lets a caller supply typed inputs on
+each matching ordinary Factory root Builder within a synchronous, same-thread action. The existing generated
+`KlumFactory.BuilderFactoryProvider<M, B>` selects the effective Model hierarchy and narrows the live receiver to
+the public Builder type. The nearest matching scope wins and an unmatched inner scope falls through. Each scope
+restores its enclosing scope on exit. The ordinary Construction session remains responsible for allocation,
+lifecycle, materialization, and cleanup.
+
+Ordinary root preparation copies active Templates, invokes the initializer, runs root `PostCreate`, applies authored
+configuration and any overlay, and runs its normal root `PostApply`. Child preparation and lifecycle stay in their
+existing positions. Template Builders and materialization, active-session `AsBuilder` and owned children, managed
+Jackson roots, and serialized-state restoration are outside this interval. An ordinary root evaluated by an opaque
+script remains eligible before the script returns its Model.
+
+The active initializer may use typed setters and configure other eligible receivers. Applying lifecycle-running
+configuration to the initializing receiver fails before executing the Apply payload and its callbacks. Ordinary
+Apply, Struct Apply, aliases reached through single-child or keyed-map operations, and Jackson Apply enforce this
+receiver precondition. A generated computed relationship key can evaluate trusted Schema code before runtime alias
+resolution. Earlier trusted effects retain ordinary failure semantics. Authored operations and declared overwrite
+behavior retain their existing precedence.
+
+Scope and receiver tracking are runtime-internal and thread-confined. Apply checks compare the active receiver by identity.
+The facade method requires the existing generated contracts and module exports. See
+[implementation and qualification](../implementation/issue-1237-lexical-root-initialization.md).
+
 ### Give Template definition a separate composition scope
 
 `Create.Template.With` and `Create.Template.From` establish a lexical Template-definition scope while they configure and
