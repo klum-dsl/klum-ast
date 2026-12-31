@@ -127,8 +127,8 @@ class RootInitializerScopeTest extends AbstractDSLSpec {
         given:
         def factory = Standard.Create
 
-        expect:
-        KlumConstruction.withRootInitializer(factory, { it.value('outer') }) {
+        when:
+        def result = KlumConstruction.withRootInitializer(factory, { it.value('outer') }) {
             assert assertThrows(NullPointerException, {
                 KlumConstruction.withRootInitializer(
                         argument == 'factory' ? null : factory,
@@ -137,7 +137,10 @@ class RootInitializerScopeTest extends AbstractDSLSpec {
             }).message == argument
             assert Standard.Create.One().value == 'outer'
             null
-        } == null
+        }
+
+        then:
+        result == null
 
         where:
         argument << ['factory', 'initializer', 'action']

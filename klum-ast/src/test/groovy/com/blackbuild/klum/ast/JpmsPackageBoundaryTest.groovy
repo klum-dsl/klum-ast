@@ -546,6 +546,12 @@ class JpmsPackageBoundaryTest extends Specification {
                     }) {
                         Service imported = jackson.readRoot(Service, input)
                         assert imported.initialRegion == 'source'
+                        Service applied = Service.Create.With {
+                            def receiver = Service.Create.narrowBuilder(delegate)
+                            assert jackson.applyToBuilder(receiver, input).is(receiver)
+                        }
+                        assert applied.initialRegion == 'host'
+                        assert applied.region == 'imported'
                         Service.Create.FromStruct([region: 'authored'])
                     }
                     assert ordinary.initialRegion == 'host'

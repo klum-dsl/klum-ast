@@ -37,6 +37,7 @@ class RootInitializerLifecycleTest extends AbstractDSLSpec {
 
             class Trace {
                 static List<String> events = []
+                static Map<String, List<?>> links = [:]
                 static Environment requiredTarget
                 static Environment optionalTarget
             }
@@ -73,13 +74,19 @@ class RootInitializerLifecycleTest extends AbstractDSLSpec {
                             String.valueOf(replicas), String.valueOf(enabled), label, String.valueOf(note))
                 }
 
-                @PostCreate void created() { Trace.events << 'create:' + id + ':' + state() }
+                @PostCreate void created() {
+                    Trace.links['create:' + id] = [requiredEnvironment, optionalEnvironment]
+                    Trace.events << 'create:' + id + ':' + state()
+                }
                 @Builder.Method void clearOptional() { optionalEnvironment = null }
                 @Builder.Method void release(String value) {
                     Trace.events << 'authored:' + id + ':' + state()
                     version = value
                 }
-                @PostApply void applied() { Trace.events << 'apply:' + id + ':' + state() }
+                @PostApply void applied() {
+                    Trace.links['apply:' + id] = [requiredEnvironment, optionalEnvironment]
+                    Trace.events << 'apply:' + id + ':' + state()
+                }
                 @PostTree void tree() { Trace.events << 'tree:' + id + ':' + state() }
                 @Validate void validated() {
                     assert requiredEnvironment.is(Trace.requiredTarget)
@@ -129,6 +136,7 @@ class RootInitializerLifecycleTest extends AbstractDSLSpec {
                 root.enabled false
                 root.label ''
                 root.note(null)
+                canary.links['initialize:' + root.id] = [root.requiredEnvironment, root.optionalEnvironment]
                 root.leaf { value 'host' }
                 if (root.id == 'first') {
                     root.child('child') { requiredEnvironment required }
@@ -146,6 +154,11 @@ class RootInitializerLifecycleTest extends AbstractDSLSpec {
         models*.allocations == [1, 1]
         models.every { it.requiredEnvironment.is(required) }
         models.first().optionalEnvironment.is(optional)
+        def selectedLinks = canary.links['initialize:first']
+        ['create:first', 'apply:first'].each { stage ->
+            assert canary.links[stage][0].is(selectedLinks[0])
+            assert canary.links[stage][1].is(selectedLinks[1])
+        }
         models.last().optionalEnvironment == null
         models*.version == ['overlay', 'groovy']
         models*.roles == [['inherited', 'exact'], ['inherited', 'exact']]

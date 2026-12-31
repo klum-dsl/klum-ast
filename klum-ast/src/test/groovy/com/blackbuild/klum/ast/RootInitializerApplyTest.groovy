@@ -141,10 +141,11 @@ class RootInitializerApplyTest extends AbstractDSLSpec {
         'keyed-map'    | 0
     }
 
-    def 'a distinct child can be created and configured during initialization'() {
+    def 'ordinary computed-key calls still create and configure distinct and virtual children'() {
         given:
         createClass '''
             @DSL class Child {
+                @Key String id
                 String value
                 int creates
                 int applies
@@ -152,22 +153,39 @@ class RootInitializerApplyTest extends AbstractDSLSpec {
                 @PostApply void applied() { applies++ }
             }
             @DSL class Parent {
-                Child child
+                @Field(key = { KeyCalls.child++; 'ordinary' }) Child child
+                List<String> virtualValues
+
+                @Field(key = { KeyCalls.virtual++; 'synthetic' })
+                void virtualChild(Child input) {
+                    virtualValues << input.id + ':' + input.value
+                }
+            }
+            class KeyCalls {
+                static int child
+                static int virtual
             }
         '''
         def factory = Parent.Create
+        def keyCalls = KeyCalls
 
         when:
         def result = KlumConstruction.withRootInitializer(factory, { root ->
             def child = root.child { value 'new' }
+            assert keyCalls.child == 2
             assert child.is(root.child { value 'reconfigured' })
+            assert keyCalls.child == 4
             child.apply([value: 'applied'])
+            root.virtualChild { value 'virtual' }
+            assert keyCalls.virtual == 2
         }) {
             factory.One()
         }
 
         then:
+        result.child.id == 'ordinary'
         result.child.value == 'applied'
+        result.virtualValues == ['synthetic:virtual']
         result.child.creates == 1
         result.child.applies == 3
     }

@@ -37,15 +37,18 @@ child configuration remains available. This scope assumes existing same-thread B
 
 - `RootInitializerDocumentaryTest` exercises Template defaults, the host value seen by PostCreate, and authored precedence.
   `RootInitializerLifecycleTest` covers keyed Struct and ordinary Groovy roots, active inherited and exact Templates,
-  child preparation and reconfiguration, neutral typed values, LINK identity, overlays, later phases and validation.
+  child preparation and reconfiguration, neutral typed values, overlays, and later phases. It compares LINK Builder
+  references in the initializer and immediate callbacks, and checks exact completed LINK identity during validation
+  and after construction.
 - `RootInitializerScopeTest` covers effective type selection, sequential roots, nesting, retry, cleanup, parallel callers,
   ordinary script roots, Template snapshots, AsBuilder and restored Models.
 - `RootInitializerApplyTest` and `RootInitializerJacksonTest` cover framework mutation and callback canaries, provider
   evaluation and the borrowed parser. `JpmsPackageBoundaryTest` exercises the importer against shipped artifact boundaries.
 - `RootRecipeConsumerTest` compiles the Schema and downstream Java and Groovy clients separately and runs from JARs.
   Groovy 3 uses the classpath. Groovy 4 and 5 also exercise named modules with the ordinary runtime and Schema descriptors.
-  The runtime/Jackson pair should ship at matching versions. The existing Schema and generated-public compatibility
-  direction is from an older supported producer to the newer runtime.
+  Use matching runtime and Jackson artifacts. An older Jackson adapter bypasses the new guard, and the new Jackson
+  adapter links the runtime helper introduced here. The existing Schema and generated-public compatibility direction
+  is from an older supported producer to the newer runtime.
 - The known named-module Template collection-map dispatch defect is separate from this change. ScHelm's finished-Package
   and render replay remains a consumer-owned release gate after product qualification.
 

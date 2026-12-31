@@ -18,6 +18,8 @@ Service service = KlumConstruction.withRootInitializer(
     () -> Service.Create.FromStruct(Map.of("region", "authored-region")));
 ```
 
+(See: `RootInitializerDocumentaryTest#'a host initializes a service before PostCreate and authored input can override it'`.)
+
 ```groovy
 import com.blackbuild.klum.ast.runtime.KlumConstruction
 
@@ -28,7 +30,7 @@ def service = KlumConstruction.withRootInitializer(Service.Create, { root ->
 }
 ```
 
-The host value replaces the active Template's region and is visible in root `@PostCreate`. The Struct body supplies
+The initializer replaces any region supplied by an active Template. Root `@PostCreate` sees the host value. The Struct body supplies
 the region seen in root `@PostApply` and the completed Model. Ordinary Builder assignment semantics apply to zero,
 false, empty values, and null. Required authored Struct input retains its normal admission rules.
 
@@ -45,8 +47,7 @@ calls that resolve back to the root, and Jackson `applyToBuilder`. Trusted Schem
 key provider may already have run during argument evaluation. A failing initializer aborts construction before root
 `@PostCreate`. Retrying within the action initializes a fresh root.
 
-(See `RootInitializerDocumentaryTest#'a host initializes a service before PostCreate and authored input can override it'`
-and [issue #1237](https://github.com/klum-dsl/klum-ast/issues/1237).)
+See [issue #1237](https://github.com/klum-dsl/klum-ast/issues/1237).
 
 ## Script classes
 

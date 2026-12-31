@@ -55,7 +55,7 @@ class RootRecipeConsumerTest extends Specification {
     @See(['https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#consumer-owned-environment-setup',
           'https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Structured-Input.md#inspect-a-structured-input-failure',
           'https://github.com/klum-dsl/klum-ast/blob/master/docs/user/Convenience-Factories.md#initialize-a-root-before-postcreate'])
-    def 'JAR-only clients consume root overlays and lexical construction scopes with named modules=#named'() {
+    def 'JAR-only clients consume recipe and Struct overlays and consumer-owned lifecycle context with named modules=#named'() {
         when:
         String output = qualify(named)
 

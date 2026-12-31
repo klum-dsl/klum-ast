@@ -50,10 +50,11 @@ public final class RootInitializerScope {
         try {
             return action.get();
         } finally {
-            if (outer == null)
+            if (outer == null) {
                 CURRENT.remove();
-            else
+            } else {
                 CURRENT.set(outer);
+            }
         }
     }
 
@@ -71,10 +72,11 @@ public final class RootInitializerScope {
         if (receiver == null)
             return;
         for (Frame<?, ?> frame = CURRENT.get(); frame != null; frame = frame.outer) {
-            if (frame.initializing == receiver)
+            if (frame.initializing == receiver) {
                 throw new KlumModelException("Cannot apply lifecycle-running configuration to the initializing root "
                         + receiver.getModelType().getName() + " before PostCreate. "
                         + "Use typed Builder operations or apply configuration after PostCreate.");
+            }
         }
     }
 
