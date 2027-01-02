@@ -2,8 +2,8 @@
 
 ## To 4.3
 
-4.3.0-rc.1 is public; 4.3 final is not yet released. If you evaluate or move to the 4.3 line, use matching KlumAST
-artifacts and recompile every participating Schema and its consumers together. In particular:
+When upgrading to KlumAST 4.3.0, use matching KlumAST artifacts and recompile every participating Schema and its
+consumers together.
 
 1. **Recompile matched artifacts.** Rebuild Schema, API, domain-annotation and consumer artifacts together, including
    separately compiled parents and dependencies. This refreshes generated Builder contracts and Schema metadata rather
@@ -14,7 +14,7 @@ artifacts and recompile every participating Schema and its consumers together. I
    [Schema provenance and coverage in 4.3](#schema-provenance-and-coverage-in-43), not direct `GeneratedSchema`
    reflection.
 4. **Review structured inputs and YAML separately.** Follow [Adopt the optional YAML codec](#adopt-the-optional-yaml-codec),
-   [Unreleased Integer/String Struct alternatives](#unreleased-integerstring-struct-alternatives), and the detailed
+   [Integer/String Struct alternatives](#integerstring-struct-alternatives), and the detailed
    [Structured Input guide](Structured-Input.md) for the formats you use.
 5. **Review interface validation classes in existing JARs.** Their declarations are now active under the
    [interface validation class contract](Validation.md#validation-classes-in-interfaces).
@@ -54,7 +54,7 @@ Check scalar and key resolution, duplicate names, tags, aliases and document bou
 For Schema-authored YAML, check the parsed root and invoke [the appropriate Struct entry point](Structured-Input.md#adopt-yaml-for-a-schema).
 For YAML output, project the desired value tree first and check it with the intended downstream reader before switching writers.
 
-### Unreleased Integer/String Struct alternatives
+### Integer/String Struct alternatives
 
 To opt into [Integer/String alternatives](Structured-Input.md#integerstring-alternatives), use matched
 compiler/runtime/plugin artifacts and recompile participating Schemas. Both authored operations require their own
